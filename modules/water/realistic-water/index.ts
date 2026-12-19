@@ -183,7 +183,8 @@ export function createRealisticWater(options: Partial<Settings> = {}) {
     update(seconds: number) {
       active()
       if (!Number.isFinite(seconds) || seconds < 0) throw RangeError('Invalid elapsed time')
-      uniforms.clock.value += (seconds - previous) * settings.speed
+      uniforms.clock.value =
+        seconds === 0 ? 0 : uniforms.clock.value + (seconds - previous) * settings.speed
       previous = seconds
     },
     dispose() {

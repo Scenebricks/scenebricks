@@ -120,7 +120,7 @@ export function createStylizedWater(options: Partial<Settings> = {}) {
     update(seconds: number) {
       active()
       if (!Number.isFinite(seconds) || seconds < 0) throw RangeError('Invalid elapsed time')
-      t.value += (seconds - previous) * settings.speed
+      t.value = seconds === 0 ? 0 : t.value + (seconds - previous) * settings.speed
       previous = seconds
     },
     dispose() {

@@ -234,6 +234,9 @@ export default function Studio(props: Props) {
       if (e.data.mounted) {
         init(true)
         allow(!!e.data.debuggable)
+        if (!props.code && document.activeElement === document.body && m.inputs.includes('keyboard')) {
+          iframe.current.focus({ preventScroll: true })
+        }
       }
       if (e.data.ready) ready(true)
       if (e.data.stats && typeof e.data.stats === 'object') measure(e.data.stats)

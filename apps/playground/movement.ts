@@ -20,6 +20,9 @@ export const mountMovement: Mount = async ({ canvas, overlay, config, capture, f
   const { state } = actor
   const courseReplay = id === 'playground' ? createCourseReplay(actor) : undefined
   const input = createInput(canvas)
+  // Keep the central ring in sight on the take-off platform.
+  const initialPitch = id === 'rope-swing' ? -0.062 : 0.26
+  input.pitch = initialPitch
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: capture })
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
@@ -70,12 +73,14 @@ export const mountMovement: Mount = async ({ canvas, overlay, config, capture, f
   const hand = new T.Vector3(),
     ropeDirection = new T.Vector3()
   if (!capture) touch(overlay, input, config)
+  const bindings = (settings: typeof config) => Object.keys(settings).sort().join(',')
+  let enabled = bindings(config)
   let last = performance.now(),
     raf = 0
   function recenter() {
     input.clear()
     input.yaw = 0
-    input.pitch = 0.26
+    input.pitch = initialPitch
     follow.reset()
   }
   function reset() {
@@ -157,8 +162,13 @@ export const mountMovement: Mount = async ({ canvas, overlay, config, capture, f
       courseReplay?.stop()
       actor.configure(c['third-person'])
       actor.use(extensions(c))
-      input.clear()
-      touch(overlay, input, c)
+      // Retain held inputs when only the tuning changes.
+      const next = bindings(c)
+      if (enabled !== next) {
+        enabled = next
+        input.clear()
+        touch(overlay, input, c)
+      }
     },
     replay: courseReplay
       ? () => {
