@@ -30,12 +30,11 @@ The generated sample in `modules/utility/orbit-pivot` is playable before editing
 
 ```sh
 npm run om -- check
-npm run lint
-npm test
-npm run build
-npm run e2e
+npm run verify
 npm run om -- add orbit-pivot@0.1.0 --project ../test-app --dry-run
 ```
+
+`npm run verify` runs policy checks, Vitest, registry generation, typechecking, the production build, fresh demo captures and Playwright. Its [contribution test](tests/contribution.spec.ts) also builds an isolated copy with only a freshly generated module. Examine the actual result before submitting a module.
 
 Repeat the last command without `--dry-run` in a disposable consumer. Install dependencies there with `npm install --ignore-scripts`, run the example and verify `npm run om -- check --project ../test-app` from the repository. The [CLI guide](docs/cli.md) explains how to review the lockfiles and handle preexisting edits.
 

@@ -75,4 +75,4 @@ Resolve these paths relative to the deployed project base, including any GitHub 
 | `registry/<id>/index.ts` and `registry/<id>/example.ts` | Entry source and integration example for inspection |
 | `registry/<id>/README.md` | Generated API, parameters, setup, controls, attribution and limitations |
 
-Generated entries start unverified. Browser verification evidence is derived separately from tests. Never infer a pass from a manifest, a thumbnail, maturity or the presence of a test file. For installation, use the reviewed Git checkout and the [CLI](cli.md). The entry source endpoint alone omits helpers and transitive dependencies.
+Generated entries start unverified. A successful `npm run verify` records evidence for the tested revision and updates the catalog. Rebuilding with changed inputs invalidates the previous result. Never infer a pass from a manifest, a thumbnail, maturity or the presence of a test file. For installation, use the reviewed Git checkout and the [CLI](cli.md). The entry source endpoint alone omits helpers and transitive dependencies.
