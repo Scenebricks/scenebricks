@@ -1,5 +1,5 @@
 import { Revisions, useHistory } from './history'
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -201,9 +201,13 @@ export default function Studio(props: Props) {
   const [stats, measure] = useState<Stats>({}),
     [loaded, ready] = useState(false),
     [mounted, init] = useState(false),
-    [full, max] = useState(false)
+    [nativeFull, setNativeFull] = useState(false),
+    [expanded, setExpanded] = useState(false)
+  const full = nativeFull || expanded
   const iframe = useRef<HTMLIFrameElement>(null),
     stage = useRef<HTMLDivElement>(null),
+    fullscreenButton = useRef<HTMLButtonElement>(null),
+    scrollPosition = useRef(0),
     file = useRef<HTMLInputElement>(null)
   const send = (data: object) => iframe.current?.contentWindow?.postMessage({ om: 1, ...data }, '*')
   const action = (data: object) => {
@@ -227,9 +231,70 @@ export default function Studio(props: Props) {
       fail(String(e))
     }
   }
+  async function toggleFullscreen() {
+    const target = stage.current
+    if (!target) return
+    if (expanded) return setExpanded(false)
+    if (document.fullscreenElement === target) {
+      try {
+        await document.exitFullscreen()
+      } catch {
+        fail('Use your browser controls to exit fullscreen.')
+      }
+      return
+    }
+    if (document.fullscreenEnabled && target.requestFullscreen) {
+      try {
+        await target.requestFullscreen()
+        return
+      } catch {
+        // Some mobile browsers expose the API but reject non-video elements.
+      }
+    }
+    scrollPosition.current = window.scrollY
+    setExpanded(true)
+  }
+  useLayoutEffect(() => {
+    if (!expanded || !stage.current) return
+    // Expand in place. Moving the sandbox to a portal would restart the running scene.
+    const button = fullscreenButton.current
+    const previousHash = location.hash
+    const root = document.documentElement
+    const previousOverflow = root.style.overflow
+    root.style.overflow = 'hidden'
+    // Keep Tab and assistive navigation inside the visible controls.
+    const hidden: HTMLElement[] = []
+    for (
+      let node: HTMLElement = stage.current;
+      node.parentElement && node !== document.body;
+      node = node.parentElement
+    ) {
+      for (const sibling of node.parentElement.children) {
+        if (sibling instanceof HTMLElement && sibling !== node && !sibling.inert) {
+          sibling.inert = true
+          hidden.push(sibling)
+        }
+      }
+    }
+    button?.focus({ preventScroll: true })
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setExpanded(false)
+    }
+    window.addEventListener('keydown', escape)
+    return () => {
+      window.removeEventListener('keydown', escape)
+      for (const sibling of hidden) sibling.inert = false
+      root.style.overflow = previousOverflow
+      if (location.hash === previousHash) {
+        window.scrollTo(0, scrollPosition.current)
+        button?.focus({ preventScroll: true })
+      }
+    }
+  }, [expanded])
   useEffect(() => {
     function receive(e: MessageEvent) {
       if (!iframe.current || e.source !== iframe.current.contentWindow || e.data?.om !== 1) return
+      if (e.data.exitFullscreen) setExpanded(false)
       if (e.data.error) fail(String(e.data.error))
       if (e.data.mounted) {
         init(true)
@@ -241,7 +306,7 @@ export default function Studio(props: Props) {
       if (e.data.ready) ready(true)
       if (e.data.stats && typeof e.data.stats === 'object') measure(e.data.stats)
     }
-    const onfull = () => max(!!document.fullscreenElement)
+    const onfull = () => setNativeFull(document.fullscreenElement === stage.current)
     window.addEventListener('message', receive)
     document.addEventListener('fullscreenchange', onfull)
     return () => {
@@ -358,7 +423,7 @@ export default function Studio(props: Props) {
       )}
       <div className="workspace">
         <div className="left">
-          <div className="stage" ref={stage}>
+          <div className={expanded ? 'stage expanded' : 'stage'} ref={stage}>
             <div className="view">
               <iframe
                 src={'./demo.html?module=' + id}
@@ -408,19 +473,19 @@ export default function Studio(props: Props) {
                 <span>Reset</span>
               </button>
               <button
+                ref={fullscreenButton}
                 className="bare"
-                aria-label="Fullscreen"
-                title="Fullscreen"
-                onClick={async () => {
-                  try {
-                    if (full) await document.exitFullscreen()
-                    else await stage.current?.requestFullscreen()
-                  } catch {
-                    fail('Fullscreen is unavailable in this browser.')
-                  }
-                }}
+                aria-label={full ? 'Exit fullscreen' : 'Fullscreen'}
+                title={full ? 'Exit fullscreen' : 'Fullscreen'}
+                onClick={toggleFullscreen}
               >
-                {full ? <Minimize size={18} /> : <Maximize size={18} />}
+                {full ? (
+                  <>
+                    <Minimize size={18} /> Exit
+                  </>
+                ) : (
+                  <Maximize size={18} />
+                )}
               </button>
             </div>
           </div>
