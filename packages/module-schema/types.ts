@@ -64,5 +64,6 @@ export type CatalogEntry = Manifest & {
 
 export interface Preset {
   schemaVersion: 1
+  revision?: string
   modules: { id: string; version: string; parameters: Values }[]
 }

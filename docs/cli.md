@@ -14,6 +14,27 @@ npm run om -- check
 
 Search covers IDs, titles, descriptions, categories, tags and capabilities. `info` includes the API, parameters, integration example and source paths. `check` from the repository validates module layouts and metadata. `npm run registry` also checks reusable imports and emits [static metadata and docs](module-contract.md). The CLI only reads the local checkout. Incomplete folders still being scaffolded are excluded from discovery commands. Strict registry validation rejects them.
 
+## Find and install an older implementation
+
+Run `npm run om -- history rope-swing` or open **Revision history** on the Grappling Hook page. Several snapshots can have the same module version. A commit identifies one exact tree including the controller and shared runtime. The history lists real local changes, with release tags where they exist. A development snapshot can contain unreviewed or obsolete code. Check its source and dependency versions before using it.
+
+Replace `COMMIT` below with a commit from your history and use the version recorded next to it. Keep the older copy in a separate consumer so that your current edits remain untouched.
+
+```sh
+npm run --silent om -- history rope-swing --json
+npm run --silent om -- info rope-swing@0.1.0 --revision COMMIT
+git diff COMMIT HEAD -- modules/traversal/rope-swing modules/movement/third-person packages/core
+npm run om -- add rope-swing@0.1.0 --revision COMMIT --project ../older-game --dry-run
+npm run om -- add rope-swing@0.1.0 --revision COMMIT --project ../older-game
+npm install --prefix ../older-game --ignore-scripts
+npm run om -- check --project ../older-game
+```
+
+- `list`, `search`, `info`, `init`, `add` and `check` accept `--revision`. Use a full commit hash, an unambiguous hexadecimal prefix of at least seven characters, `HEAD` or an exact local tag. The CLI resolves it to the full commit once. It reads bounded, regular files from the local object database with [git ls-tree](https://git-scm.com/docs/git-ls-tree) and [git cat-file](https://git-scm.com/docs/git-cat-file). It disables [lazy fetching](https://git-scm.com/docs/git), leaves your working tree in place and runs today's installer. It never imports the old scripts, demos or modules.
+- Use a full Git clone with tags and a Git client supporting `--no-lazy-fetch`. Source archives have no history. A shallow clone can only list the history it contains. A missing commit, unsupported schema, linked file, incompatible range or unavailable source blocks installation. The snapshot reader caps a source tree at 4,096 files, 2 MiB per file and 64 MiB total.
+- The lock's optional `revision` pins the whole selection. Future additions and checks reuse the pin. The CLI rejects any mismatch between an explicit revision, the preset and the lock. Try a different revision in another target. Without a source pin the CLI uses your current working files, including development edits.
+- The static website runs the current demos. Historical metadata and source previews do not certify those older demos. Review and test an old snapshot in isolation, including its dependency audit and compatibility with your current host.
+
 ## Install into an existing project
 
 Replace `../game` with the consumer path, relative to the repository. The supported initial layout is an npm project with ordinary files and a bundler that can import TypeScript. Use `--project` even when adding a single module.
@@ -52,7 +73,7 @@ player.dispose()
 
 ## Reconstruct a Playground selection
 
-Export configuration from the Playground, save it as `playground.json` beside the checkout and import it into a clean target. A v1 export lists the enabled modules, exact versions and parameter values. Missing dependencies, conflicts, incompatible backend or device sets, unsupported versions, unknown fields and invalid settings produce errors. The CLI fills in omitted parameter defaults within an explicitly selected module.
+Export configuration from the Playground, save it as `playground.json` beside the checkout and import it into a clean target. A v1 export lists the enabled modules, exact versions and parameter values. When a full Git commit is present in `revision`, the CLI uses that snapshot automatically. You can also specify `--revision COMMIT` when importing an unpinned preset. Missing dependencies, conflicts, incompatible backend or device sets, unsupported versions, unknown fields and invalid settings produce errors. The CLI fills in omitted parameter defaults within an explicitly selected module.
 
 ```sh
 npm run om -- add --config ../playground.json --project ../game --dry-run
@@ -85,7 +106,7 @@ The export describes a combination and tuning. Supply your own level, water volu
 
 ## Pins and updates
 
-- The checkout contains one reviewed version per ID. `id@version` requires an exact match. A bare ID selects this revision's version. To reproduce an older installation, use a separate checkout of its original Git revision.
+- Each snapshot contains one version per ID. `id@version` requires an exact match. A bare ID selects the version in the chosen snapshot. Combine the two pins when a published version and the exact source revision both matter.
 - Commit `open-mechanics.lock.json`, `package-lock.json` and the copied sources. The Open Mechanics lock records module versions, validated settings, exact npm peer versions and SHA-256 file digests. The npm lock covers the rest of the dependency graph. Preserve compatible package declarations and review how your npm lock resolves them. Missing dependencies receive exact versions.
 - `add` merges selections and keeps previous settings. It rejects a preset that would change an existing module's settings. Compare the preset to your existing lock and apply the intended parameter edits explicitly. Run `check` again. To reproduce only the exported set, start in a clean target.
 - Source files are create-only. `add` stops if an installed file changed, a required file is missing or a dependency conflicts. Keep your edits in version control, install the reviewed revision in a fresh directory and merge intentionally. Do not silence the check by changing file hashes. Re-run tests for any local fork.

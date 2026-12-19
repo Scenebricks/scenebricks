@@ -82,7 +82,7 @@ export function validatePreset(catalog: Manifest[], data: unknown): Preset {
     !object(data) ||
     data.schemaVersion !== 1 ||
     !Array.isArray(data.modules) ||
-    Object.keys(data).some((k) => !['schemaVersion', 'modules'].includes(k))
+    Object.keys(data).some((k) => !['schemaVersion', 'revision', 'modules'].includes(k))
   ) {
     throw new Error('Expected a v1 Playground export with a modules array')
   }
@@ -108,5 +108,15 @@ export function validatePreset(catalog: Manifest[], data: unknown): Preset {
     }
   })
   validateCombination(manifests)
-  return { schemaVersion: 1, modules }
+  const revision = sourceRevision(data)
+  return revision ? { schemaVersion: 1, revision, modules } : { schemaVersion: 1, modules }
+}
+
+/** Read only the source pin before resolving a historical catalog. Never accept Git expressions here. */
+export function sourceRevision(data: unknown): string | undefined {
+  if (!object(data) || !Object.hasOwn(data, 'revision')) return undefined
+  if (typeof data.revision !== 'string' || !/^[a-f0-9]{40}(?:[a-f0-9]{24})?$/.test(data.revision)) {
+    throw new Error('Expected a full lowercase Git commit hash in revision')
+  }
+  return data.revision
 }

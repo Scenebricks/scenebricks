@@ -148,6 +148,7 @@ export function install(
   options: {
     checking?: boolean
     config?: unknown
+    revision?: string
     dryRun?: boolean
     log: (text: string) => void
   },
@@ -159,9 +160,13 @@ export function install(
   const prior: Lock = locked
     ? readLock(root, project, locked, catalog)
     : { schemaVersion: 1, modules: [], peers: {}, files: {} }
+  if (prior.revision && prior.revision !== options.revision)
+    throw new Error('Cannot mix source revisions in one installation')
   const updated = new Map(prior.modules.map((m) => [m.id, m]))
   if (options.config !== undefined) {
     const imported = validatePreset(catalog, options.config)
+    if (imported.revision && imported.revision !== options.revision)
+      throw new Error('Preset revision does not match source')
     if (!imported.modules.length) throw new Error('Select at least one module in the Playground export')
     for (const module of imported.modules) {
       if (updated.has(module.id) && json(updated.get(module.id)) !== json(module)) {
@@ -200,7 +205,8 @@ export function install(
     files[path] = hash
   }
   if (changed) plan.file('package.json', json(pkg), packageBytes)
-  const next: Lock = { schemaVersion: 1, modules, peers, files }
+  const next: Lock = { schemaVersion: 1, revision: options.revision, modules, peers, files }
+  if (options.revision) log('source ' + options.revision)
   plan.file(lockName, json(next), locked)
   for (const m of modules) log(`${m.id}@${m.version}`)
   for (const [name, version] of Object.entries(peers)) log(`peer ${name}@${version}`)

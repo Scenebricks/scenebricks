@@ -16,6 +16,7 @@ function buildFixture(fork: string) {
     'vite.config.ts',
     'vitest.config.ts',
     'packages/module-schema',
+    'packages/cli/history.ts',
     'apps/playground/host.ts',
     'apps/playground/types.ts',
     'apps/playground/supported.ts',
@@ -57,6 +58,10 @@ test('an isolated generated contribution is discoverable, playable and configura
     const dist = join(fork, 'dist')
     const catalog = JSON.parse(readFileSync(join(dist, 'registry/index.json'), 'utf8'))
     expect(catalog).toHaveLength(1)
+    expect(JSON.parse(readFileSync(join(dist, 'registry/history.json'), 'utf8'))).toEqual({
+      head: null,
+      revisions: { [id]: [] },
+    })
     expect(catalog[0]).toMatchObject({ id, author: 'fixture-user', verification: 'unverified' })
     expect(readFileSync(join(dist, 'registry', id, 'README.md'), 'utf8')).toContain('Rotation speed')
 

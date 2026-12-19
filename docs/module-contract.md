@@ -71,8 +71,17 @@ Resolve these paths relative to the deployed project base, including any GitHub 
 | `registry/index.json` | Array of manifests enriched with repository-relative `source`, `demo`, `tests`, example source text and an initial verification state |
 | `registry/schema.json` | Draft-07 schema for source manifests |
 | `registry/dependencies.json` | Object keyed by ID containing the version, dependencies, peers, conflicts and runtime requirement |
+| `registry/history.json` | Object containing a source commit in `head` when available, otherwise null, and `revisions` keyed by module ID |
 | `registry/<id>/manifest.json` | Canonical module manifest |
 | `registry/<id>/index.ts` and `registry/<id>/example.ts` | Entry source and integration example for inspection |
 | `registry/<id>/README.md` | Generated API, parameters, setup, controls, attribution and limitations |
 
 Generated entries start unverified. A successful `npm run verify` records evidence for the tested revision and updates the catalog. Rebuilding with changed inputs invalidates the previous result. Never infer a pass from a manifest, a thumbnail, maturity or the presence of a test file. For installation, use the reviewed Git checkout and the [CLI](cli.md). The entry source endpoint alone omits helpers and transitive dependencies.
+
+## Revision metadata
+
+Each revision has `id`, `version`, `commit`, `date` in UTC, repository-relative module `path`, `tags` and `changed`. Changes within the module are relative to that folder. Changes to its dependency closure or shared runtime use repository paths. The registry walks local first-parent history for module and core changes and includes available local release tags. A project tag such as `vX.Y.Z` identifies a project snapshot. A module tag can use `id@X.Y.Z` or `modules/id/vX.Y.Z` and must match that module's manifest version. Commit summaries and author details are omitted.
+
+History is limited to available, compatible snapshots. Incomplete trees, missing objects or unsupported manifests can leave gaps. An empty array means the checkout supplies no eligible history for that ID. The newest compatible commit may predate the current build if no relevant files changed. `head` identifies the build's Git source when the installable source tree is clean.
+
+Presets and installation locks can carry an optional full lowercase Git commit in `revision`. Pinning applies to the whole set, including transitive module source and the optional shared runtime. Tags are resolved before writing a lock. Current browser checks apply only to the current build. See [historical installation](cli.md#find-and-install-an-older-implementation) for comparisons and rollback.

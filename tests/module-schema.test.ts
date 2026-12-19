@@ -133,6 +133,9 @@ describe('resolution', () => {
     const modules = pair.map((m) => ({ id: m.id, version: m.version, parameters: {} }))
     const preset = { schemaVersion: 1, modules }
     expect(validatePreset(pair, preset).modules[0].parameters).toEqual({ speed: 1 })
+    const revision = 'a'.repeat(40)
+    expect(validatePreset(pair, { ...preset, revision }).revision).toBe(revision)
+    expect(() => validatePreset(pair, { ...preset, revision: 'HEAD' })).toThrow(/commit/)
     expect(() => validatePreset(pair, { ...preset, modules: modules.slice(1) })).toThrow(/missing/)
     expect(() => validatePreset(pair, { ...preset, modules: modules.concat(modules) })).toThrow(
       /Duplicate/,
