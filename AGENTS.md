@@ -11,6 +11,12 @@ Work from a reviewed Git checkout on Node 24.14 or newer. The root npm scripts u
 5. Import from the copied `src/open-mechanics` tree. Adapt `example.ts` to the new location. Pass settings in the units listed in the manifest. For a saved Playground selection use `npm run om -- add --config ./playground.json --project ../game`. Reuse one controller, input sample, physics world and camera per player. Give each movement extension one owner. A standalone material can use just the host scene, renderer and elapsed time.
 6. Run `npm run om -- check --project ../game`, the consumer's tests, and a browser check of its actual interaction. Verify frame independence, events, reset and disposal. Only write new behavior for an unmet need.
 
+## Mobile gameplay controls
+
+- Reuse `touch()` from `apps/playground/touch.ts` in demos. In installed projects use `createInput(canvas).bindButton(element, action)` and `bindStick(element, paintThumb)` on **one shared input instance**. These bindings prevent iOS text selection, drag and the long-press Copy menu on game controls. Unbind replaced elements and dispose the input on teardown.
+- Keep touch targets at least 44 × 44 CSS pixels. Keep the center free for camera drags. Scope selection and callout protection to the interactive game surfaces. Preserve copy, zoom, form and scrolling behavior elsewhere.
+- Test holding an action, dragging over another label, using two fingers, cancellation, focus loss and fullscreen exit. Follow the [phone checks](docs/playtesting.md#phone-controls). Record physical Safari testing separately from browser emulation.
+
 ## Package a contribution
 
 Follow [CONTRIBUTING.md](CONTRIBUTING.md), the [AI guide](docs/ai-contributions.md) and [module contract](docs/module-contract.md). Use `npm run om -- create-module my-id --category utility --author github-login` with the authorized contributor's login. Preserve the original project. Replace all five generated files with a focused implementation, honest metadata, integration example, interactive demonstration and tests.

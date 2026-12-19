@@ -10,6 +10,7 @@ An example task for an agent is “Package our orbit interaction as an Open Mech
 
 ## Prepare a patch
 
+- For hold buttons and sticks follow the [shared input rules](../AGENTS.md#mobile-gameplay-controls). Check long presses with a second finger on the stick. Keep text selection and copying available outside game controls.
 - Work in a fork on a topic branch. Run `npm run om -- create-module orbit-pivot --category utility --author github-login` using the authorized contributor's login. Replace the sample implementation, tests, example, manifest and demo. Leave the original project and unrelated files unchanged.
 - Follow the [contract](module-contract.md). Define settings in physical or clearly named visual units. Reject unknown, non-finite and impossible inputs. Keep defaults in sync with the manifest through tests. Describe compatibility honestly, including fallbacks, unsupported devices, known failure cases and any performance measurements with their settings.
 - Keep the demo self-contained. Prefer procedural geometry. Review and attribute each external asset separately. Do not import a marketplace model or copyrighted capture to make a demo look familiar. Stop inclusion of any disputed material until a human verifies redistribution rights.

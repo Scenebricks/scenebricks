@@ -2,6 +2,33 @@
 
 Run `npm run dev` from the repository root after the initial install and registry generation. Open the printed URL, choose Playground and focus the viewport. Restore defaults and reset the simulation before comparing runs. Start with the default camera looking down the path.
 
+## Phone controls
+
+Open Grappling Hook on a phone. Repeat in the embedded view and after pressing Fullscreen. If the browser declines native fullscreen, the stage fills the visible window. The browser may retain its own bars.
+
+1. Hold **Grapple** for two seconds and slide across **Jump** and **Sprint**. The original button should stay highlighted. Check that the rope stays attached, with no selection handles, drag preview or Copy menu. Release outside the button and check the rope detaches.
+2. Keep **Grapple** held with the right thumb and use **Reel +** and **Reel −** with the left. Reset, then push the stick and hold **Sprint** together. Drag the unobstructed center to look around. Switch apps while holding a button, return and check for stuck input.
+3. Rotate the phone both ways. Check the controls stay clear of the system gesture area. Exit fullscreen. The same scene should remain mounted, the page should scroll again and the installation example should still be selectable.
+4. Repeat on the Playground with all extensions enabled. Disable an extension mid-hold and confirm that its button disappears and the remaining controls respond. On Skateboard, hold **Ollie** to charge and release to jump.
+
+Playwright checks touch interaction in Chromium, including simultaneous contacts and cancellation. Desktop WebKit with a phone viewport can check layout and DOM events. Confirm system menus and gesture behavior on an actual iPhone before claiming iOS verification.
+
+### Reusing the controls
+
+In a consumer with a dedicated joystick base and a button of type `button`, bind both to the input sampled by the controller. Use a single target per action.
+
+```ts
+const input = createInput(canvas)
+const unbindGrapple = input.bindButton(grappleButton, 'grapple')
+input.bindStick(stickBase, (x, z) => {
+  thumb.style.transform = `translate(${x * 80}%, ${z * 80}%)`
+})
+// In the frame loop use controller.advance(dt, input.sample(dt)).
+// When replacing a control, call unbindGrapple(). On teardown call input.dispose().
+```
+
+The bindings capture the first pointer on each control. They release on lift, cancellation, lost capture or window blur. The stick reports normalized axes from −1 to 1, with a dead zone around the center. Disposal restores the original inline styles. See [touch-action](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/touch-action) and [WebKit’s touch callout](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/-webkit-touch-callout) for browser behavior.
+
 ## A continuous route
 
 Use the Third-Person Controller with Double Jump, Wall Climb, Grappling Hook and Swimming enabled. Try the course replay first. It runs real inputs through the current controller and extensions. It is tuned for defaults, so edited parameters can change the result. Orbit freely during playback. Movement, actions, configuration changes and reset interrupt it.

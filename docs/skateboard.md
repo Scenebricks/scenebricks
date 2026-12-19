@@ -16,6 +16,14 @@ Call `createSkateboard(world)` after stepping a Rapier world containing static, 
 
 Advance with seconds and analog `push` and `brake` in [0, 1], `steer` in [−1, 1], plus `tuck` and `ollie` booleans. Use positive steering for right turns, starting toward −Z. Heading is clockwise in radians. `state.position` is the contact point in metres. Copy it each frame rather than mutating state. Align the board's up vector to `state.normal`. `state.lean`, `state.pushPhase`, `state.charge` and `state.airTime` drive animation. The controller never advances or frees the host world.
 
+## Rider animation
+
+The reference game animates the skater separately from the board. Its rig has a baked timeline with ranges for the push, the recovery of the rear foot, deep turns, ollies, landing compression, slides and falls. The game blends those poses according to contact and speed. The [catalog rider](../modules/vehicles/skateboard/demo/rider.ts) is a simpler procedural character. The installer supplies the board controller. A host can use a different rider without changing physics.
+
+For a rig with independently licensed clips, orient its parent from the board normal and heading. Keep the feet relative to the deck. Sample the push clip at `pushPhase`, blend the riding pose by `lean` and `crouch`, and use `charge` to anticipate an ollie. Detect takeoff and touchdown from changes in `grounded`. Compare the velocity just before contact to vary landing compression. Reset the prior contact state when resetting the board. The street controller does not signal a fall or trick sequence.
+
+The private reference project can rebuild its authored poses without motion transfer using its Blender builder's `--authored` option. A rebuild rewrites files, so use an isolated copy. Excluding transferred motion still leaves the authorship and distribution of each rig, mesh, clip and texture to review.
+
 ## Playtest
 
 1. Hold W straight ahead from reset. Watch the rear foot push, then the wheels leave the orange lip and reconnect on the flat. Hold S to stop.
