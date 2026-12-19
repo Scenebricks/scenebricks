@@ -16,6 +16,9 @@ const capture = query.has('capture')
 const send = (data: object) => {
   if (window.parent !== window) window.parent.postMessage({ om: 1, ...data }, '*')
 }
+addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') send({ exitFullscreen: true })
+})
 let instance: Demo | undefined
 let frames = 0,
   since = performance.now(),

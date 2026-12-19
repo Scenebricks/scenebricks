@@ -287,7 +287,8 @@ export default function Studio(props: Props) {
       root.style.overflow = previousOverflow
       if (location.hash === previousHash) {
         window.scrollTo(0, scrollPosition.current)
-        button?.focus({ preventScroll: true })
+        // React restores the previously focused iframe at the end of this commit.
+        queueMicrotask(() => button?.focus({ preventScroll: true }))
       }
     }
   }, [expanded])
