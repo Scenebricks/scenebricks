@@ -81,3 +81,9 @@ test('a sloped bank carries a swimmer onto solid ground', async () => {
   expect(state.mode).toBe('run')
   expect(state.grounded).toBe(true)
 })
+test('passing below a suspended volume cannot launch a character', async () => {
+  const { state, tick } = await make({ ...level, boxes: [], spawn: { x: 0, y: -4, z: 0 } })
+  tick(1)
+  expect(state.mode).toBe('fall')
+  expect(state.velocity.y).toBeLessThan(0)
+})

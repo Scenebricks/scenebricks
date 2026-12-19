@@ -56,10 +56,10 @@ export function createWallClimb(settings: Partial<typeof defaults> = {}): Extens
     reach: [0.05, 0.65],
   })
   let face: Face | undefined
-  let mantling = false
+  let mantleStarted: number | undefined
   function clear() {
     face = undefined
-    mantling = false
+    mantleStarted = undefined
   }
 
   return {
@@ -68,7 +68,10 @@ export function createWallClimb(settings: Partial<typeof defaults> = {}): Extens
     motion: {
       priority: 30,
       wants({ input, state, level }) {
-        if (mantling && face) return gap(face, state.position) > -contact
+        // A blocked landing must hand control back even if the capsule cannot
+        // reach the target. A clear 0.72 m pull-up takes at most 0.36 seconds.
+        if (mantleStarted !== undefined && face)
+          return gap(face, state.position) > -contact && state.time - mantleStarted < 0.55
         if (!input.climb) return false
         face ??= nearest(level, state.position, config.reach)
         if (!face) return false
@@ -86,11 +89,11 @@ export function createWallClimb(settings: Partial<typeof defaults> = {}): Extens
         const remaining = f.top + 0.055 - p.y
         state.facing = f.axis === 'x' ? (f.normal * Math.PI) / 2 : f.normal > 0 ? 0 : Math.PI
         state.mode = remaining < 1.18 ? 'ledge' : 'climb'
-        if (!mantling && remaining < 0.004 && input.z < 0) {
-          mantling = true
+        if (mantleStarted === undefined && remaining < 0.004 && input.z < 0) {
+          mantleStarted = state.time
           emit({ type: 'mantle' })
         }
-        if (mantling) {
+        if (mantleStarted !== undefined) {
           v[side] = 0
           v.y = 0
           v[f.axis] = -f.normal * clamp(config.climbSpeed, 2, 5)

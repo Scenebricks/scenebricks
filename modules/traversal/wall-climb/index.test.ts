@@ -65,3 +65,12 @@ test('detects X-axis walls and respects climbing speed', async () => {
   expect(state.position.z).toBeLessThan(-3.5)
   expect(state.facing).toBeCloseTo(Math.PI / 2)
 })
+test('a blocked pull-up cannot lock the player into a ledge state', async () => {
+  const obstacle = { center: { x: 0, y: 4, z: -0.55 }, size: { x: 3, y: 1.6, z: 1 } }
+  const { tick, state, events } = await make({ ...level, boxes: [...level.boxes, obstacle] })
+  tick(83, { z: -1, climb: true })
+  expect(events).toContainEqual({ type: 'mantle' })
+  tick(60, { z: 1 })
+  expect(state.mode).not.toBe('ledge')
+  expect(state.position.z).toBeGreaterThan(0.6)
+})

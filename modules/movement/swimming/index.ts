@@ -7,7 +7,7 @@ function contains({ center: c, size: s }: Box, p: Vec) {
     Math.abs(p.x - c.x) <= s.x / 2 &&
     Math.abs(p.z - c.z) <= s.z / 2 &&
     p.y + 0.55 < c.y + s.y / 2 &&
-    p.y + 1.5 > c.y - s.y / 2
+    p.y >= c.y - s.y / 2 - 0.001
   )
 }
 
