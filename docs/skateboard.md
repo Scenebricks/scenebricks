@@ -18,13 +18,34 @@ Advance with seconds and analog `push` and `brake` in [0, 1], `steer` in [−1, 
 
 ## Rider animation
 
-The reference game animates the skater separately from the board. Its rig has a baked timeline with ranges for the push, the recovery of the rear foot, deep turns, ollies, landing compression, slides and falls. The game blends those poses according to contact and speed. The [catalog rider](../modules/vehicles/skateboard/demo/rider.ts) is a simpler procedural character. The installer supplies the board controller. A host can use a different rider without changing physics.
+The installer includes the [board](../modules/vehicles/skateboard/index.ts), [motion cues](../modules/vehicles/skateboard/motion.ts) and an optional [procedural rider](../modules/vehicles/skateboard/rider.ts). Import `createRider` from the module's `./rider` file. Add `rider.root` to a lit Three.js scene and call `rider.pose(board.advance(seconds, input))` before each render. The pose is a read-only sampling operation. On reset, call `board.reset()` and `rider.pose(board.state)` to display the initial pose immediately. `rider.dispose()` detaches the group and releases its meshes' geometry and materials. Keep the host's meshes outside this group.
+
+For custom rigs, read `state.motion` after stepping. Store a copy if keeping a history. The optional rider uses two equal-length links per leg and adjusts the hip height to keep both targets reachable. The board pitches independently of the torso. The controller has no rig or renderer dependency.
+
+| Cue | Meaning |
+| --- | --- |
+| `phase` | `ride`, `push`, `load`, `pop`, `float`, `descend` or `land`. The phase is a visual label. A rail trick or crash has no representation here. |
+| `planted`, `weight`, `reach` | Rear shoe on the ground, weight shift over the support leg, and extension away from the deck. The two blend factors range from zero to one. |
+| `sweep`, `heel` | Offset along the deck's local Z axis and extra heel lift, in metres. The push integrates board travel during the same interval that applies acceleration. Straight, level travel gives the best contact. |
+| `nose`, `tuck`, `spread` | Positive nose-up pitch in radians and normalized knee and arm cues. Pitch follows takeoff speed and gravity. A ramp launch alone adds no ollie pitch. |
+| `impact`, `bend` | Normalized compression after contact and smoothed knee bend. The approach velocity along the surface normal determines compression. |
+
+### Motion study
+
+An AI coding assistant reviewed stills sampled locally from seven synthetic MiniMax H3 practice clips. These are qualitative visual observations. The demo uses independently written procedural functions and the simulated board clock. It includes no reference frames, tracked coordinates, animation files, model weights or recorded sound. The approximate times below refer to separate study clips, each starting at zero.
+
+* **Push.** Around 0.75 s, the weight moves over the forward foot. The other shoe reaches down beside the deck and sweeps back. The heel comes up before that foot returns. The arm on the pushing side comes forward as the leg goes back.
+* **Ollie.** Around 1.1 s the shoulders lower. Near 1.4 s the forward knee rises ahead of the trailing leg. The arms open as the deck climbs. The clip briefly shows an inconsistent deck rotation. The demo keeps the grip surface facing the feet and levels the board before descent.
+* **Landing.** The wheels meet the surface around 1.4 s. The knees keep bending briefly, then the arms settle as the rider stands up. The simulated impact reaches its peak after contact.
+* **Other studies.** The heelflip shows a longer outward leg extension than the kickflip. The grab folds the torso toward the deck with one hand low and the opposite arm high. The rail clip starts already balanced with small corrections at the knees and shoulders. These four tricks remain outside this test.
 
 For a rig with independently licensed clips, orient its parent from the board normal and heading. Keep the feet relative to the deck. Sample the push clip at `pushPhase`, blend the riding pose by `lean` and `crouch`, and use `charge` to anticipate an ollie. Detect takeoff and touchdown from changes in `grounded`. Compare the velocity just before contact to vary landing compression. Reset the prior contact state when resetting the board. The street controller does not signal a fall or trick sequence.
 
 The private reference project can rebuild its authored poses without motion transfer using its Blender builder's `--authored` option. A rebuild rewrites files, so use an isolated copy. Excluding transferred motion still leaves the authorship and distribution of each rig, mesh, clip and texture to review.
 
 ## Playtest
+
+Choose **Play ollie** to watch a side view at 0.6× speed. Default settings produce two pushes on flat ground. Try changing Full ollie speed and compare the time to level out and the depth of the landing. **Stop preview** resets the demo. A movement input or camera drag returns control at the current position.
 
 1. Hold W straight ahead from reset. Watch the rear foot push, then the wheels leave the orange lip and reconnect on the flat. Hold S to stop.
 2. Reset and alternate A and D while pushing. Compare a tap with a longer carve. Tuck with Shift and check the turn tightens at speed.
