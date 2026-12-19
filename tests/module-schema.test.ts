@@ -8,6 +8,16 @@ const dependent = validateManifest({ ...base, id: 'orbiter', dependencies: { 'sa
 const pair = [base, dependent]
 
 describe('module contract', () => {
+  it('reserves the shared demo routes and checks public attribution syntax', () => {
+    for (const id of ['hero', 'playground']) expect(() => validateManifest({ ...base, id })).toThrow()
+    expect(() => validateManifest({ ...base, author: 'user@example.org' })).toThrow()
+    expect(() => validateManifest({ ...base, author: 'demo', contributors: ['@Demo'] })).toThrow(
+      /Duplicate/,
+    )
+    expect(() =>
+      validateManifest({ ...base, author: '@sample-login', contributors: ['second'] }),
+    ).not.toThrow()
+  })
   it('validates plain JSON, excludes arbitrary fields and restricts npm peers', () => {
     expect(() => validateManifest({ ...base, install: 'node injected.js' })).toThrow(
       /additional properties/,

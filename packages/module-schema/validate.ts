@@ -20,6 +20,11 @@ export function validateManifest(value: unknown): Manifest {
     )
   }
   if (!valid(value.version)) throw new Error(`Invalid semantic version ${value.version}`)
+  const handles = [value.author, ...value.contributors].map((h) => h.replace(/^@/, '').toLowerCase())
+  if (new Set(handles).size !== handles.length) throw new Error('Duplicate GitHub attribution')
+  if (value.assets.some((a) => /^assets\/(?:con|prn|aux|nul|com[0-9]|lpt[0-9])\./i.test(a.file))) {
+    throw new Error('Use a portable asset filename')
+  }
   for (const [id, range] of [...Object.entries(value.dependencies), ...Object.entries(value.peers)]) {
     if (!range.trim() || !validRange(range) || validRange(range) === '*') {
       throw new Error(`Set an explicit compatible version range for ${id}`)

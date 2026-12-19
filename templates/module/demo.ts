@@ -50,6 +50,9 @@ const mount: Mount = ({ canvas, config, frame }) => {
   })
 
   return {
+    stats() {
+      return { angle: mesh.rotation.y, speed, paused }
+    },
     configure(next) {
       speed = Number(next['sample-spin']?.speed ?? 1)
     },

@@ -4,7 +4,7 @@ The [JSON Schema](../packages/module-schema/schema.json) defines the on-disk man
 
 ## Required files
 
-A module lives at `modules/<category>/<id>/`. IDs are unique across categories. Use lowercase kebab case and explicit semantic versions. Start with `npm run om -- create-module my-id --category utility --author github-login`.
+A module lives at `modules/<category>/<id>/`. IDs are unique across categories. The shared host reserves `hero` and `playground`. Use lowercase kebab case and explicit semantic versions. Start with `npm run om -- create-module my-id --category utility --author github-login`.
 
 | File | Contract |
 | --- | --- |
