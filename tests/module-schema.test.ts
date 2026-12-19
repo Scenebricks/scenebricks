@@ -78,6 +78,18 @@ describe('module contract', () => {
     }
     expect(() => validateParameters(m, JSON.parse('{"__proto__":true}'))).toThrow(/Unknown parameter/)
   })
+
+  it('distinguishes UI increments from mandatory whole counts', () => {
+    expect(validateParameters(base, { speed: 1.123 })).toEqual({ speed: 1.123 })
+    const counts = validateManifest({
+      ...base,
+      parameters: { count: { ...base.parameters.speed, integer: true, step: 1 } },
+    })
+    expect(() => validateParameters(counts, { count: 1.5 })).toThrow(/integer/)
+    expect(() =>
+      validateManifest({ ...base, parameters: { count: { ...base.parameters.speed, integer: true } } }),
+    ).toThrow(/whole numbers/)
+  })
 })
 
 describe('resolution', () => {

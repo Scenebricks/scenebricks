@@ -26,6 +26,9 @@ export function validateManifest(value: unknown): Manifest {
     }
   }
   for (const [key, p] of Object.entries(value.parameters)) {
+    if (p.type === 'number' && p.integer && ![p.min, p.max, p.step].every(Number.isSafeInteger)) {
+      throw new Error(`Use whole numbers for ${key} range and step`)
+    }
     if (p.type === 'number' && (p.min >= p.max || p.step > p.max - p.min)) {
       throw new Error(`Invalid range or step for ${key}`)
     }

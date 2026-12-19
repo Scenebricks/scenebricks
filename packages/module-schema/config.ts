@@ -17,7 +17,11 @@ function accepts(spec: Parameter, value: unknown): value is Values[string] {
     case 'number':
       // step drives the slider. Scripts may supply intermediate values within the range.
       return (
-        typeof value === 'number' && Number.isFinite(value) && value >= spec.min && value <= spec.max
+        typeof value === 'number' &&
+        Number.isFinite(value) &&
+        value >= spec.min &&
+        value <= spec.max &&
+        (!spec.integer || Number.isSafeInteger(value))
       )
     case 'select':
       return typeof value === 'string' && spec.options.includes(value)
@@ -42,7 +46,8 @@ export function validateParameters(manifest: Manifest, values: unknown): Values 
           : spec.type === 'select'
             ? ' from ' + spec.options.join(', ')
             : ''
-      throw new Error(`${manifest.id}.${key} must be a ${spec.type}${choices}`)
+      const expected = spec.type === 'number' && spec.integer ? 'an integer' : 'a ' + spec.type
+      throw new Error(`${manifest.id}.${key} must be ${expected}${choices}`)
     }
     validated[key] = value
   }

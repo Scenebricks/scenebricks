@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync, readFileSync, lstatSync } from 'node:fs'
 import { join } from 'node:path'
 import { asEntry, discover } from '../packages/module-schema/catalog'
 import type { CatalogEntry } from '../packages/module-schema/types'
+import { validateImports } from './imports'
 
 // All community text is encoded as indented Markdown code. Never generate executable markup.
 function block(value: string) {
@@ -69,6 +70,7 @@ function documentation(m: CatalogEntry) {
 const root = process.cwd()
 const manifests = discover(root)
 if (!manifests.length) throw new Error('No modules discovered')
+validateImports(root, manifests)
 const catalog = manifests.map((m) => asEntry(root, m))
 
 const outDir = 'apps/website/public/registry'

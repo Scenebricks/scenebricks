@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import { discover } from '../packages/module-schema/catalog'
+import { validateImports } from '../scripts/imports'
 import { validateManifest } from '../packages/module-schema/validate'
 import { install, lockName, sourcePath } from '../packages/cli/install'
 import { scaffold } from '../packages/cli/scaffold'
@@ -163,6 +164,7 @@ it('scaffolds once, validates the manifest and includes only standalone sources 
   const category = 'utility'
   om('create-module', id, '--category', category, '--project', fork, '--author', 'github-login')
   const generated = discover(fork)
+  validateImports(fork, generated)
   expect(generated[0]).toMatchObject({ id, category, author: 'github-login' })
   expect(read(fork, 'modules/utility/test-rotation/demo.ts')).toContain(id)
   expect(() => scaffold(root, fork, id)).toThrow(/already exists/)
@@ -172,6 +174,16 @@ it('scaffolds once, validates the manifest and includes only standalone sources 
   const lock = JSON.parse(read(app, lockName))
   expect(lock.peers).not.toHaveProperty('@dimforge/rapier3d-compat')
   expect(existsSync(join(app, sourcePath, 'packages/core'))).toBe(false)
+  const source = join(fork, 'modules/utility/test-rotation/index.ts')
+  for (const bad of [
+    "import type { Component } from 'react'",
+    "export * from '../../../apps/website'",
+    "void import('./demo')",
+    "export {value} from './missing'",
+  ]) {
+    writeFileSync(source, bad)
+    expect(() => validateImports(fork, generated)).toThrow()
+  }
   const assets = join(fork, 'modules/utility/test-rotation/assets')
   mkdirSync(assets)
   writeFileSync(join(assets, 'uncredited.png'), '')

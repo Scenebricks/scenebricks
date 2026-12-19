@@ -108,7 +108,9 @@ export function discover(root: string, skipDrafts = false): Manifest[] {
     for (const id of dirs(join(modules, category))) {
       if (
         skipDrafts &&
-        requiredFiles.some((name) => !lstatSync(join(modules, category, id, name), { throwIfNoEntry: false }))
+        requiredFiles.some(
+          (name) => !lstatSync(join(modules, category, id, name), { throwIfNoEntry: false }),
+        )
       )
         continue
       try {

@@ -7,6 +7,7 @@ export type Parameter =
       min: number
       max: number
       step: number
+      integer?: boolean
       default: number
     }
   | { type: 'boolean'; label: string; default: boolean }
