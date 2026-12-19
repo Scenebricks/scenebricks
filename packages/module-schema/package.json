@@ -1,0 +1,13 @@
+{
+  "name": "@open-mechanics/module-schema",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "exports": {
+    "./types": "./types.ts",
+    "./config": "./config.ts",
+    "./schema.json": "./schema.json",
+    "./validate": "./validate.ts"
+  }
+}

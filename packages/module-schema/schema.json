@@ -1,0 +1,407 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Open Mechanics manifest v1",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "id",
+    "name",
+    "version",
+    "category",
+    "tags",
+    "description",
+    "author",
+    "contributors",
+    "license",
+    "assets",
+    "dependencies",
+    "peers",
+    "runtime",
+    "backends",
+    "devices",
+    "inputs",
+    "api",
+    "parameters",
+    "lifecycle",
+    "events",
+    "outputs",
+    "controls",
+    "limitations",
+    "compatibility",
+    "status"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "$ref": "#/definitions/slug"
+    },
+    "name": {
+      "$ref": "#/definitions/text"
+    },
+    "version": {
+      "type": "string",
+      "maxLength": 80,
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$"
+    },
+    "category": {
+      "$ref": "#/definitions/slug"
+    },
+    "capability": {
+      "$ref": "#/definitions/slug"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/text"
+      },
+      "minItems": 1,
+      "maxItems": 20,
+      "uniqueItems": true
+    },
+    "description": {
+      "$ref": "#/definitions/text"
+    },
+    "author": {
+      "$ref": "#/definitions/text"
+    },
+    "contributors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/text"
+      },
+      "minItems": 0,
+      "maxItems": 64,
+      "uniqueItems": true
+    },
+    "license": {
+      "const": "MIT"
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "file",
+          "author",
+          "license",
+          "source"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "type": "string",
+            "maxLength": 120,
+            "pattern": "^assets/[a-zA-Z0-9_-]+\\.(?:jpg|png|webp|woff2|glb|ogg|wav|ktx2)$"
+          },
+          "author": {
+            "$ref": "#/definitions/text"
+          },
+          "license": {
+            "enum": [
+              "CC0-1.0",
+              "CC-BY-4.0",
+              "MIT",
+              "OFL-1.1"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "pattern": "^https://[^\\s<>]+$",
+            "maxLength": 1024
+          }
+        }
+      },
+      "minItems": 0,
+      "maxItems": 64,
+      "uniqueItems": true
+    },
+    "dependencies": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/definitions/slug"
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/range"
+      },
+      "maxProperties": 64
+    },
+    "peers": {
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "three",
+          "@dimforge/rapier3d-compat"
+        ]
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/range"
+      },
+      "maxProperties": 64
+    },
+    "conflicts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/slug"
+      },
+      "minItems": 0,
+      "maxItems": 64,
+      "uniqueItems": true
+    },
+    "runtime": {
+      "type": "boolean"
+    },
+    "backends": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "webgl2",
+          "webgpu"
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 64,
+      "uniqueItems": true
+    },
+    "devices": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "desktop",
+          "mobile",
+          "tablet",
+          "xr"
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 64,
+      "uniqueItems": true
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "keyboard",
+          "mouse",
+          "gamepad",
+          "touch",
+          "pointer",
+          "xr"
+        ]
+      },
+      "minItems": 0,
+      "maxItems": 64,
+      "uniqueItems": true
+    },
+    "api": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/text"
+      },
+      "minItems": 1,
+      "maxItems": 64,
+      "uniqueItems": true
+    },
+    "parameters": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/definitions/identifier"
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/parameter"
+      },
+      "maxProperties": 64
+    },
+    "lifecycle": {
+      "$ref": "#/definitions/text"
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/text"
+      },
+      "minItems": 0,
+      "maxItems": 64,
+      "uniqueItems": true
+    },
+    "outputs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/text"
+      },
+      "minItems": 0,
+      "maxItems": 64,
+      "uniqueItems": true
+    },
+    "controls": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/definitions/text"
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/text"
+      },
+      "maxProperties": 64
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/text"
+      },
+      "minItems": 1,
+      "maxItems": 64,
+      "uniqueItems": true
+    },
+    "compatibility": {
+      "$ref": "#/definitions/text"
+    },
+    "status": {
+      "enum": [
+        "experimental",
+        "beta",
+        "stable"
+      ]
+    }
+  },
+  "definitions": {
+    "text": {
+      "type": "string",
+      "maxLength": 1600,
+      "pattern": "\\S",
+      "not": {
+        "pattern": "[\\u0000-\\u001F\\u007F\\u202A-\\u202E\\u2066-\\u2069]"
+      }
+    },
+    "slug": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^(?!(?:con|prn|aux|nul|com[0-9]|lpt[0-9]|constructor|prototype)$)[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+    },
+    "identifier": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^(?!(?:constructor|prototype)$)[a-zA-Z][a-zA-Z0-9_]*$"
+    },
+    "range": {
+      "type": "string",
+      "maxLength": 96,
+      "pattern": "^[0-9xX~=<>^.*+| -]+$"
+    },
+    "parameter": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "label",
+            "default",
+            "unit",
+            "min",
+            "max",
+            "step"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "number"
+            },
+            "label": {
+              "$ref": "#/definitions/text"
+            },
+            "default": {
+              "type": "number"
+            },
+            "unit": {
+              "type": "string",
+              "maxLength": 40,
+              "pattern": "^[^\\u0000-\\u001F\\u007F]*$"
+            },
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            },
+            "step": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "label",
+            "default"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "boolean"
+            },
+            "label": {
+              "$ref": "#/definitions/text"
+            },
+            "default": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "label",
+            "default"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "color"
+            },
+            "label": {
+              "$ref": "#/definitions/text"
+            },
+            "default": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "label",
+            "default",
+            "options"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "select"
+            },
+            "label": {
+              "$ref": "#/definitions/text"
+            },
+            "default": {
+              "$ref": "#/definitions/text"
+            },
+            "options": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/text"
+              },
+              "minItems": 2,
+              "maxItems": 32,
+              "uniqueItems": true
+            }
+          }
+        }
+      ]
+    }
+  }
+}

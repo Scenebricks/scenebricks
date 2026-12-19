@@ -1,0 +1,36 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": [
+      "node",
+      "vite/client"
+    ],
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "jsx": "react-jsx",
+    "isolatedModules": true
+  },
+  "include": [
+    "apps",
+    "packages",
+    "modules",
+    "tests",
+    "scripts",
+    "*.ts"
+  ],
+  "exclude": [
+    "**/dist",
+    "**/node_modules",
+    "apps/website/public"
+  ]
+}

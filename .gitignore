@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.local-preview/
+.env*
+!.env.example
+test-results/
+playwright-report/
+coverage/
+.tmp/
+*.log
+apps/website/public/registry/
+*.tsbuildinfo
