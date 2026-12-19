@@ -1,0 +1,127 @@
+{
+  "schemaVersion": 1,
+  "id": "third-person",
+  "name": "Third-Person Controller",
+  "version": "0.1.0",
+  "category": "movement",
+  "tags": ["character", "camera", "rapier", "locomotion"],
+  "description": "Walk, sprint and jump over slopes and stairs with a collision-aware follow camera.",
+  "author": "Open Mechanics Contributors",
+  "contributors": [],
+  "license": "MIT",
+  "assets": [],
+  "dependencies": {},
+  "peers": {
+    "three": "^0.187.0",
+    "@dimforge/rapier3d-compat": "^0.21.0"
+  },
+  "runtime": true,
+  "backends": ["webgl2"],
+  "devices": ["desktop", "mobile"],
+  "inputs": ["keyboard", "mouse", "gamepad", "touch"],
+  "api": [
+    "await createController(level, settings?, extensions?)",
+    "controller.advance(seconds, actions?)",
+    "controller.configure(settings)",
+    "controller.use(extensions)",
+    "controller.on(listener)",
+    "controller.animate(listener)",
+    "controller.debug()",
+    "controller.reset(position?)",
+    "controller.dispose()",
+    "createInput(element, keyMapping?)",
+    "createCamera(camera, distance?, height?)"
+  ],
+  "parameters": {
+    "walkSpeed": {
+      "type": "number",
+      "label": "Walk speed",
+      "unit": "m/s",
+      "min": 0.5,
+      "max": 5,
+      "step": 0.1,
+      "default": 2.4
+    },
+    "runSpeed": {
+      "type": "number",
+      "label": "Run speed",
+      "unit": "m/s",
+      "min": 1,
+      "max": 12,
+      "step": 0.1,
+      "default": 5.6
+    },
+    "sprintSpeed": {
+      "type": "number",
+      "label": "Sprint speed",
+      "unit": "m/s",
+      "min": 2,
+      "max": 18,
+      "step": 0.1,
+      "default": 8.8
+    },
+    "jumpHeight": {
+      "type": "number",
+      "label": "Jump height",
+      "unit": "m",
+      "min": 0.3,
+      "max": 4,
+      "step": 0.1,
+      "default": 1.5
+    },
+    "gravity": {
+      "type": "number",
+      "label": "Gravity",
+      "unit": "m/s²",
+      "min": 6,
+      "max": 48,
+      "step": 1,
+      "default": 24
+    },
+    "acceleration": {
+      "type": "number",
+      "label": "Acceleration",
+      "unit": "m/s²",
+      "min": 6,
+      "max": 90,
+      "step": 1,
+      "default": 38
+    },
+    "stepHeight": {
+      "type": "number",
+      "label": "Step height",
+      "unit": "m",
+      "min": 0,
+      "max": 0.55,
+      "step": 0.01,
+      "default": 0.38
+    },
+    "slopeAngle": {
+      "type": "number",
+      "label": "Slope limit",
+      "unit": "°",
+      "min": 10,
+      "max": 65,
+      "step": 1,
+      "default": 48
+    }
+  },
+  "lifecycle": "Await creation. Sample one input per frame, advance in seconds, then update the follow camera. Dispose the input and controller on teardown.",
+  "events": ["mode", "jump", "land", "collision", "reset"],
+  "outputs": ["state.position", "state.velocity", "state.grounded", "state.facing", "state.mode"],
+  "controls": {
+    "WASD": "Move",
+    "Shift": "Sprint",
+    "Space": "Jump",
+    "Alt": "Walk",
+    "Drag": "Orbit camera"
+  },
+  "limitations": [
+    "Static boxes and X-axis ramps only. The 1.8 m capsule has a 1.4 cm contact margin.",
+    "Frame time beyond 250 ms is dropped. Spawn on clear ground away from edges.",
+    "Camera tests its center ray, so the near plane can clip corners."
+  ],
+  "compatibility": "Requires WebAssembly and Three.js. The sample uses WebGL 2. Standard gamepad mapping depends on browser permissions.",
+  "status": "experimental",
+  "capability": "character-controller"
+}
