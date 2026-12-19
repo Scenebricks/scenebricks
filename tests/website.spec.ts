@@ -1,0 +1,192 @@
+import { test, expect, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import type { CatalogEntry } from '../packages/module-schema/types'
+const catalog: CatalogEntry[] = JSON.parse(readFileSync('dist/registry/index.json', 'utf8'))
+const failures = new WeakMap<Page, string[]>()
+test.beforeEach(async ({ page, baseURL }) => {
+  const problems: string[] = []
+  failures.set(page, problems)
+  page.on('pageerror', (e) => problems.push(String(e)))
+  page.on('console', (m) => {
+    if (m.type() === 'error') problems.push(m.text())
+  })
+  page.on('response', (r) => {
+    if (r.status() >= 400) problems.push(r.url())
+  })
+  await page.route('**/*', (route) => {
+    const url = route.request().url()
+    if (url.startsWith(baseURL!)) return route.continue()
+    problems.push('Blocked request ' + url)
+    return route.abort()
+  })
+})
+test.afterEach(async ({ page }) => expect(failures.get(page)).toEqual([]))
+async function links(page: Page) {
+  const hrefs = await page
+    .locator('a[href]')
+    .evaluateAll((nodes) => nodes.map((a) => a.getAttribute('href')!))
+  for (const href of new Set(hrefs)) {
+    if (href.startsWith('https://')) continue
+    if (href.startsWith('#')) {
+      expect([
+        '#main',
+        '#/',
+        '#/explore',
+        '#/playground',
+        '#/docs',
+        '#/contribute',
+        '#/github',
+        ...catalog.flatMap((m) => ['#/module/' + m.id, '#/module/' + m.id + '/code']),
+      ]).toContain(href)
+    } else {
+      const result = await page.request.get(href)
+      expect(result.ok(), href).toBeTruthy()
+    }
+  }
+}
+test('explore filters, keyboard search, no speculative demo loads and valid navigation', async ({
+  page,
+}) => {
+  const requests: string[] = []
+  page.on('request', (r) => requests.push(r.url()))
+  await page.goto('./')
+  const cards = page.locator('.card')
+  await expect(cards).toHaveCount(catalog.length)
+  await expect(page.locator('iframe')).toHaveCount(0)
+  expect(requests.some((r) => r.includes('demo.html') || r.includes('three.module'))).toBeFalsy()
+  await links(page)
+  await page.getByRole('button', { name: 'Next feature' }).click()
+  await expect(page.locator('h1')).toHaveText('Realistic Water')
+  await page.getByRole('button', { name: 'Previous feature' }).click()
+  await page.getByRole('button', { name: 'Water', exact: true }).click()
+  await expect(cards).toHaveCount(catalog.filter((m) => m.category === 'water').length)
+  await page.getByRole('button', { name: 'Filters' }).click()
+  await page.getByLabel('Backend').selectOption('webgpu')
+  await expect(cards).toHaveCount(1)
+  await page.getByRole('button', { name: 'Clear filters' }).click()
+  await page.keyboard.press('/')
+  await page.keyboard.type('pendulum')
+  await expect(cards).toHaveCount(1)
+  await page.getByRole('button', { name: 'List view' }).click()
+  await expect(page.locator('.list .card')).toContainText('Grappling Hook')
+  await page.getByRole('link', { name: 'Documentation', exact: true }).click()
+  await expect(page.locator('h1')).toHaveText('Documentation')
+  await links(page)
+  await page.locator('nav').getByText('Contribute').click()
+  await expect(page.locator('h1')).toHaveText('Contribute a module')
+  await links(page)
+})
+for (const m of catalog)
+  test('interactive sandbox and generated controls · ' + m.id, async ({ page }, info) => {
+    await page.goto('./#/module/' + m.id)
+    await expect(page.locator('h1')).toHaveText(m.name)
+    await expect(page.locator('iframe')).toHaveAttribute('sandbox', 'allow-scripts')
+    const canvas = page.frameLocator('iframe').locator('canvas')
+    await expect(canvas).toHaveAttribute('data-ready', 'true')
+    await expect(canvas).toHaveAttribute('data-stats', /fps/)
+    await expect(page.locator('.alert')).toHaveCount(0)
+    await expect(page.locator('.param:visible')).toHaveCount(Object.keys(m.parameters).length)
+    const slider = page.locator('.param:visible input[type=range]').first()
+    if (await slider.count()) {
+      const old = await slider.inputValue()
+      await slider.press(old === (await slider.getAttribute('max')) ? 'Home' : 'End')
+      await expect(slider).not.toHaveValue(old)
+      await page.getByText('Reset defaults').click()
+      await expect(slider).toHaveValue(old)
+    }
+    await page.getByLabel('Reset simulation').click()
+    if (await page.getByLabel('Debug').count()) {
+      await page.getByLabel('Debug').click()
+      await expect(page.locator('.stats')).toContainText('fps')
+      await page.getByLabel('Debug').click()
+    }
+    if (m.id === 'stylized-water') {
+      const low = page.getByRole('checkbox', { name: 'Low detail' })
+      await low.check()
+      await expect(low).toBeChecked()
+    }
+    if (m.id === 'third-person') {
+      await page.getByLabel('Character', { exact: true }).selectOption('capsule')
+      await expect(canvas).toHaveAttribute('data-stats', /capsule/)
+      await page.getByLabel('Character', { exact: true }).selectOption('explorer')
+      await expect(canvas).toHaveAttribute('data-stats', /explorer/)
+      await page.getByLabel('Fullscreen').click()
+      await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBeTruthy()
+      await page.getByLabel('Fullscreen').click()
+      await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBeFalsy()
+    }
+    if (m.id === 'rope-swing') {
+      await page.getByRole('button', { name: 'History', exact: true }).click()
+      await expect(page.locator('details.history')).toHaveAttribute('open', '')
+      const snapshots = (await (await page.request.get('./registry/history.json')).json()).revisions[
+        m.id
+      ]
+      if (snapshots.length) {
+        await page.getByLabel('Choose a revision').selectOption(String(snapshots.length - 1))
+        await expect(page.locator('.history pre').first()).toContainText(
+          '--revision ' + snapshots.at(-1).commit,
+        )
+      }
+    }
+    await page.getByRole('button', { name: 'Source code' }).click()
+    await expect(page.locator('.reference section pre')).toHaveText(
+      readFileSync(m.source + '/index.ts', 'utf8'),
+    )
+    await links(page)
+    await page.evaluate(() => scrollTo(0, 0))
+    await expect(page.locator('.alert')).toHaveCount(0)
+    const shot = await canvas.screenshot({ path: info.outputPath(m.id + '.jpg'), type: 'jpeg' })
+    expect(shot.length).toBeGreaterThan(5000)
+  })
+test('playground toggles, preset round trip, conflict reporting and live movement configuration', async ({
+  page,
+}) => {
+  await page.goto('./#/playground')
+  const canvas = page.frameLocator('iframe').locator('canvas')
+  await expect(canvas).toHaveAttribute('data-stats', /idle/)
+  const checkbox = page.getByRole('checkbox', { name: 'Enable Double Jump' })
+  await checkbox.uncheck()
+  await page.locator('summary').first().click()
+  const run = page.getByRole('slider', { name: 'Run speed', exact: true })
+  await run.press('Home')
+  await canvas.click()
+  await page.keyboard.down('w')
+  await expect(canvas).toHaveAttribute('data-stats', /"speed":1[,}]/)
+  await page.keyboard.up('w')
+  const download = page.waitForEvent('download')
+  await page.getByText('Export preset').click()
+  const data = JSON.parse(readFileSync(await (await download).path(), 'utf8'))
+  expect(data.modules).toHaveLength(4)
+  const history = await (await page.request.get('./registry/history.json')).json()
+  if (history.head) expect(data.revision).toBe(history.head)
+  expect(data.modules[0]).toMatchObject({
+    version: catalog.find((m) => m.id === 'third-person')!.version,
+    parameters: { runSpeed: 1 },
+  })
+  await checkbox.check()
+  await page.getByText('Reset defaults').click()
+  const load = async (value: unknown) =>
+    page.locator('input[type=file]').setInputFiles({
+      name: 'demo.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(value)),
+    })
+  await load(data)
+  await expect(checkbox).not.toBeChecked()
+  await expect(run).toHaveValue('1')
+  data.modules.shift()
+  await load(data)
+  await expect(page.getByRole('alert')).toContainText('requires third-person')
+})
+test('mobile layout keeps controls accessible and contained', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('./')
+  await page.getByRole('button', { name: 'Navigation menu' }).click()
+  await expect(page.getByRole('link', { name: 'Documentation' })).toBeVisible()
+  await page.getByRole('button', { name: 'Navigation menu' }).click()
+  const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+  expect(await fits()).toBeTruthy()
+  await page.getByRole('link', { name: 'Play demo' }).click()
+  await expect(page.frameLocator('iframe').locator('canvas')).toHaveAttribute('data-ready', 'true')
+  expect(await fits()).toBeTruthy()
+})

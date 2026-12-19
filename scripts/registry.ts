@@ -1,3 +1,7 @@
+import { allHistories, resolveRevision } from '../packages/cli/history'
+import { existsSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { useEvidence } from './evidence'
 import { mkdirSync, writeFileSync, readFileSync, lstatSync } from 'node:fs'
 import { join } from 'node:path'
 import { asEntry, discover } from '../packages/module-schema/catalog'
@@ -109,5 +113,28 @@ for (const [index, m] of catalog.entries()) {
   write(m.id + '/example.ts', m.example)
   write(m.id + '/README.md', documentation(m))
 }
+const revisions = allHistories(root, manifests)
+let head: string | null = null
+if (existsSync(join(root, '.git'))) {
+  const changes = execFileSync(
+    'git',
+    [
+      '-c',
+      'core.fsmonitor=false',
+      'status',
+      '--porcelain',
+      '--',
+      'package.json',
+      'package-lock.json',
+      'modules',
+      'packages/core',
+      'LICENSE',
+    ],
+    { encoding: 'utf8' },
+  )
+  if (!changes.trim()) head = resolveRevision(root, 'HEAD')
+}
+json('history.json', { head, revisions })
+useEvidence(catalog)
 json('index.json', catalog)
 console.log(`Validated ${catalog.length} manifests and generated registry + docs in ${outDir}`)
