@@ -5,8 +5,8 @@
   "version": "0.1.0",
   "category": "vehicles",
   "capability": "skateboard",
-  "tags": ["skating", "rapier", "ollie", "ramps"],
-  "description": "Push, carve and pop charged ollies over concrete banks in a physics-driven skatepark.",
+  "tags": ["skating", "rapier", "ollie", "ramps", "procedural animation"],
+  "description": "Push, carve and pop charged ollies with a procedural rider who balances and absorbs landings.",
   "author": "Open Mechanics Contributors",
   "contributors": [],
   "license": "MIT",
@@ -25,7 +25,10 @@
     "board.advance(seconds, { push, brake, steer, tuck, ollie })",
     "board.configure(settings)",
     "board.reset({ x, y, z, heading }?)",
-    "board.dispose()"
+    "board.dispose()",
+    "createRider() from ./rider",
+    "rider.pose(board.state)",
+    "rider.dispose()"
   ],
   "parameters": {
     "pushSpeed": {
@@ -74,7 +77,7 @@
       "default": 5.32
     }
   },
-  "lifecycle": "Initialize Rapier, add fixed colliders and step the host world before creation. Advance once per frame, then copy the board pose. Dispose the controller and free the world separately.",
+  "lifecycle": "Initialize Rapier, add static colliders and step the world. Add the optional rider.root to your scene. Call rider.pose(board.advance(dt, input)) once per frame. Dispose rider and board, then free the host world.",
   "events": [],
   "outputs": [
     "state.position",
@@ -87,9 +90,12 @@
     "state.lean",
     "state.crouch",
     "state.pushPhase",
-    "state.airTime"
+    "state.airTime",
+    "state.motion (phase, planted, weight, reach, sweep, heel, nose, tuck, spread, impact, bend)",
+    "rider.root (Three.js Group)"
   ],
   "controls": {
+    "Play ollie": "Watch the push, pop and landing at 0.6× speed. Move or drag to take over.",
     "W": "Push",
     "A / D": "Carve",
     "S": "Brake",
@@ -100,7 +106,8 @@
   "limitations": [
     "Static skateable surfaces only. Ray probes approximate board clearance and can miss narrow or overhanging geometry.",
     "Street skating only. No grinds, full vert, tricks or ragdoll crashes. A blocked approach redirects the rider.",
-    "The internal 120 Hz clock drops frame time above 250 ms."
+    "The internal 120 Hz clock drops frame time above 250 ms.",
+    "The optional rider has fixed proportions. Foot contact is approximate on curves and uneven terrain."
   ],
   "compatibility": "Three.js and Rapier with WebAssembly. The demo uses WebGL 2. Push and brake range from 0 to 1, steering from −1 to 1. Hold ollie or tuck as booleans.",
   "status": "experimental"

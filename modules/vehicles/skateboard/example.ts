@@ -1,16 +1,21 @@
 import RAPIER from '@dimforge/rapier3d-compat'
+import { Scene } from 'three'
 import { createSkateboard } from './index'
+import { createRider } from './rider'
 
 await RAPIER.init()
 const world = new RAPIER.World({ x: 0, y: -14, z: 0 })
 world.createCollider(RAPIER.ColliderDesc.cuboid(40, 1, 40).setTranslation(0, -1, 0))
 world.step() // Update Rapier's scene queries after changing the park.
 const board = createSkateboard(world, { grip: 11 })
+const scene = new Scene() // Or use your existing lit scene.
+const rider = createRider()
+scene.add(rider.root)
 for (let frame = 0; frame < 120; frame++) {
   const state = board.advance(1 / 60, { push: frame < 80 ? 1 : 0, ollie: frame >= 80 && frame < 110 })
-  // In your animation loop, copy state.position to the board root.
-  // Yaw is -state.heading about world Y. Align its up axis to state.normal.
-  if (frame === 119) console.log(state.position)
+  rider.pose(state) // Render after posing. Use state.motion to drive your own rig.
+  if (frame === 119) console.log(state.position, state.motion.phase)
 }
+rider.dispose()
 board.dispose()
 world.free()

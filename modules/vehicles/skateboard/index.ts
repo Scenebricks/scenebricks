@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat'
 import { Vector3 } from 'three'
+import { createMotion, plantStart } from './motion'
 
 /** SI units. Heading is right-positive in radians, with zero facing -Z. */
 export interface SkateInput {
@@ -57,7 +58,9 @@ export function createSkateboard(world: RAPIER.World, options: Partial<SkateSett
   let strokeTime = 0
   let ready = true
   let held = false
+  const motion = createMotion(dt, tickDuration, gravity)
   const state = {
+    motion: motion.pose,
     position,
     velocity,
     normal,
@@ -112,6 +115,7 @@ export function createSkateboard(world: RAPIER.World, options: Partial<SkateSett
       airTime: 0,
     })
     pressure = strokeTime = remainder = 0
+    motion.reset()
     held = false
     ready = true
     stroke = -1
@@ -130,7 +134,7 @@ export function createSkateboard(world: RAPIER.World, options: Partial<SkateSett
     }
     state.pushPhase = 0
     if (stroke < 0) return 0
-    const start = (tickDuration - strokeTime) * 0.39
+    const start = plantStart(tickDuration, strokeTime)
     const fraction = (t: number) => smooth((t - start) / strokeTime)
     const impulse = (fraction(stroke + dt) - fraction(stroke)) * config.pushImpulse * push
     stroke += dt
@@ -209,6 +213,7 @@ export function createSkateboard(world: RAPIER.World, options: Partial<SkateSett
     // Leave a crest on the incoming tangent. Descending a bank does not
     // grant a jump if there is still continuous contact under the trucks.
     const departing = state.grounded && velocity.y > 0.5 && ground && ground.normal.y > normal.y + 0.015
+    let touchdown = -1
     if (
       ground &&
       !departing &&
@@ -216,7 +221,10 @@ export function createSkateboard(world: RAPIER.World, options: Partial<SkateSett
       (state.grounded || (velocity.dot(ground.normal) <= 0 && position.y <= ground.y))
     ) {
       position.y = ground.y
-      if (!state.grounded) velocity.y = 0
+      if (!state.grounded) {
+        touchdown = Math.max(0, -velocity.dot(ground.normal))
+        velocity.y = 0
+      }
       normal.copy(ground.normal)
       state.grounded = true
       state.airTime = 0
@@ -228,6 +236,7 @@ export function createSkateboard(world: RAPIER.World, options: Partial<SkateSett
       normal.lerp({ x: 0, y: 1, z: 0 }, 0.065).normalize()
     }
     state.speed = Math.hypot(velocity.x, velocity.z)
+    motion.step(state, stroke, strokeTime, pop, touchdown)
   }
 
   function advance(elapsed: number, input: SkateInput = {}) {

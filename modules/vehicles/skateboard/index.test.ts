@@ -1,6 +1,8 @@
 import { beforeAll, afterEach, describe, expect, it } from 'vitest'
 import RAPIER from '@dimforge/rapier3d-compat'
+import { Scene, Vector3 } from 'three'
 import { createSkateboard, type SkateInput } from './index'
+import { createRider } from './rider'
 
 const worlds: RAPIER.World[] = []
 beforeAll(async () => {
@@ -35,6 +37,113 @@ function run(
 }
 
 describe('Skateboard', () => {
+  it('plants the pushing foot on flat ground and returns it to the deck', () => {
+    const board = setup()
+    const rider = createRider()
+    const rear = rider.root.getObjectByName('Rear foot')!
+    const front = rider.root.getObjectByName('Front foot')!
+    const point = new Vector3()
+    let plant: Vector3 | undefined
+    let samples = 0,
+      contacts = 0,
+      lift = 0
+    for (let i = 0; i < 116; i++) {
+      const state = board.advance(1 / 120, { push: 1 })
+      rider.pose(state)
+      expect(front.position.y).toBeCloseTo(0.186)
+      if (state.motion.planted) {
+        rear.getWorldPosition(point)
+        if (!plant) {
+          plant = point.clone()
+          contacts++
+        }
+        expect(point.distanceTo(plant)).toBeLessThan(0.001)
+        expect(point.y).toBeCloseTo(0.0745, 4)
+        expect(point.x).toBeLessThan(-0.2)
+        samples++
+      } else {
+        plant = undefined
+        if (contacts > 0) lift = Math.max(lift, rear.position.y)
+      }
+    }
+    expect(contacts).toBe(2)
+    expect(samples).toBeGreaterThan(25)
+    expect(lift).toBeGreaterThan(0.32)
+    expect(rear.position.y).toBeCloseTo(0.186, 2)
+    expect(rear.position.z).toBeCloseTo(0.223, 2)
+    rider.dispose()
+    board.dispose()
+  })
+
+  it('leads with the front foot, levels at the apex and compresses after touchdown', () => {
+    const board = setup()
+    const rider = createRider()
+    const front = rider.root.getObjectByName('Front foot')!
+    const rear = rider.root.getObjectByName('Rear foot')!
+    const hips = rider.root.getObjectByName('Hips')!
+    const phases = new Set<string>()
+    const a = new Vector3(),
+      b = new Vector3()
+    let touchdown = 0,
+      compressed = Infinity,
+      extension = 0,
+      peak = 0
+    for (let i = 0; i < 230; i++) {
+      const state = board.advance(1 / 120, { ollie: i < 60 })
+      rider.pose(state)
+      const { phase, nose } = state.motion
+      phases.add(phase)
+      if (phase === 'pop') {
+        extension = Math.max(extension, front.getWorldPosition(a).y - rear.getWorldPosition(b).y)
+      }
+      if (state.position.y > peak) {
+        peak = state.position.y
+        if (state.velocity.y < 0.2) expect(nose).toBeCloseTo(0)
+      }
+      if (phase === 'land') {
+        touchdown ||= hips.position.y
+        compressed = Math.min(compressed, hips.position.y)
+      }
+    }
+    expect([...phases]).toEqual(['load', 'pop', 'float', 'descend', 'land', 'ride'])
+    expect(peak).toBeGreaterThan(1)
+    expect(extension).toBeGreaterThan(0.2)
+    expect(compressed).toBeLessThan(touchdown - 0.09)
+    expect(hips.position.y).toBeCloseTo(0.964, 2)
+    rider.dispose()
+    board.dispose()
+  })
+
+  it('scales the landing with impact speed, clears a cancelled push and resets the rig', () => {
+    const board = setup()
+    function peakImpact(charge: number) {
+      board.reset()
+      run(board, charge, { ollie: true })
+      let peak = 0
+      for (let i = 0; i < 145; i++) peak = Math.max(peak, board.advance(1 / 120).motion.impact)
+      return peak
+    }
+    expect(peakImpact(0.5)).toBeGreaterThan(peakImpact(0.05) + 0.3)
+    board.reset()
+    const start = { ...board.state.motion }
+    run(board, 0.18, { push: 1 })
+    expect(board.state.motion.planted).toBe(true)
+    expect(board.advance(1 / 120, { brake: 1 }).motion.planted).toBe(false)
+    run(board, 0.3, { ollie: true })
+    run(board, 0.12)
+    expect(board.state.motion.nose).toBeGreaterThan(0.3)
+    board.reset()
+    expect(board.state.motion).toEqual(start)
+    const scene = new Scene()
+    const rider = createRider()
+    scene.add(rider.root)
+    rider.pose(board.state)
+    rider.dispose()
+    rider.dispose()
+    expect(scene.children).toHaveLength(0)
+    expect(() => rider.pose(board.state)).toThrow(/disposed/)
+    board.dispose()
+  })
   it('accelerates in strokes, coasts and brakes without reversing', () => {
     const skater = setup()
     expect(skater.state.grounded).toBe(true)
