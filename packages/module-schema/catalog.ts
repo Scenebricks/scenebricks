@@ -158,6 +158,9 @@ export function installableFiles(root: string, selected: Manifest[]) {
     const dir = folder(m)
     sources(dir)
     files.add(dir + '/manifest.json')
+    if (lstatSync(join(root, dir, 'LICENSE'), { throwIfNoEntry: false })?.isFile()) {
+      files.add(dir + '/LICENSE')
+    }
     for (const asset of m.assets) files.add(dir + '/' + asset.file)
   }
   return [...files].sort()

@@ -120,6 +120,41 @@ it('extends an existing Three.js project with an exported preset and preserves u
   expect(JSON.parse(read(app, lockName))).toEqual(locked)
 })
 
+it('reconstructs a five-module preset outside the repo using the consumer template', () => {
+  const app = temp()
+  const all = discover(root)
+  const ids = ['third-person', 'double-jump', 'rope-swing', 'wall-climb', 'swimming']
+  const modules = ids.map((id) => ({
+    id,
+    version: all.find((m) => m.id === id)!.version,
+    parameters: id === 'third-person' ? { runSpeed: 7 } : {},
+  }))
+  install(root, app, all, [], { ...opts, config: { schemaVersion: 1, modules } })
+  for (const name of ['three', '@dimforge/rapier3d-compat']) {
+    cpSync(join(root, 'node_modules', name), join(app, 'node_modules', name), { recursive: true })
+  }
+  cpSync(join(root, 'templates/playground.ts'), join(app, 'src/playground.ts'))
+  const example = join(app, 'replay.ts')
+  writeFileSync(
+    example,
+    `
+    import { createPlayer } from './src/playground.ts'
+    import lock from './open-mechanics.lock.json' with {type:'json'}
+    const player = await createPlayer({
+      spawn:{x:0,y:0,z:0}, boxes:[{center:{x:0,y:-.5,z:0},size:{x:40,y:1,z:40}}]
+    },lock.modules)
+    for(let i=0;i<60;i++)player.advance(1/60,{z:-1})
+    if(Math.abs(player.state.velocity.z+7)>0.1)throw Error('Run speed mismatch')
+    const jumps:number[]=[]
+    player.on(e=>{if(e.type==='jump')jumps.push(e.count)})
+    for(let i=0;i<60;i++)player.advance(1/60,{jump:i===0||i===22})
+    if(jumps.join()!=='1,2')throw Error('Extension mismatch')
+    player.dispose()
+  `,
+  )
+  execFileSync(process.execPath, ['--import', 'tsx', example], { cwd: root, windowsHide: true })
+})
+
 it('resolves transitives automatically and refuses modified, stale or conflicting source before writing', () => {
   const app = temp()
   install(root, app, catalog, ['double-jump'], opts)
@@ -169,8 +204,10 @@ it('scaffolds once, validates the manifest and includes only standalone sources 
   expect(read(fork, 'modules/utility/test-rotation/demo.ts')).toContain(id)
   expect(() => scaffold(root, fork, id)).toThrow(/already exists/)
   expect(() => scaffold(root, fork, '../outside')).toThrow()
+  writeFileSync(join(fork, 'modules/utility/test-rotation/LICENSE'), 'Asset notice')
   const app = temp()
   install(fork, app, generated, [id], opts)
+  expect(read(app, sourcePath + '/modules/utility/test-rotation/LICENSE')).toBe('Asset notice')
   const lock = JSON.parse(read(app, lockName))
   expect(lock.peers).not.toHaveProperty('@dimforge/rapier3d-compat')
   expect(existsSync(join(app, sourcePath, 'packages/core'))).toBe(false)
