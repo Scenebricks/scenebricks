@@ -138,6 +138,41 @@ for (const m of catalog)
     const shot = await canvas.screenshot({ path: info.outputPath(m.id + '.jpg'), type: 'jpeg' })
     expect(shot.length).toBeGreaterThan(5000)
   })
+test.describe('skateboard on a narrow phone', () => {
+  test.use({ isMobile: true, hasTouch: true, viewport: { width: 320, height: 568 } })
+
+  test('replays real inputs and hands control back on touch', async ({ page: phone }) => {
+    await phone.goto('./#/module/skateboard')
+    const demo = phone.frameLocator('iframe')
+    const canvas = demo.locator('canvas[data-ready]')
+    await expect(canvas).toBeVisible()
+    const play = phone.getByRole('button', { name: 'Play ollie', exact: true })
+    const stop = phone.getByRole('button', { name: 'Stop preview', exact: true })
+    await canvas.evaluate((node) => {
+      const phases = new Set<string>()
+      new MutationObserver(() => {
+        const stats = JSON.parse(node.getAttribute('data-stats')!)
+        if (stats.replay === 'running') phases.add(stats.phase)
+        node.setAttribute('data-seen', [...phases].join(' '))
+      }).observe(node, { attributeFilter: ['data-stats'] })
+    })
+    await play.tap()
+    await expect(stop).toBeVisible()
+    expect(await phone.locator('.bar').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    await expect(canvas).toHaveAttribute('data-stats', /"replay":"done"/, { timeout: 23000 })
+    await expect(canvas).toHaveAttribute('data-seen', /push.*load.*pop.*float.*descend.*land/)
+    await expect(canvas).toHaveAttribute('data-stats', /"speed":0,/)
+    await play.tap()
+    await stop.tap()
+    await expect(canvas).toHaveAttribute('data-stats', /"replay":"idle".*"z":0,/)
+    await play.tap()
+    await expect(stop).toBeVisible()
+    await demo.getByRole('button', { name: 'Ollie', exact: true }).tap()
+    await expect(canvas).toHaveAttribute('data-stats', /"replay":"idle".*"mode":"air"/)
+    await expect(play).toBeVisible()
+  })
+})
+
 test('playground toggles, preset round trip, conflict reporting and live movement configuration', async ({
   page,
 }) => {

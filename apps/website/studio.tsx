@@ -445,7 +445,8 @@ export default function Studio(props: Props) {
             <div className="bar">
               <div className="readout">
                 <Activity size={15} />
-                {Number(stats.fps) || '–'} FPS <span>{String(stats.mode ?? stats.backend ?? '')}</span>
+                {Number(stats.fps) || '–'} FPS{' '}
+                <span>{String((stopPreview && stats.phase) || stats.mode || stats.backend || '')}</span>
               </div>
               {(preview || playground) && (
                 <button
