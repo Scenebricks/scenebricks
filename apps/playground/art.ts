@@ -5,6 +5,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 export function disposeScene(scene:T.Object3D){
  scene.traverse(o=>{
  if(o instanceof T.DirectionalLight) o.shadow.dispose()
+ if(o instanceof T.InstancedMesh)o.dispose()
  if(o instanceof T.Mesh || o instanceof T.Line || o instanceof T.Points){
  o.geometry.dispose()
  for(const mat of Array.isArray(o.material)?o.material:[o.material]){
@@ -129,16 +130,25 @@ export function explorer(){
  const swim=mode==='swim'||mode==='dive', climb=mode==='climb'||mode==='ledge', swing=mode==='swing', air=mode==='jump'||mode==='fall'
  const stride=climb?.72:Math.min(1,speed/5)
  phase+=dt*(climb?6:swim?4:Math.max(4,speed*1.91))
- hips.position.y=swim?1.21:.803+Math.sin(time*3)*.009+Math.abs(Math.cos(phase))*stride*.055
- hips.rotation.x=swim?-1.32:swing?.32:climb?-.06:-stride*.18
+ hips.position.y=swim?1.015+.022*Math.sin(phase*2):.803+Math.sin(time*3)*.009+Math.abs(Math.cos(phase))*stride*.055
+ hips.rotation.x=swim?-1.16:swing?.32:climb?-.06:-stride*.18
  body.rotation.y=Math.cos(phase)*stride*.137
- helmet.rotation.x=swim?.89:.09
+ helmet.rotation.x=swim?1.19:.09
  for(const {s,thigh,shin,arm,elbow} of limbs){
  const a=Math.cos(phase)*s*stride
+ if(swim){
+   const stroke=phase+(s>0?Math.PI:0)
+   thigh.rotation.x=a*.21
+   shin.rotation.x=-.16-.16*Math.sin(stroke)
+   arm.rotation.x=2.70-stroke
+   arm.rotation.z=s*.43
+   elbow.rotation.x=.46-.36*Math.cos(stroke)
+   continue
+ }
  thigh.rotation.x=air?s*.72+.43:swing?s*.34+.43:a*.87+stride*.28
  shin.rotation.x=air?-1.27:swing?-.86:-.08-stride*.32-Math.max(0,Math.sin(phase)*s)*stride*.88
- arm.rotation.x=swing?2.66:climb?2.12+a:swim?phase*s:air?.33+s*1.08:-a*1.04-.16
- arm.rotation.z=s*(air?.94:swing?.18:swim?.43:.13)
+ arm.rotation.x=swing?2.66:climb?2.12+a:air?.33+s*1.08:-a*1.04-.16
+ arm.rotation.z=s*(air?.94:swing?.18:.13)
  elbow.rotation.x=swing?.26:climb?.7:.24+stride*.9
  }
  }

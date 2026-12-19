@@ -1,0 +1,45 @@
+# Playtesting Open Mechanics
+
+Run `npm run dev` from the repository root after the initial install and registry generation. Open the printed URL, choose Playground and focus the viewport. Restore defaults and reset the simulation before comparing runs. Start with the default camera looking down the path.
+
+## A continuous route
+
+Use the Third-Person Controller with Double Jump, Wall Climb, Grappling Hook and Swimming enabled. Keep **W** down throughout. Avoid sprinting on this first pass.
+
+1. Move straight ahead. Tap **Space**, release it, then tap again just before the first jump peaks. Look for a second upward impulse before landing.
+2. Hold **E** on approach to the marked wall. Keep moving up until both feet clear the ledge. Release **E** on the platform.
+3. Near the middle of the platform, face the center ring. Hold **Q**. The actor should hop off the surface and swing beneath the anchor. Release **Q** just past the ring, over the middle of the water. The line disappears and the actor continues forward.
+4. Let the actor fall in. Swim to the opposite bank. Hold **E** at the wall and climb back onto the path. Release movement on dry ground.
+
+For a deterministic replay run `npm test -- tests/movement.test.ts`. The test runs the real Rapier capsule on the playground geometry twice, including a reset and a change in extension registration order. The input sequence below uses one-based frame numbers with `actor.advance(1 / 60, actions)`. These are simulation inputs. Wall-clock timing in an interactive browser can differ.
+
+| Frames | Actions held | Expected result |
+| --- | --- | --- |
+| 1–18 | W | Run from the normal spawn |
+| 19–36 | W, plus Space on 19 and 36 only | Two jump events |
+| 37–84 | W | Descend toward the wall |
+| 85–210 | W + E | Grip, reach the ledge and pull up |
+| 211–260 | W + Q | Swing across the edge |
+| 261–376 | W | Release, fall and swim to shore |
+| 377–496 | W + E | Pull onto land and resume running |
+
+Use the state and event assertions for regression testing. A good screenshot alone cannot verify takeoff, attachment, momentum transfer or a valid landing.
+
+## Focused checks
+
+- **Movement.** Drag to orbit and then run forward. Check camera-relative steering and try **Alt** to walk and **Shift** to sprint. Climb the left stairs and the ramp on the right. Back up toward a tall wall and check the camera moves closer without passing through it.
+- **Double Jump.** Hold Space for one takeoff, then try separate taps. Set the total count to one. Run off a ledge and immediately jump to test coyote time. Tap just before landing to exercise the input buffer.
+- **Wall Climb.** Hold E to grip. Release W to hang, use A/D to shimmy, S to descend and release E to drop. A grip should only latch to flagged vertical faces.
+- **Grappling Hook.** Use Q to attach. R shortens the rope and F pays it out. Release Q on the upswing. Repeat facing away from the ring to check that an anchor behind the camera is rejected.
+- **Swimming.** Hold C to dive and Space to rise. Change buoyancy and compare the return to the waterline. In the Swimming demo, hold W to walk out on a submerged ramp. In the playground hold E at the bank to transfer directly from swimming into a climb.
+- **Skateboard.** Push with W, carve left and right with A/D, tuck with Shift and brake with S. Compare a quick Space tap with a longer hold and release. Test rolling over a bank, leaving the lip, landing and stopping.
+- **Water rendering.** Orbit and zoom both surfaces. Try zero wave speed, different colors and restored defaults. Compare foam and low detail on Stylized Water. Try shallow and deep settings, reflection, refraction and roughness on Realistic Water. Both are visual treatments. Swimming uses its own volume and buoyancy model.
+- **Composition.** Disable an active extension and check for stuck input or a stale attachment. Restore defaults, reset, export a configuration and compare the saved identifiers, exact versions and parameters against the UI.
+- **Input.** With a touch screen, move using the stick and use action buttons with a second finger. Try releasing outside the control. With a standard gamepad the left stick moves and the right stick orbits. Use the bottom face button to jump, left face button to climb, right face button to dive, right bumper to grapple and triggers to reel. Check the host permits gamepad access.
+
+## Limits and reporting
+
+- This is an experimental static course. Only solid boxes and X-axis ramps collide. Scenery such as trees and flags is decorative. The 1.8 m capsule has a small contact margin. Clear headroom and a sufficiently wide landing are required for climbing. The camera checks a center ray, so corners can clip at close range.
+- The rope constrains a single point and does not wrap around scenery. Water volumes are axis aligned. The graphical surface and the trigger can differ slightly as the waves move. No fluid dynamics are modeled.
+- Motion arbitration chooses a single owner each fixed step. A valid wall grip outranks swimming, then grappling, then ordinary movement. Jump policies run only during ordinary movement. The controller clamps frame time at 250 ms. The preview can impose a lower limit.
+- Report the Git revision, preset, browser and version, OS, CPU/GPU or software renderer, viewport, device pixel ratio, input device and reproduction steps. Include observed versus expected modes and positions. Record graphics backend, quality settings, measurement interval and warmup if reporting frame rates. Repeat with debug drawing off for performance comparisons.

@@ -1,13 +1,11 @@
 import * as T from 'three'
-import {createInput,createCamera,type Extension} from '../../packages/core'
+import {createInput,createCamera} from '../../packages/core'
 import {createController} from '../../modules/movement/third-person'
-import {createDoubleJump} from '../../modules/movement/double-jump'
-import {createWallClimb} from '../../modules/traversal/wall-climb'
-import {createRopeSwing} from '../../modules/traversal/rope-swing'
-import {createSwimming} from '../../modules/movement/swimming'
+import {createExtensions} from './extensions'
+import {createWake} from './wake'
 import {course,landscape} from './course'
 import {explorer,disposeScene,fit} from './art'
-import type {Mount,Configuration} from './types'
+import type {Mount} from './types'
 
 import {touch} from './touch'
 
@@ -15,14 +13,7 @@ export const mountMovement:Mount=async({canvas,overlay,config,capture,frame})=>{
  const query=new URLSearchParams(location.search)
  const id=query.get('module')??'third-person'
  const level=course(id)
- function extensions(c:Configuration):Extension[]{
- const out:Extension[]=[]
- if(c['double-jump'])out.push(createDoubleJump(c['double-jump']))
- if(c['wall-climb'])out.push(createWallClimb(c['wall-climb']))
- if(c['rope-swing'])out.push(createRopeSwing(c['rope-swing']))
- if(c.swimming)out.push(createSwimming(c.swimming))
- return out
- }
+ const extensions=createExtensions()
  const actor=await createController(level,config['third-person'],extensions(config))
  const {state}=actor
  const input=createInput(canvas)
@@ -33,6 +24,8 @@ export const mountMovement:Mount=async({canvas,overlay,config,capture,frame})=>{
  const follow=createCamera(camera,4.1,1.27)
  const resize=fit(canvas,renderer,camera,capture)
  const water=landscape(scene,level,id,capture)
+ const wake=createWake(scene,-.17)
+ actor.animate(wake.step)
  const suit=explorer();scene.add(suit.root)
  const debug=new T.LineSegments(new T.BufferGeometry(),new T.LineBasicMaterial({color:'#88ff33',depthTest:false}))
  debug.frustumCulled=false;debug.renderOrder=99;debug.visible=false;scene.add(debug)
@@ -46,7 +39,7 @@ export const mountMovement:Mount=async({canvas,overlay,config,capture,frame})=>{
  pulse=state.time
  pulseMesh.position.copy(state.position).y=event.type==='water-enter'?-.10:state.position.y+.06
  }
- if(event.type==='reset')pulse=-10
+ if(event.type==='reset'){ pulse=-10; wake.reset() }
  })
  const up=new T.Vector3(0,1,0)
  if(!capture)touch(overlay,input,config)
@@ -62,6 +55,7 @@ export const mountMovement:Mount=async({canvas,overlay,config,capture,frame})=>{
  const {position:p,anchor}=state
  suit.root.position.copy(p);suit.root.rotation.y=state.facing
  water(state.time)
+ wake.draw(state.time)
  const elapsed=state.time-pulse
  pulseMesh.visible=elapsed<.46
  pulseMesh.scale.setScalar(.3+elapsed*2.3);pulseMesh.material.opacity=1-elapsed/.46
@@ -83,7 +77,7 @@ export const mountMovement:Mount=async({canvas,overlay,config,capture,frame})=>{
  if(capture){
  const hero=query.has('hero')
  if(hero)actor.reset({x:0,y:3.22,z:-4.3})
- const frames:Record<string,number>={'wall-climb':73,'rope-swing':66,swimming:56,'double-jump':44}
+ const frames:Record<string,number>={'wall-climb':73,'rope-swing':66,swimming:59,'double-jump':44}
  for(let i=0;i<(frames[id]??26);i++)actor.advance(1/60,{z:-1,sprint:id==='third-person',climb:id==='wall-climb',grapple:id==='rope-swing',jump:id==='double-jump'&&(i===10||i===30)})
  const p=state.position
  camera.fov=hero?44:48;camera.updateProjectionMatrix()
@@ -92,7 +86,7 @@ export const mountMovement:Mount=async({canvas,overlay,config,capture,frame})=>{
  'wall-climb':[-2.19,1.64,2.46,.28,.93,-.16],
  'double-jump':[3.02,.42,1.92,-.26,.74,-.35],
  'rope-swing':[-3.87,.18,2.29,.21,1.51,-.48],
- swimming:[1.51,2.49,-1.85,-.14,1.29,.1]
+ swimming:[1.69,2.14,-1.80,.02,1.33,-.19]
  }
  const [x,y,z,tx,ty,tz]=shots[hero?'hero':id]??[-2,1.39,2.54,.32,.93,-.34]
  camera.position.set(p.x+x,p.y+y,p.z+z)
