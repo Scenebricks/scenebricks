@@ -1,38 +1,86 @@
-import { Color,Mesh,PlaneGeometry,ShaderMaterial,WebGLRenderTarget,PerspectiveCamera,Plane,Vector3,type Scene,type WebGLRenderer } from 'three'
-const defaults={shallow:'#128d91',deep:'#062640',height:.22,speed:.8,frequency:.85,roughness:.24,depth:6,reflection:true,refraction:true}
-const ranges:Record<string,number[]>={height:[0,.65],speed:[0,3],frequency:[.2,3],roughness:[.01,1],depth:[0,20]}
-export type Settings=typeof defaults
-function validate(next:Settings){
- for(const [k,v] of Object.entries(next)){
- if(!Object.hasOwn(defaults,k)||typeof v!==typeof defaults[k as keyof Settings]) throw Error('Invalid setting '+k)
- if(typeof v==='number'){
- const [min,max]=ranges[k]
- if(!Number.isFinite(v)||v<min||v>max)throw RangeError(k+' out of range')
- }else if(typeof v==='string'&&!/^#[0-9a-f]{6}$/i.test(v))throw Error('Expected a hex color')
- }
+import {
+  Color,
+  Mesh,
+  PlaneGeometry,
+  ShaderMaterial,
+  WebGLRenderTarget,
+  PerspectiveCamera,
+  Plane,
+  Vector3,
+  type Scene,
+  type WebGLRenderer,
+} from 'three'
+const defaults = {
+  shallow: '#128d91',
+  deep: '#062640',
+  height: 0.22,
+  speed: 0.8,
+  frequency: 0.85,
+  roughness: 0.24,
+  depth: 6,
+  reflection: true,
+  refraction: true,
+}
+const ranges: Record<string, number[]> = {
+  height: [0, 0.65],
+  speed: [0, 3],
+  frequency: [0.2, 3],
+  roughness: [0.01, 1],
+  depth: [0, 20],
+}
+export type Settings = typeof defaults
+function validate(next: Settings) {
+  for (const [k, v] of Object.entries(next)) {
+    if (!Object.hasOwn(defaults, k) || typeof v !== typeof defaults[k as keyof Settings])
+      throw Error('Invalid setting ' + k)
+    if (typeof v === 'number') {
+      const [min, max] = ranges[k]
+      if (!Number.isFinite(v) || v < min || v > max) throw RangeError(k + ' out of range')
+    } else if (typeof v === 'string' && !/^#[0-9a-f]{6}$/i.test(v)) throw Error('Expected a hex color')
+  }
 }
 
-const waves=`
+const waves = `
 uniform float height,frequency,clock;
 float swell(vec2 p){
  p*=frequency;
  return height*(.56*sin(dot(p,vec2(.73,.57))+clock)+.25*sin(dot(p,vec2(.61,-1.31))-clock*1.39)
  +.14*sin(dot(p,vec2(2.7,.86))+clock*1.94)+.05*sin(dot(p,vec2(2.,4.))+clock*2.83));
 }`
-export function createRealisticWater(options:Partial<Settings>={}){
- let settings={...defaults,...options}
- validate(settings)
- const mirror=new WebGLRenderTarget(512,512),below=mirror.clone()
- const reflected=new PerspectiveCamera()
- const uniforms={clock:{value:0},frequency:{value:1},height:{value:0},roughness:{value:0},depth:{value:0},deep:{value:new Color()},shallow:{value:new Color()},reflection:{value:false},refraction:{value:false},mirror:{value:mirror.texture},below:{value:below.texture}}
- const material=new ShaderMaterial({uniforms,vertexShader:waves+`
+export function createRealisticWater(options: Partial<Settings> = {}) {
+  let settings = { ...defaults, ...options }
+  validate(settings)
+  const mirror = new WebGLRenderTarget(512, 512),
+    below = mirror.clone()
+  const reflected = new PerspectiveCamera()
+  const uniforms = {
+    clock: { value: 0 },
+    frequency: { value: 1 },
+    height: { value: 0 },
+    roughness: { value: 0 },
+    depth: { value: 0 },
+    deep: { value: new Color() },
+    shallow: { value: new Color() },
+    reflection: { value: false },
+    refraction: { value: false },
+    mirror: { value: mirror.texture },
+    below: { value: below.texture },
+  }
+  const material = new ShaderMaterial({
+    uniforms,
+    vertexShader:
+      waves +
+      `
  varying vec3 point; varying vec4 projected;
  void main(){
  point=(modelMatrix*vec4(position,1.)).xyz;
  point.y+=swell(point.xz);
  projected=projectionMatrix*viewMatrix*vec4(point,1.);
  gl_Position=projected;
- }`,fragmentShader:waves+`
+ }`,
+    fragmentShader:
+      waves +
+      `
  uniform vec3 deep,shallow;
  uniform float depth,roughness;
  uniform bool reflection,refraction;
@@ -69,40 +117,83 @@ export function createRealisticWater(options:Partial<Settings>={}){
  gl_FragColor=vec4(c,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
- }`})
- const mesh=new Mesh(new PlaneGeometry(128,128,242,242).rotateX(-Math.PI/2),material)
- let previous=0,disposed=false
- const active=()=>{if(disposed)throw Error('Water disposed')}
- function configure(patch:Partial<Settings>){
- active()
- const next={...settings,...patch};validate(next);settings=next
- for(const k of ['depth','roughness','height','frequency'] as const)uniforms[k].value=next[k]
- uniforms.deep.value.set(next.deep);uniforms.shallow.value.set(next.shallow)
- uniforms.reflection.value&&=next.reflection;uniforms.refraction.value&&=next.refraction
- }
- configure(options)
- const eye=new Vector3(),target=new Vector3()
- // Reflect both camera position and orientation about world y=0. Restore host state even on errors.
- function capture(renderer:WebGLRenderer,scene:Scene,camera:PerspectiveCamera){
- active()
- const saved=renderer.getRenderTarget(),shown=mesh.visible,planes=renderer.clippingPlanes
- mesh.visible=false
- try{
- if(settings.reflection){
- reflected.copy(camera,false);camera.getWorldPosition(eye);camera.getWorldDirection(target)
- reflected.position.copy(eye);reflected.position.y*=-1;reflected.up.y*=-1
- target.y*=-1;reflected.lookAt(target.add(reflected.position))
- renderer.clippingPlanes=[new Plane(new Vector3(0,1,0),.06)]
- renderer.setRenderTarget(mirror);renderer.render(scene,reflected);uniforms.reflection.value=true
- }
- if(settings.refraction){
- renderer.clippingPlanes=[new Plane(new Vector3(0,-1,0),.09)]
- renderer.setRenderTarget(below);renderer.render(scene,camera);uniforms.refraction.value=true
- }
- }finally{renderer.clippingPlanes=planes;renderer.setRenderTarget(saved);mesh.visible=shown}
- }
- return {mesh,configure,capture,get settings(){return {...settings}},
- update(seconds:number){active();if(!Number.isFinite(seconds)||seconds<0)throw RangeError('Invalid elapsed time')
- uniforms.clock.value+=(seconds-previous)*settings.speed;previous=seconds},
- dispose(){if(disposed)return;disposed=true;mesh.removeFromParent();mesh.geometry.dispose();material.dispose();mirror.dispose();below.dispose()}}
+ }`,
+  })
+  const mesh = new Mesh(new PlaneGeometry(128, 128, 242, 242).rotateX(-Math.PI / 2), material)
+  let previous = 0,
+    disposed = false
+  const active = () => {
+    if (disposed) throw Error('Water disposed')
+  }
+  function configure(patch: Partial<Settings>) {
+    active()
+    const next = { ...settings, ...patch }
+    validate(next)
+    settings = next
+    for (const k of ['depth', 'roughness', 'height', 'frequency'] as const) uniforms[k].value = next[k]
+    uniforms.deep.value.set(next.deep)
+    uniforms.shallow.value.set(next.shallow)
+    uniforms.reflection.value &&= next.reflection
+    uniforms.refraction.value &&= next.refraction
+  }
+  configure(options)
+  const eye = new Vector3(),
+    target = new Vector3()
+  // Reflect both camera position and orientation about world y=0. Restore host state even on errors.
+  function capture(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera) {
+    active()
+    const saved = renderer.getRenderTarget(),
+      shown = mesh.visible,
+      planes = renderer.clippingPlanes
+    mesh.visible = false
+    try {
+      if (settings.reflection) {
+        reflected.copy(camera, false)
+        camera.getWorldPosition(eye)
+        camera.getWorldDirection(target)
+        reflected.position.copy(eye)
+        reflected.position.y *= -1
+        reflected.up.y *= -1
+        target.y *= -1
+        reflected.lookAt(target.add(reflected.position))
+        renderer.clippingPlanes = [new Plane(new Vector3(0, 1, 0), 0.06)]
+        renderer.setRenderTarget(mirror)
+        renderer.render(scene, reflected)
+        uniforms.reflection.value = true
+      }
+      if (settings.refraction) {
+        renderer.clippingPlanes = [new Plane(new Vector3(0, -1, 0), 0.09)]
+        renderer.setRenderTarget(below)
+        renderer.render(scene, camera)
+        uniforms.refraction.value = true
+      }
+    } finally {
+      renderer.clippingPlanes = planes
+      renderer.setRenderTarget(saved)
+      mesh.visible = shown
+    }
+  }
+  return {
+    mesh,
+    configure,
+    capture,
+    get settings() {
+      return { ...settings }
+    },
+    update(seconds: number) {
+      active()
+      if (!Number.isFinite(seconds) || seconds < 0) throw RangeError('Invalid elapsed time')
+      uniforms.clock.value += (seconds - previous) * settings.speed
+      previous = seconds
+    },
+    dispose() {
+      if (disposed) return
+      disposed = true
+      mesh.removeFromParent()
+      mesh.geometry.dispose()
+      material.dispose()
+      mirror.dispose()
+      below.dispose()
+    },
+  }
 }

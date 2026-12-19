@@ -1,0 +1,531 @@
+import { Revisions, useHistory } from './history'
+import { useState, useEffect, useMemo, useRef } from 'react'
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  History,
+  Box,
+  Download,
+  Upload,
+  Play,
+  RotateCcw,
+  Maximize,
+  Minimize,
+  SlidersHorizontal,
+  Terminal,
+  CodeXml,
+  Activity,
+} from 'lucide-react'
+import { defaults, validatePreset } from '../../packages/module-schema/config'
+import type { Configuration } from '../playground/types'
+import { movementIds } from '../playground/supported'
+import { Code, Verified, label, download, profile, repository, type Entry } from './common'
+import './studio.css'
+
+type Props = { catalog: Entry[]; m: Entry; playground: boolean; code: boolean }
+type Stats = Record<string, number | string>
+function fields(m: Entry, config: Configuration, update: (v: Configuration) => void) {
+  return (
+    <div className="fields">
+      {Object.entries(m.parameters).map(([key, p]) => {
+        const value = config[m.id][key]
+        const change = (v: typeof value) => update({ ...config, [m.id]: { ...config[m.id], [key]: v } })
+        return (
+          <label className={'param ' + p.type} key={key}>
+            <span>{p.label}</span>
+            {p.type === 'number' ? (
+              <>
+                <output>
+                  {value} {p.unit}
+                </output>
+                <input
+                  aria-label={p.label}
+                  type="range"
+                  min={p.min}
+                  max={p.max}
+                  step={p.step}
+                  value={+value}
+                  style={{ backgroundSize: ((+value - p.min) / (p.max - p.min)) * 100 + '% 100%' }}
+                  onChange={(e) => change(e.target.valueAsNumber)}
+                />
+              </>
+            ) : p.type === 'boolean' ? (
+              <input type="checkbox" checked={!!value} onChange={(e) => change(e.target.checked)} />
+            ) : p.type === 'select' ? (
+              <select value={String(value)} onChange={(e) => change(e.target.value)}>
+                {p.options.map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
+              </select>
+            ) : (
+              <>
+                <output>{value}</output>
+                <input type="color" value={String(value)} onChange={(e) => change(e.target.value)} />
+              </>
+            )}
+          </label>
+        )
+      })}
+    </div>
+  )
+}
+function Reference({ m, catalog, code, history }: Props & { history: ReturnType<typeof useHistory> }) {
+  const [source, setSource] = useState('')
+  const [show, toggle] = useState(code)
+  const panel = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!show) return
+    fetch('./registry/' + m.id + '/index.ts')
+      .then((r) => {
+        if (!r.ok) throw Error()
+        return r.text()
+      })
+      .then(setSource)
+      .catch(() => setSource('Source unavailable'))
+  }, [show, m.id])
+  useEffect(() => {
+    if (code) {
+      toggle(true)
+      panel.current?.scrollIntoView()
+    }
+  }, [code])
+  const deps = Object.entries({ ...m.peers, ...m.dependencies })
+  return (
+    <article className="reference prose">
+      <h2>
+        <Terminal />
+        Install locally
+      </h2>
+      <Code value={'npm run om -- add ' + m.id + '@' + m.version + ' --project ../my-app'} />
+      <p>
+        Run from the repository. Replace <code>../my-app</code> with your project path.{' '}
+        <a href="#/docs">Installation guide</a>
+      </p>
+      <Revisions m={m} data={history} />
+      <section ref={panel}>
+        <div className="row ref-tabs">
+          <button aria-pressed={!show} onClick={() => toggle(false)}>
+            Integration example
+          </button>
+          <button aria-pressed={show} onClick={() => toggle(true)}>
+            <CodeXml size={16} /> Source code
+          </button>
+        </div>
+        <Code value={show ? source || 'Loading source…' : m.example} />
+        <a
+          href={repository ? repository + '/tree/main/' + m.source : './registry/' + m.id + '/index.ts'}
+        >
+          Open source file <ArrowUpRight size={14} />
+        </a>
+      </section>
+      <h2>Public API</h2>
+      <Code value={m.api.join('\n')} />
+      <p>{m.lifecycle}</p>
+      {m.events.length > 0 && <p>Events · {m.events.join(', ')}</p>}
+      <p>Outputs · {m.outputs.join(', ')}</p>
+      <h2>Dependencies</h2>
+      <div className="tags">
+        {deps.map(([name, v]) => (
+          <span key={name}>
+            {name} {v}
+          </span>
+        ))}
+        <span>{m.runtime ? 'Shared runtime' : 'Standalone'}</span>
+      </div>
+      <h2>Compatibility</h2>
+      <p>{[...m.backends, ...m.devices, ...m.inputs].map(label).join(' · ')}</p>
+      <p>{m.compatibility}</p>
+      <h2>Known limitations</h2>
+      <ul>
+        {m.limitations.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+      <h2>Credits</h2>
+      <p>
+        {profile(m.author)}
+        {m.contributors.map((h) => (
+          <span key={h}> · {profile(h)}</span>
+        ))}{' '}
+        · {m.license}
+      </p>
+      {m.assets.map((a) => (
+        <p key={a.file}>
+          <a href={a.source}>{a.file}</a> · {a.author} · {a.license}
+        </p>
+      ))}
+      <p>
+        Release · {label(m.status)} ·{' '}
+        {m.verification === 'verified'
+          ? 'Unit suite and Chromium demo checks passed'
+          : 'Not yet verified'}{' '}
+        · <a href={'./registry/' + m.id + '/manifest.json'}>Manifest</a>
+      </p>
+      <h2>Related modules</h2>
+      <div className="related">
+        {catalog
+          .filter(
+            (a) =>
+              a !== m &&
+              (a.category === m.category ||
+                (a.runtime && m.runtime) ||
+                (a.capability && a.capability === m.capability)),
+          )
+          .slice(0, 3)
+          .map((a) => (
+            <a key={a.id} href={'#/module/' + a.id}>
+              <img alt="" loading="lazy" src={'./thumbnails/' + a.id + '.jpg'} />
+              {a.name}
+            </a>
+          ))}
+      </div>
+    </article>
+  )
+}
+export default function Studio(props: Props) {
+  const { catalog, m, playground } = props
+  const history = useHistory()
+  const id = playground ? 'playground' : m.id
+  const available = useMemo(() => {
+    const pool = new Set(playground ? movementIds : [m.id])
+    for (const i of pool)
+      Object.keys(catalog.find((a) => a.id === i)?.dependencies ?? {}).forEach((d) => pool.add(d))
+    return [...pool].map((i) => catalog.find((a) => a.id === i)!).filter(Boolean)
+  }, [catalog, m, playground])
+  const initial = () => Object.fromEntries(available.map((a) => [a.id, defaults(a)]))
+  const [config, set] = useState<Configuration>(initial)
+  const [character, wear] = useState<'explorer' | 'capsule'>('explorer')
+  const [error, fail] = useState(''),
+    [debug, draw] = useState(false),
+    [canDebug, allow] = useState(false)
+  const [stats, measure] = useState<Stats>({}),
+    [loaded, ready] = useState(false),
+    [mounted, init] = useState(false),
+    [full, max] = useState(false)
+  const iframe = useRef<HTMLIFrameElement>(null),
+    stage = useRef<HTMLDivElement>(null),
+    file = useRef<HTMLInputElement>(null)
+  const send = (data: object) => iframe.current?.contentWindow?.postMessage({ om: 1, ...data }, '*')
+  const action = (data: object) => {
+    iframe.current?.focus()
+    send({ ...data, focus: true })
+  }
+  const preset = (c: Configuration) =>
+    validatePreset(available, {
+      schemaVersion: 1,
+      modules: available
+        .filter((a) => c[a.id])
+        .map((a) => ({ id: a.id, version: a.version, parameters: c[a.id] })),
+    })
+  function update(c: Configuration) {
+    try {
+      preset(c)
+      if (!c[m.id]) throw Error(m.name + ' is required')
+      set(c)
+      fail('')
+    } catch (e) {
+      fail(String(e))
+    }
+  }
+  useEffect(() => {
+    function receive(e: MessageEvent) {
+      if (!iframe.current || e.source !== iframe.current.contentWindow || e.data?.om !== 1) return
+      if (e.data.error) fail(String(e.data.error))
+      if (e.data.mounted) {
+        init(true)
+        allow(!!e.data.debuggable)
+      }
+      if (e.data.ready) ready(true)
+      if (e.data.stats && typeof e.data.stats === 'object') measure(e.data.stats)
+    }
+    const onfull = () => max(!!document.fullscreenElement)
+    window.addEventListener('message', receive)
+    document.addEventListener('fullscreenchange', onfull)
+    return () => {
+      window.removeEventListener('message', receive)
+      document.removeEventListener('fullscreenchange', onfull)
+    }
+  }, [])
+  useEffect(() => {
+    if (mounted) send({ config })
+  }, [mounted, config])
+  useEffect(() => {
+    if (mounted) send({ debug })
+  }, [mounted, debug])
+  useEffect(() => {
+    if (mounted) send({ character })
+  }, [mounted, character])
+  const controls = playground
+    ? {
+        WASD: 'Move',
+        Shift: 'Sprint',
+        Space: config['double-jump'] ? 'Jump twice' : 'Jump',
+        Drag: 'Orbit',
+        ...(config['wall-climb'] ? { 'E + W': 'Climb / mantle' } : {}),
+        ...(config['rope-swing'] ? { Q: 'Hold to swing', 'R / F': 'Reel' } : {}),
+        ...(config.swimming ? { C: 'Dive', 'Space ↑': 'Surface' } : {}),
+      }
+    : m.controls
+  return (
+    <>
+      <a href="#/" className="back">
+        <ArrowLeft size={15} />
+        Explore modules
+      </a>
+      <div className="title">
+        <h1>
+          {playground ? 'Playground' : m.name}
+          {!playground && <Verified m={m} />}
+        </h1>
+        {playground ? (
+          <div className="row">
+            <button onClick={() => file.current?.click()}>
+              <Upload size={16} />
+              Import
+            </button>
+            <input
+              type="file"
+              hidden
+              ref={file}
+              accept=".json"
+              onChange={async (e) => {
+                const f = e.target.files?.[0]
+                e.target.value = ''
+                if (!f) return
+                try {
+                  if (f.size > 65536) throw Error('Preset exceeds 64 KiB')
+                  const result = validatePreset(available, JSON.parse(await f.text()))
+                  if ('revision' in result && result.revision && result.revision !== history?.head)
+                    throw Error(
+                      'Preset targets a different Git revision. Use the CLI with --config to restore its original sources.',
+                    )
+                  update(Object.fromEntries(result.modules.map((a) => [a.id, a.parameters])))
+                } catch (e) {
+                  fail(String(e))
+                }
+              }}
+            />
+            <button
+              className="primary"
+              onClick={() =>
+                download('playground.json', {
+                  ...preset(config),
+                  ...(history?.head ? { revision: history.head } : {}),
+                })
+              }
+            >
+              <Download size={16} />
+              Export preset
+            </button>
+          </div>
+        ) : (
+          <div className="row meta">
+            <span className="version">
+              v{m.version} · {label(m.status)}
+            </span>
+            <button
+              className="bare"
+              onClick={() => {
+                const panel = document.querySelector<HTMLDetailsElement>('#revisions')
+                if (panel) {
+                  panel.open = true
+                  panel.scrollIntoView({ block: 'start' })
+                  panel.querySelector('summary')?.focus({ preventScroll: true })
+                }
+              }}
+            >
+              <History size={16} />
+              History
+            </button>
+          </div>
+        )}
+      </div>
+      <p className="intro">
+        {playground
+          ? 'Combine movement modules on one course. Click the scene to take control.'
+          : m.description}
+      </p>
+      {error && (
+        <div role="alert" className="alert">
+          {error}
+          <button className="bare" onClick={() => fail('')}>
+            Dismiss
+          </button>
+        </div>
+      )}
+      <div className="workspace">
+        <div className="left">
+          <div className="stage" ref={stage}>
+            <div className="view">
+              <iframe
+                src={'./demo.html?module=' + id}
+                title={playground ? 'Playground' : m.name + ' demo'}
+                allow="gamepad *"
+                sandbox="allow-scripts"
+                ref={iframe}
+              />
+              {!loaded && !error && <div className="loader">Loading scene…</div>}
+            </div>
+            <div className="bar">
+              <div className="readout">
+                <Activity size={15} />
+                {Number(stats.fps) || '–'} FPS <span>{String(stats.mode ?? stats.backend ?? '')}</span>
+              </div>
+              {playground && (
+                <button
+                  title="Play course with current settings"
+                  className="replay"
+                  onClick={() => {
+                    action({ replay: true })
+                  }}
+                >
+                  <Play size={14} />
+                  {stats.replay === 'running' ? 'Restart tour' : 'Play route'}
+                </button>
+              )}
+              {canDebug && (
+                <button
+                  className="bare"
+                  aria-label="Debug"
+                  aria-pressed={debug}
+                  title="Debug"
+                  onClick={() => draw(!debug)}
+                >
+                  <Box size={17} />
+                  <span>Debug</span>
+                </button>
+              )}
+              <button
+                className="bare"
+                aria-label="Reset simulation"
+                title="Reset simulation"
+                onClick={() => action({ reset: true })}
+              >
+                <RotateCcw size={16} />
+                <span>Reset</span>
+              </button>
+              <button
+                className="bare"
+                aria-label="Fullscreen"
+                title="Fullscreen"
+                onClick={async () => {
+                  try {
+                    if (full) await document.exitFullscreen()
+                    else await stage.current?.requestFullscreen()
+                  } catch {
+                    fail('Fullscreen is unavailable in this browser.')
+                  }
+                }}
+              >
+                {full ? <Minimize size={18} /> : <Maximize size={18} />}
+              </button>
+            </div>
+          </div>
+          {debug && (
+            <div className="stats">
+              {Object.entries(stats).map(([key, v]) => (
+                <span key={key}>
+                  {key} {String(v).slice(0, 140)}
+                </span>
+              ))}
+            </div>
+          )}
+          <div className="instructions">
+            {Object.entries(controls).map(([key, v]) => (
+              <span key={key}>
+                <kbd>{key}</kbd>
+                {v}
+              </span>
+            ))}
+          </div>
+          {playground && (
+            <div className="prose">
+              <h2>Cross the course</h2>
+              <p>
+                Run towards the orange flags and jump twice. Hold E and W at the marked wall. From the
+                upper platform, hold Q to catch the gold ring. Release over the channel and swim forward.
+                Hold E and W to climb out.
+              </p>
+              <p>
+                Play route uses your current settings. The route is tuned for all five modules at their
+                defaults. Move to take over.
+              </p>
+              <h2>Recreate the combination</h2>
+              <Code value="npm run om -- add --config ./playground.json --project ../my-app" />
+              <p>
+                Only modules with a compatible controller adapter appear here. Water rendering and
+                skateboarding have separate demos. <a href="#/docs">Read the integration guide</a>
+              </p>
+            </div>
+          )}
+          {!playground && <Reference {...props} history={history} />}
+        </div>
+        <aside>
+          <div className="aside-head">
+            <SlidersHorizontal size={17} />
+            {playground ? 'Modules' : 'Parameters'}
+            <button
+              className="bare"
+              onClick={() =>
+                update(
+                  Object.fromEntries(
+                    available.filter((a) => config[a.id]).map((a) => [a.id, defaults(a)]),
+                  ),
+                )
+              }
+            >
+              Reset defaults
+            </button>
+          </div>
+          {movementIds.includes(id) || playground ? (
+            <label className="character">
+              Character
+              <select
+                aria-label="Character"
+                value={character}
+                onChange={(e) => wear(e.target.value as typeof character)}
+              >
+                <option value="explorer">Explorer</option>
+                <option value="capsule">Capsule rig</option>
+              </select>
+            </label>
+          ) : null}
+          <div className="scroll">
+            {available.map((a) =>
+              playground || a !== m ? (
+                <details key={a.id}>
+                  <summary>
+                    {a.name}
+                    {a === m ? (
+                      <small>Required</small>
+                    ) : playground ? (
+                      <input
+                        aria-label={'Enable ' + a.name}
+                        type="checkbox"
+                        checked={!!config[a.id]}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={(e) => {
+                          const next = { ...config }
+                          if (e.target.checked) next[a.id] = defaults(a)
+                          else delete next[a.id]
+                          update(next)
+                        }}
+                      />
+                    ) : null}
+                  </summary>
+                  {config[a.id] ? (
+                    fields(a, config, update)
+                  ) : (
+                    <p className="disabled">Enable this module to edit its settings.</p>
+                  )}
+                </details>
+              ) : (
+                <div key={a.id}>{fields(a, config, update)}</div>
+              ),
+            )}
+          </div>
+        </aside>
+      </div>
+    </>
+  )
+}
