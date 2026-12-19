@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "id": "rope-swing",
+  "name": "Grappling Hook",
+  "version": "0.1.0",
+  "category": "traversal",
+  "tags": ["rope", "grapple", "pendulum", "swing"],
+  "description": "Latch onto an overhead anchor, reel in and release a gravity-driven swing with momentum intact.",
+  "author": "Open Mechanics Contributors",
+  "contributors": [],
+  "license": "MIT",
+  "assets": [],
+  "dependencies": {
+    "third-person": "^0.1.0"
+  },
+  "peers": {
+    "three": "^0.187.0",
+    "@dimforge/rapier3d-compat": "^0.21.0"
+  },
+  "runtime": true,
+  "backends": ["webgl2"],
+  "devices": ["desktop", "mobile"],
+  "inputs": ["keyboard", "mouse", "gamepad", "touch"],
+  "api": ["createRopeSwing(settings?) → Extension", "controller.use(extensions)"],
+  "parameters": {
+    "ropeLength": {
+      "type": "number",
+      "label": "Rope length",
+      "unit": "m",
+      "min": 2,
+      "max": 16,
+      "step": 0.1,
+      "default": 8
+    },
+    "damping": {
+      "type": "number",
+      "label": "Damping",
+      "unit": "1/s",
+      "min": 0,
+      "max": 2,
+      "step": 0.01,
+      "default": 0.12
+    },
+    "reelSpeed": {
+      "type": "number",
+      "label": "Reel speed",
+      "unit": "m/s",
+      "min": 0.5,
+      "max": 12,
+      "step": 0.1,
+      "default": 5
+    },
+    "reach": {
+      "type": "number",
+      "label": "Hook reach",
+      "unit": "m",
+      "min": 4,
+      "max": 32,
+      "step": 0.5,
+      "default": 16
+    }
+  },
+  "lifecycle": "Create one extension per controller. Pass it to createController or controller.use, replacing the extension to reconfigure. Reset and cleanup follow controller.reset and controller.dispose.",
+  "events": ["attach", "release", "mode"],
+  "outputs": ["state.anchor", "state.ropeLength", "state.velocity", "state.mode"],
+  "controls": {
+    "Q": "Hold to grapple, release to let go",
+    "R / F": "Shorten or lengthen the rope",
+    "WASD": "Pump or steer",
+    "Drag": "Aim toward an anchor"
+  },
+  "limitations": [
+    "Uses a single distance constraint on the capsule center. The rope does not wrap around obstacles.",
+    "Anchors must be above the actor, in front of the camera and within reach. Solid walls block attachment."
+  ],
+  "compatibility": "Requires the Third-Person Controller and Rapier WASM. Keyboard, touch and standard gamepad mappings are available through createInput.",
+  "status": "experimental",
+  "capability": "rope-traversal"
+}

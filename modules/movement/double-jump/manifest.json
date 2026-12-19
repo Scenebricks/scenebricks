@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "id": "double-jump",
+  "name": "Double Jump",
+  "version": "0.1.0",
+  "category": "movement",
+  "tags": ["jump", "air control", "coyote time", "platformer"],
+  "description": "Add a midair jump with adjustable height, air control and forgiving takeoff and landing timing.",
+  "author": "Open Mechanics Contributors",
+  "contributors": [],
+  "license": "MIT",
+  "assets": [],
+  "dependencies": {
+    "third-person": "^0.1.0"
+  },
+  "peers": {
+    "three": "^0.187.0",
+    "@dimforge/rapier3d-compat": "^0.21.0"
+  },
+  "runtime": true,
+  "backends": ["webgl2"],
+  "devices": ["desktop", "mobile"],
+  "inputs": ["keyboard", "mouse", "gamepad", "touch"],
+  "api": ["createDoubleJump(settings?) → Extension", "controller.use(extensions)"],
+  "parameters": {
+    "jumpCount": {
+      "type": "number",
+      "integer": true,
+      "label": "Total jumps",
+      "unit": "",
+      "min": 1,
+      "max": 5,
+      "step": 1,
+      "default": 2
+    },
+    "jumpHeight": {
+      "type": "number",
+      "label": "Air jump height",
+      "unit": "m",
+      "min": 0.3,
+      "max": 5,
+      "step": 0.05,
+      "default": 1.65
+    },
+    "coyoteTime": {
+      "type": "number",
+      "label": "Coyote time",
+      "unit": "s",
+      "min": 0,
+      "max": 0.4,
+      "step": 0.01,
+      "default": 0.12
+    },
+    "bufferTime": {
+      "type": "number",
+      "label": "Input buffer",
+      "unit": "s",
+      "min": 0,
+      "max": 0.4,
+      "step": 0.01,
+      "default": 0.14
+    },
+    "airControl": {
+      "type": "number",
+      "label": "Air control",
+      "unit": "",
+      "min": 0,
+      "max": 1,
+      "step": 0.05,
+      "default": 0.5
+    }
+  },
+  "lifecycle": "Create one extension per controller. Pass it to createController or controller.use, replacing the extension to reconfigure. Reset and cleanup follow controller.reset and controller.dispose.",
+  "events": ["jump", "land"],
+  "outputs": ["jump.count", "state.velocity", "state.mode"],
+  "controls": {
+    "Space": "Jump, then tap again in the air",
+    "WASD": "Steer",
+    "Shift": "Sprint",
+    "Drag": "Orbit camera"
+  },
+  "limitations": [
+    "The first jump uses the controller's jump height. Additional jumps replace vertical speed.",
+    "Times are quantized to the controller's fixed simulation step. Only one jump policy can be active."
+  ],
+  "compatibility": "Requires the Third-Person Controller and Rapier WASM. Keyboard, touch and standard gamepad mappings are available through createInput.",
+  "status": "experimental",
+  "capability": "jump-policy"
+}

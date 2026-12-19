@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "id": "wall-climb",
+  "name": "Wall Climb",
+  "version": "0.1.0",
+  "category": "traversal",
+  "tags": ["ledge", "climbing", "mantle", "parkour"],
+  "description": "Catch a wall, shimmy along the face and pull onto the ledge with continuous collision detection.",
+  "author": "Open Mechanics Contributors",
+  "contributors": [],
+  "license": "MIT",
+  "assets": [],
+  "dependencies": {
+    "third-person": "^0.1.0"
+  },
+  "peers": {
+    "three": "^0.187.0",
+    "@dimforge/rapier3d-compat": "^0.21.0"
+  },
+  "runtime": true,
+  "backends": ["webgl2"],
+  "devices": ["desktop", "mobile"],
+  "inputs": ["keyboard", "mouse", "gamepad", "touch"],
+  "api": ["createWallClimb(settings?) → Extension", "controller.use(extensions)"],
+  "parameters": {
+    "climbSpeed": {
+      "type": "number",
+      "label": "Climb speed",
+      "unit": "m/s",
+      "min": 0.5,
+      "max": 7,
+      "step": 0.1,
+      "default": 3
+    },
+    "sideSpeed": {
+      "type": "number",
+      "label": "Side speed",
+      "unit": "m/s",
+      "min": 0.5,
+      "max": 6,
+      "step": 0.1,
+      "default": 2.7
+    },
+    "reach": {
+      "type": "number",
+      "label": "Grip reach",
+      "unit": "m",
+      "min": 0.05,
+      "max": 0.65,
+      "step": 0.01,
+      "default": 0.24
+    }
+  },
+  "lifecycle": "Create one extension per controller. Pass it to createController or controller.use, replacing the extension to reconfigure. Reset and cleanup follow controller.reset and controller.dispose.",
+  "events": ["mode", "mantle", "land"],
+  "outputs": ["state.mode", "state.facing", "state.position"],
+  "controls": {
+    "E": "Hold to grip a nearby wall",
+    "W / S": "Climb up or down",
+    "A / D": "Move sideways",
+    "W + E": "Pull onto the ledge",
+    "Drag": "Orbit camera"
+  },
+  "limitations": [
+    "Only vertical, axis-aligned boxes tagged climbable are accepted.",
+    "Leave headroom and at least 0.8 m of landing space. Release and regrip to turn corners."
+  ],
+  "compatibility": "Requires the Third-Person Controller and Rapier WASM. Keyboard, touch and standard gamepad mappings are available through createInput.",
+  "status": "experimental",
+  "capability": "wall-traversal"
+}

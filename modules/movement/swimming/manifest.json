@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "id": "swimming",
+  "name": "Swimming",
+  "version": "0.1.0",
+  "category": "movement",
+  "tags": ["water", "dive", "buoyancy", "movement"],
+  "description": "Swim at the surface or dive below it with buoyancy, entry drag and automatic transitions back to shore.",
+  "author": "Open Mechanics Contributors",
+  "contributors": [],
+  "license": "MIT",
+  "assets": [],
+  "dependencies": {
+    "third-person": "^0.1.0"
+  },
+  "peers": {
+    "three": "^0.187.0",
+    "@dimforge/rapier3d-compat": "^0.21.0"
+  },
+  "runtime": true,
+  "backends": ["webgl2"],
+  "devices": ["desktop", "mobile"],
+  "inputs": ["keyboard", "mouse", "gamepad", "touch"],
+  "api": ["createSwimming(settings?) → Extension", "controller.use(extensions)"],
+  "parameters": {
+    "swimSpeed": {
+      "type": "number",
+      "label": "Swim speed",
+      "unit": "m/s",
+      "min": 1,
+      "max": 9,
+      "step": 0.1,
+      "default": 4.5
+    },
+    "buoyancy": {
+      "type": "number",
+      "label": "Buoyancy",
+      "unit": "1/s²",
+      "min": 4,
+      "max": 40,
+      "step": 1,
+      "default": 16
+    },
+    "diveSpeed": {
+      "type": "number",
+      "label": "Dive speed",
+      "unit": "m/s",
+      "min": 0.5,
+      "max": 6,
+      "step": 0.1,
+      "default": 3
+    }
+  },
+  "lifecycle": "Create one extension per controller. Pass it to createController or controller.use, replacing the extension to reconfigure. Reset and cleanup follow controller.reset and controller.dispose.",
+  "events": ["water-enter", "water-exit", "mode"],
+  "outputs": ["state.position", "state.velocity", "state.mode"],
+  "controls": {
+    "WASD": "Swim",
+    "C": "Hold to dive",
+    "Space": "Rise to the surface",
+    "Drag": "Orbit camera"
+  },
+  "limitations": [
+    "Water is an axis-aligned trigger volume. Buoyancy is a damped spring for movement, not a fluid solver.",
+    "Provide a solid bottom, plus a walkable bank or Wall Climb extension for raised shorelines."
+  ],
+  "compatibility": "Requires the Third-Person Controller and Rapier WASM. Keyboard, touch and standard gamepad mappings are available through createInput.",
+  "status": "experimental",
+  "capability": "swimming"
+}
