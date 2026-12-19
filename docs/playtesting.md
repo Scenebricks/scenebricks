@@ -4,7 +4,9 @@ Run `npm run dev` from the repository root after the initial install and registr
 
 ## A continuous route
 
-Use the Third-Person Controller with Double Jump, Wall Climb, Grappling Hook and Swimming enabled. Keep **W** down throughout. Avoid sprinting on this first pass.
+Use the Third-Person Controller with Double Jump, Wall Climb, Grappling Hook and Swimming enabled. Try the course replay first. It runs real inputs through the current controller and extensions. It is tuned for defaults, so edited parameters can change the result. Orbit freely during playback. Movement, actions, configuration changes and reset interrupt it.
+
+To make the run manually, keep **W** down throughout. Avoid sprinting on this first pass.
 
 1. Move straight ahead. Tap **Space**, release it, then tap again just before the first jump peaks. Look for a second upward impulse before landing.
 2. Hold **E** on approach to the marked wall. Keep moving up until both feet clear the ledge. Release **E** on the platform.

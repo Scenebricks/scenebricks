@@ -4,6 +4,7 @@ export interface Demo {
   /** Apply all enabled modules without resetting the world. */
   configure(config: Configuration): void
   reset(): void
+  replay?(): void
   dispose(): void
   debug?(visible: boolean): void
   stats?(): Record<string, number | string | boolean>

@@ -5,7 +5,9 @@ import { createRopeSwing } from '../../modules/traversal/rope-swing'
 import { createSwimming } from '../../modules/movement/swimming'
 import type { Configuration } from './types'
 
-const factories = {
+export { movementIds } from './supported'
+
+export const factories = {
   'double-jump': createDoubleJump,
   'wall-climb': createWallClimb,
   'rope-swing': createRopeSwing,

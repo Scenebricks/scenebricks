@@ -1,12 +1,49 @@
 import { test, expect } from 'vitest'
 import { course } from '../apps/playground/course'
-import { createExtensions } from '../apps/playground/extensions'
+import { createExtensions, factories, movementIds } from '../apps/playground/extensions'
+import { createCourseReplay } from '../apps/playground/replay'
 import { createDoubleJump } from '../modules/movement/double-jump'
 import { createSwimming } from '../modules/movement/swimming'
 import { createController } from '../modules/movement/third-person'
 import { createWallClimb } from '../modules/traversal/wall-climb'
 import { createRopeSwing } from '../modules/traversal/rope-swing'
 import type { ActorEvent, Input } from '../packages/core'
+
+test('catalog allowlist matches all actual extension factories', () => {
+  expect(movementIds).toEqual(['third-person', ...Object.keys(factories)])
+  for (const [id, create] of Object.entries(factories)) expect(create().id).toBe(id)
+})
+
+test('interactive replay follows the full event sequence at multiple rates and yields to controls', async () => {
+  const settings = Object.fromEntries(movementIds.map((id) => [id, {}]))
+  const actor = await createController(course('playground'), {}, createExtensions()(settings))
+  const replay = createCourseReplay(actor)
+  try {
+    for (const rate of [10, 60, 144]) {
+      replay.start()
+      expect(replay.stats().replay).toBe('running')
+      for (let i = 0; i < rate * 9; i++) replay.update(1 / rate, {})
+      expect(replay.stats()).toEqual({
+        replay: 'done',
+        events:
+          'jump,jump,land,climb,ledge,mantle,land,attach,swing,release,water-enter,swim,water-exit,climb,ledge,mantle,land',
+      })
+      expect(actor.state.position.z).toBeCloseTo(-31.79, 1)
+      expect(actor.state.grounded).toBe(true)
+    }
+    replay.start()
+    replay.update(0.1, { x: 1 })
+    expect(actor.state.position.x).toBeGreaterThan(0)
+    expect(replay.stats().replay).toBe('idle')
+    replay.start()
+    replay.update(0.1, { yaw: 1 })
+    expect(replay.stats().replay).toBe('running')
+    actor.reset()
+    expect(replay.stats()).toEqual({ replay: 'idle', events: '' })
+  } finally {
+    actor.dispose()
+  }
+})
 
 test('full playground, two runs with different extension registration order', async () => {
   const systems = [createDoubleJump(), createSwimming(), createWallClimb(), createRopeSwing()]
