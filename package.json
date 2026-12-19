@@ -23,7 +23,7 @@
     "lint": "tsx scripts/policy.ts",
     "verify": "tsx scripts/verify.ts",
     "predev": "npm run registry",
-    "profile": "tsx scripts/profile.ts"
+    "profile": "node scripts/profile.ts"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.21.0",
