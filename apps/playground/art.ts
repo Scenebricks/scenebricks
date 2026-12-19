@@ -129,7 +129,7 @@ export function explorer(){
  const swim=mode==='swim'||mode==='dive', climb=mode==='climb'||mode==='ledge', swing=mode==='swing', air=mode==='jump'||mode==='fall'
  const stride=climb?.72:Math.min(1,speed/5)
  phase+=dt*(climb?6:swim?4:Math.max(4,speed*1.91))
- hips.position.y=swim?1.05:.803+Math.sin(time*3)*.009+Math.abs(Math.cos(phase))*stride*.055
+ hips.position.y=swim?1.21:.803+Math.sin(time*3)*.009+Math.abs(Math.cos(phase))*stride*.055
  hips.rotation.x=swim?-1.32:swing?.32:climb?-.06:-stride*.18
  body.rotation.y=Math.cos(phase)*stride*.137
  helmet.rotation.x=swim?.89:.09

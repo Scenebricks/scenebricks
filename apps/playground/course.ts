@@ -9,6 +9,7 @@ export function course(id:string): Level{
  return {
  spawn:spawn[id]??p(0,.02,8),
  boxes:[
+ 
  box(0,-2,3,24,4,24,true),
  box(0,1.6,-5,6,3.2,8,true),
  box(0,-4,-17,24,1,16),
@@ -19,6 +20,7 @@ export function course(id:string): Level{
  ...Array.from({length:8},(_,i)=>box(-7,(i+1)*.125,2.125-i*.75,4,(i+1)*.25,.75)),
  box(-4,.325,6,1.4,.65,1.5,true),box(4,.5,4,1.9,1,1.9,true),
  box(6,1.5,-30,3,2,4,true),box(-5,1.25,-31,3,1.5,4,true),
+ ...(id==='swimming'?[box(0,-1.75,-20,5,.5,Math.hypot(10,4),false,Math.atan(.4))]:[]),
  ],
  water:[box(0,-1.92,-17,24,3.5,16)],
  anchors:[p(0,10.5,-14),p(-7,8,-20),p(7,8,-20)]
@@ -85,7 +87,7 @@ export function landscape(scene:T.Scene,level:Level,id:string,capture:boolean){
  b(lawn?granite:wall?'#426273':'#b2b7b1',c.x,c.y,c.z,s.x,s.y,s.z,a)
  const top=c.y+s.y/2
  if(a){
- for(const side of [-1,1])b('#f29029',c.x+side*1.85,c.y+.24,c.z+.09,.16,.06,s.z,a)
+ for(const side of [-1,1])b('#f29029',c.x+side*(s.x/2-.15),c.y+.24,c.z+.09,.16,.06,s.z,a)
  continue
  }
  if(lawn){
