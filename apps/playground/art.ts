@@ -253,5 +253,6 @@ export function explorer() {
       elbow.rotation.x = swing ? 0.26 : climb ? 0.7 : 0.24 + stride * 0.9
     }
   }
-  return { root, pose }
+  const grip = pivot(limbs[1].elbow, 0, -0.259, -0.012)
+  return { root, pose, grip }
 }

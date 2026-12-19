@@ -1,11 +1,12 @@
 import * as T from 'three'
-import { createInput, createCamera } from '../../packages/core'
+import { createInput, createCamera, createCharacterView } from '../../packages/core'
 import { createController } from '../../modules/movement/third-person'
 import { createExtensions } from './extensions'
 import { createCourseReplay } from './replay'
 import { createWake } from './wake'
 import { course, landscape } from './course'
-import { explorer, disposeScene, fit } from './art'
+import { disposeScene, fit } from './art'
+import { createBody, type CharacterId } from './characters'
 import type { Mount } from './types'
 
 import { touch } from './touch'
@@ -29,8 +30,10 @@ export const mountMovement: Mount = async ({ canvas, overlay, config, capture, f
   const water = landscape(scene, level, id, capture)
   const wake = createWake(scene, -0.17)
   actor.animate(wake.step)
-  const suit = explorer()
-  scene.add(suit.root)
+  let character: CharacterId = 'explorer'
+  const view = createCharacterView(scene, createBody(character))
+  view.update(state, 0)
+  actor.animate(view.update)
   const debug = new T.LineSegments(
     new T.BufferGeometry(),
     new T.LineBasicMaterial({ color: '#88ff33', depthTest: false }),
@@ -60,11 +63,13 @@ export const mountMovement: Mount = async ({ canvas, overlay, config, capture, f
     if (event.type === 'reset') {
       pulse = -10
       wake.reset()
+      view.update(state, 0)
     }
   })
   const up = new T.Vector3(0, 1, 0)
+  const hand = new T.Vector3(),
+    ropeDirection = new T.Vector3()
   if (!capture) touch(overlay, input, config)
-  actor.animate((s, dt) => suit.pose(s.mode, Math.hypot(s.velocity.x, s.velocity.z), s.time, dt))
   let last = performance.now(),
     raf = 0
   function recenter() {
@@ -85,9 +90,7 @@ export const mountMovement: Mount = async ({ canvas, overlay, config, capture, f
       else actor.advance(dt, input.sample(dt))
       if (state.position.y < -7) reset()
     }
-    const { position: p, anchor } = state
-    suit.root.position.copy(p)
-    suit.root.rotation.y = state.facing
+    const { anchor } = state
     water(state.time)
     wake.draw(state.time)
     const elapsed = state.time - pulse
@@ -96,8 +99,8 @@ export const mountMovement: Mount = async ({ canvas, overlay, config, capture, f
     pulseMesh.material.opacity = 1 - elapsed / 0.46
     rope.visible = !!anchor
     if (anchor) {
-      const start = suit.root.position.clone().addScaledVector(up, 1.65),
-        dir = new T.Vector3().copy(anchor).sub(start)
+      const start = view.attachment('grip', hand),
+        dir = ropeDirection.copy(anchor).sub(start)
       rope.scale.y = dir.length()
       rope.position.copy(start).addScaledVector(dir, 0.5)
       rope.quaternion.setFromUnitVectors(up, dir.normalize())
@@ -145,6 +148,11 @@ export const mountMovement: Mount = async ({ canvas, overlay, config, capture, f
   }
   raf = requestAnimationFrame(render)
   return {
+    character(id) {
+      if ((id !== 'explorer' && id !== 'capsule') || id === character) return
+      view.swap(createBody(id), state)
+      character = id
+    },
     configure(c) {
       courseReplay?.stop()
       actor.configure(c['third-person'])
@@ -165,6 +173,7 @@ export const mountMovement: Mount = async ({ canvas, overlay, config, capture, f
       const p = state.position
       return {
         ...courseReplay?.stats(),
+        character,
         mode: state.mode,
         x: +p.x.toFixed(2),
         y: +p.y.toFixed(2),
@@ -179,6 +188,7 @@ export const mountMovement: Mount = async ({ canvas, overlay, config, capture, f
       resize()
       input.dispose()
       actor.dispose()
+      view.dispose()
       overlay.replaceChildren()
       disposeScene(scene)
       renderer.dispose()

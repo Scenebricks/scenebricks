@@ -8,6 +8,7 @@ type Reading = {
   z: number
   speed: number
   mode: string
+  character: 'explorer' | 'capsule'
   replay: 'idle' | 'running' | 'done'
   events: string
 }
@@ -25,7 +26,7 @@ async function openCourse(page: Page) {
   const canvas = page.locator('canvas[data-ready][data-stats]')
   await expect(canvas).toBeVisible({ timeout: 30_000 })
   const reading = async () => JSON.parse((await canvas.getAttribute('data-stats'))!) as Reading
-  const send = (message: Record<string, boolean>) =>
+  const send = (message: Record<string, boolean | Reading['character']>) =>
     page.evaluate((data) => window.postMessage({ om: 1, ...data }, '*'), message)
   const waitFor = (predicate: (reading: Reading) => boolean, timeout = 10_000) =>
     expect
@@ -55,8 +56,11 @@ test('keyboard steering, a manual replay interruption and reset', async ({ page 
 test('real-time course replay crosses the pool and finishes on dry land', async ({ page }) => {
   test.setTimeout(90_000)
   const { send, reading, waitFor, failures } = await openCourse(page)
+  expect((await reading()).character).toBe('explorer')
   await send({ replay: true })
   await waitFor((s) => s.replay === 'running')
+  await send({ character: 'capsule' })
+  await waitFor((s) => s.character === 'capsule' && s.replay === 'running')
   await waitFor((s) => s.replay === 'done' && s.mode === 'idle', 60_000)
   const result = await reading()
   expect(result.events.split(',')).toEqual([
@@ -80,6 +84,8 @@ test('real-time course replay crosses the pool and finishes on dry land', async 
   ])
   expect(result.y).toBeCloseTo(0.51, 1)
   expect(result.z).toBeLessThan(-27)
+  await send({ character: 'explorer' })
+  await waitFor((s) => s.character === 'explorer' && s.z === result.z && s.replay === 'done')
   expect(failures).toEqual([])
 })
 

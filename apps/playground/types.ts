@@ -5,6 +5,7 @@ export interface Demo {
   configure(config: Configuration): void
   reset(): void
   replay?(): void
+  character?(id: 'explorer' | 'capsule'): void
   dispose(): void
   debug?(visible: boolean): void
   stats?(): Record<string, number | string | boolean>
