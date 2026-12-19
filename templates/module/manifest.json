@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "id": "sample-spin",
+  "name": "Sample Spin",
+  "category": "utility",
+  "version": "0.1.0",
+  "tags": ["rotation", "animation"],
+  "description": "Animate any Three.js object at a configurable angular velocity.",
+  "author": "Open Mechanics Contributors",
+  "contributors": [],
+  "license": "MIT",
+  "assets": [],
+  "dependencies": {},
+  "peers": { "three": "^0.187.0" },
+  "runtime": false,
+  "backends": ["webgl2"],
+  "devices": ["desktop", "mobile"],
+  "inputs": ["keyboard", "mouse", "touch"],
+  "api": ["advance(target: Object3D, seconds: number, speed?: number): void"],
+  "parameters": {
+    "speed": {
+      "type": "number",
+      "label": "Rotation speed",
+      "unit": "rad/s",
+      "min": -6,
+      "max": 6,
+      "step": 0.1,
+      "default": 1
+    }
+  },
+  "lifecycle": "Call advance once per frame. The host owns the object and all GPU resources.",
+  "events": [],
+  "outputs": ["Mutates the target's Y rotation in radians."],
+  "controls": { "Click / tap / Space": "Toggle rotation" },
+  "limitations": ["Rotates around local Y only."],
+  "compatibility": "Three.js Object3D. The demonstration uses WebGL 2.",
+  "status": "experimental"
+}

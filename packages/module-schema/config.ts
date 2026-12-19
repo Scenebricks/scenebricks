@@ -1,0 +1,107 @@
+/** Shared validation for the catalog, Playground and offline CLI. No Node or DOM APIs. */
+import satisfies from 'semver/functions/satisfies.js'
+import type { Manifest, Parameter, Preset, Values } from './types'
+
+function object(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+export function defaults(manifest: Manifest): Values {
+  return Object.fromEntries(
+    Object.entries(manifest.parameters).map(([key, param]) => [key, param.default]),
+  )
+}
+
+function accepts(spec: Parameter, value: unknown): value is Values[string] {
+  switch (spec.type) {
+    case 'number':
+      // step drives the slider. Scripts may supply intermediate values within the range.
+      return (
+        typeof value === 'number' && Number.isFinite(value) && value >= spec.min && value <= spec.max
+      )
+    case 'select':
+      return typeof value === 'string' && spec.options.includes(value)
+    case 'color':
+      return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value)
+    case 'boolean':
+      return typeof value === 'boolean'
+  }
+}
+
+export function validateParameters(manifest: Manifest, values: unknown): Values {
+  if (!object(values)) throw new Error(`${manifest.id} parameters must be an object`)
+  const validated = defaults(manifest)
+  for (const [key, value] of Object.entries(values)) {
+    if (!Object.hasOwn(manifest.parameters, key))
+      throw new Error(`Unknown parameter ${manifest.id}.${key}`)
+    const spec = manifest.parameters[key]
+    if (!accepts(spec, value)) {
+      const choices =
+        spec.type === 'number'
+          ? ` from ${spec.min} to ${spec.max}`
+          : spec.type === 'select'
+            ? ' from ' + spec.options.join(', ')
+            : ''
+      throw new Error(`${manifest.id}.${key} must be a ${spec.type}${choices}`)
+    }
+    validated[key] = value
+  }
+  return validated
+}
+
+export function validateCombination(modules: Manifest[]) {
+  const byId = new Map(modules.map((m) => [m.id, m]))
+  if (byId.size !== modules.length) throw new Error('Duplicate module ID in combination')
+  for (const manifest of modules) {
+    for (const [id, range] of Object.entries(manifest.dependencies)) {
+      const dependency = byId.get(id)
+      if (!dependency || !satisfies(dependency.version, range)) {
+        throw new Error(`${manifest.id} requires ${id}@${range} (${dependency?.version ?? 'missing'})`)
+      }
+    }
+    for (const id of manifest.conflicts ?? []) {
+      if (byId.has(id)) throw new Error(`${manifest.id} conflicts with ${id}. Remove one of them.`)
+    }
+  }
+  if (modules.length && !modules[0].backends.some((b) => modules.every((m) => m.backends.includes(b)))) {
+    throw new Error('No common rendering backend for these modules')
+  }
+  if (modules.length && !modules[0].devices.some((d) => modules.every((m) => m.devices.includes(d)))) {
+    throw new Error('No common supported device for these modules')
+  }
+}
+
+/** Verify an explicit set, without silently adding modules absent from an exported scene. */
+export function validatePreset(catalog: Manifest[], data: unknown): Preset {
+  if (
+    !object(data) ||
+    data.schemaVersion !== 1 ||
+    !Array.isArray(data.modules) ||
+    Object.keys(data).some((k) => !['schemaVersion', 'modules'].includes(k))
+  ) {
+    throw new Error('Expected a v1 Playground export with a modules array')
+  }
+  const byId = new Map(catalog.map((m) => [m.id, m]))
+  const manifests: Manifest[] = []
+  const modules = data.modules.map((item: unknown) => {
+    if (
+      !object(item) ||
+      typeof item.id !== 'string' ||
+      Object.keys(item).some((k) => !['id', 'version', 'parameters'].includes(k))
+    ) {
+      throw new Error('Expected module id, version and parameters')
+    }
+    const manifest = byId.get(item.id)
+    if (!manifest) throw new Error(`Unknown module ${item.id}. Run list to see available modules.`)
+    if (manifest.version !== item.version)
+      throw new Error(`Unavailable version for ${manifest.id}. This checkout has ${manifest.version}.`)
+    manifests.push(manifest)
+    return {
+      id: manifest.id,
+      version: manifest.version,
+      parameters: validateParameters(manifest, item.parameters),
+    }
+  })
+  validateCombination(manifests)
+  return { schemaVersion: 1, modules }
+}
