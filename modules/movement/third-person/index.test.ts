@@ -47,6 +47,15 @@ test('fixed step reproduces motion across frame rates and supports live configur
   expect(player.state.velocity.x).toBeCloseTo(-defaults.walkSpeed, 1)
   expect(player.state.facing).toBeCloseTo(Math.PI / 2)
 })
+test('steady-state motion does not drop frames against a supporting plane', async () => {
+  const player = await make()
+  simulate(player, { z: -1 }, 0.5)
+  for (let i = 0; i < 180; i++) {
+    const previous = player.state.position.z
+    player.advance(1 / 120, { z: -1 })
+    expect(previous - player.state.position.z).toBeCloseTo(defaults.runSpeed / 120, 2)
+  }
+})
 test('retains short jump taps and does not repeat on hold', async () => {
   const player = await make()
   const events: ActorEvent[] = []

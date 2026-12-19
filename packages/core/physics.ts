@@ -70,12 +70,15 @@ export async function createPhysics(level: Level, dt: number) {
     },
     move(state: State, emit: Frame['emit']) {
       const { velocity: v, position: p } = state
-      kcc.computeColliderMovement(
-        actor,
-        { x: v.x * dt, y: v.y * dt, z: v.z * dt },
-        undefined,
-        layers.actor,
-      )
+      // Pushing into a supporting plane on every tick can consume Rapier's
+      // slide iterations on numerical contacts. First try a tangent sweep.
+      const supported = state.grounded && v.y < 0 && (v.x !== 0 || v.z !== 0)
+      const change = { x: v.x * dt, y: supported ? 0 : v.y * dt, z: v.z * dt }
+      kcc.computeColliderMovement(actor, change, undefined, layers.actor)
+      if (supported && !kcc.computedGrounded()) {
+        change.y = v.y * dt
+        kcc.computeColliderMovement(actor, change, undefined, layers.actor)
+      }
       const delta = kcc.computedMovement()
       p.x += delta.x
       p.y += delta.y
