@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "id": "realistic-water",
+  "name": "Realistic Water",
+  "version": "0.1.0",
+  "category": "water",
+  "capability": "water-surface",
+  "tags": [
+    "shader",
+    "ocean",
+    "fresnel",
+    "reflection",
+    "refraction"
+  ],
+  "description": "Render rippling waves with Fresnel reflections, sun glints and refracted scenery.",
+  "author": "Open Mechanics Contributors",
+  "contributors": [],
+  "license": "MIT",
+  "assets": [],
+  "dependencies": {},
+  "peers": {
+    "three": "^0.187.0"
+  },
+  "runtime": false,
+  "backends": [
+    "webgl2"
+  ],
+  "devices": [
+    "desktop",
+    "mobile"
+  ],
+  "inputs": [
+    "pointer",
+    "touch"
+  ],
+  "api": [
+    "createRealisticWater(settings?: Partial<Settings>)",
+    "configure(patch: Partial<Settings>)",
+    "update(elapsedSeconds: number)",
+    "capture(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera)",
+    "dispose()"
+  ],
+  "parameters": {
+    "shallow": {
+      "type": "color",
+      "label": "Shallows",
+      "default": "#128d91"
+    },
+    "deep": {
+      "type": "color",
+      "label": "Deep water",
+      "default": "#062640"
+    },
+    "height": {
+      "type": "number",
+      "label": "Wave height",
+      "unit": "m",
+      "min": 0,
+      "max": 0.65,
+      "step": 0.01,
+      "default": 0.22
+    },
+    "speed": {
+      "type": "number",
+      "label": "Wave speed",
+      "unit": "×",
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "default": 0.8
+    },
+    "frequency": {
+      "type": "number",
+      "label": "Frequency",
+      "unit": "rad/m",
+      "min": 0.2,
+      "max": 3,
+      "step": 0.05,
+      "default": 0.85
+    },
+    "roughness": {
+      "type": "number",
+      "label": "Roughness",
+      "unit": "",
+      "min": 0.01,
+      "max": 1,
+      "step": 0.01,
+      "default": 0.24
+    },
+    "depth": {
+      "type": "number",
+      "label": "Optical depth",
+      "unit": "m",
+      "min": 0,
+      "max": 20,
+      "step": 0.1,
+      "default": 6
+    },
+    "reflection": {
+      "type": "boolean",
+      "label": "Scene reflections",
+      "default": true
+    },
+    "refraction": {
+      "type": "boolean",
+      "label": "Refraction",
+      "default": true
+    }
+  },
+  "lifecycle": "Add mesh to your scene. Update with elapsed seconds before rendering. Call capture before your main pass for scene textures. Dispose removes the mesh and releases GPU resources.",
+  "events": [],
+  "outputs": [
+    "mesh",
+    "settings"
+  ],
+  "controls": {
+    "Drag": "Orbit",
+    "Wheel": "Zoom",
+    "Two fingers": "Pinch to zoom"
+  },
+  "limitations": [
+    "Visual water only. No fluid solver, collision or buoyancy.",
+    "Up to two additional 512 × 512 passes. Disable on slower GPUs.",
+    "Assumes a level plane at y = 0, a perspective camera above water and linear scene colors. Screen-edge distortion and clipping artifacts are possible. Optical depth is an artist setting."
+  ],
+  "compatibility": "Three WebGLRenderer with WebGL2. No physics runtime. Preview uses a procedural sky and procedural surface normals.",
+  "status": "experimental"
+}

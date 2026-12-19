@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "id": "stylized-water",
+  "name": "Stylized Water",
+  "version": "0.1.0",
+  "category": "water",
+  "capability": "water-surface",
+  "tags": [
+    "shader",
+    "tsl",
+    "foam",
+    "ocean",
+    "lightweight"
+  ],
+  "description": "Animate a colorful sea with crest foam, shoreline ripples and adjustable waves.",
+  "author": "Open Mechanics Contributors",
+  "contributors": [],
+  "license": "MIT",
+  "assets": [],
+  "dependencies": {},
+  "peers": {
+    "three": "^0.187.0"
+  },
+  "runtime": false,
+  "backends": [
+    "webgl2",
+    "webgpu"
+  ],
+  "devices": [
+    "desktop",
+    "mobile"
+  ],
+  "inputs": [
+    "pointer",
+    "touch"
+  ],
+  "api": [
+    "createStylizedWater(settings?: Partial<Settings>)",
+    "configure(patch: Partial<Settings>)",
+    "update(elapsedSeconds: number)",
+    "setShore(x: number, z: number, radius: number)",
+    "dispose()"
+  ],
+  "parameters": {
+    "shallow": {
+      "type": "color",
+      "label": "Shallows",
+      "default": "#25e7cb"
+    },
+    "deep": {
+      "type": "color",
+      "label": "Deep water",
+      "default": "#0561bd"
+    },
+    "height": {
+      "type": "number",
+      "label": "Wave height",
+      "unit": "m",
+      "min": 0,
+      "max": 0.65,
+      "step": 0.01,
+      "default": 0.17
+    },
+    "speed": {
+      "type": "number",
+      "label": "Wave speed",
+      "unit": "×",
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "default": 1.1
+    },
+    "frequency": {
+      "type": "number",
+      "label": "Frequency",
+      "unit": "rad/m",
+      "min": 0.2,
+      "max": 3,
+      "step": 0.05,
+      "default": 1.35
+    },
+    "opacity": {
+      "type": "number",
+      "label": "Opacity",
+      "unit": "",
+      "min": 0.2,
+      "max": 1,
+      "step": 0.01,
+      "default": 0.94
+    },
+    "foam": {
+      "type": "number",
+      "label": "Foam",
+      "unit": "",
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "default": 0.58
+    },
+    "lightweight": {
+      "type": "boolean",
+      "label": "Low detail",
+      "default": false
+    }
+  },
+  "lifecycle": "Add mesh to your scene. Update with elapsed seconds before rendering. Use setShore for a circular island in local XZ. Dispose removes the mesh and releases GPU resources.",
+  "events": [],
+  "outputs": [
+    "mesh",
+    "settings"
+  ],
+  "controls": {
+    "Drag": "Orbit",
+    "Wheel": "Zoom",
+    "Two fingers": "Pinch to zoom"
+  },
+  "limitations": [
+    "Visual water only. No fluid solver, collision or buoyancy.",
+    "Shore foam approximates one circular island. Low detail reduces mesh resolution and ripple layers.",
+    "TSL requires Three WebGPURenderer with WebGPU or its WebGL2 backend."
+  ],
+  "compatibility": "Three WebGPURenderer with TSL. WebGPU requires a compatible device and secure context. The demo falls back to WebGL2.",
+  "status": "experimental"
+}
