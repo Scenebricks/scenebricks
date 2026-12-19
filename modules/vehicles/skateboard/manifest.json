@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "id": "skateboard",
+  "name": "Skateboard",
+  "version": "0.1.0",
+  "category": "vehicles",
+  "capability": "skateboard",
+  "tags": ["skating", "rapier", "ollie", "ramps"],
+  "description": "Push, carve and pop charged ollies over concrete banks in a physics-driven skatepark.",
+  "author": "Open Mechanics Contributors",
+  "contributors": [],
+  "license": "MIT",
+  "assets": [],
+  "dependencies": {},
+  "peers": {
+    "three": "^0.187.0",
+    "@dimforge/rapier3d-compat": "^0.21.0"
+  },
+  "runtime": false,
+  "backends": ["webgl2"],
+  "devices": ["desktop", "mobile"],
+  "inputs": ["keyboard", "mouse", "gamepad", "touch"],
+  "api": [
+    "createSkateboard(world, settings?)",
+    "board.advance(seconds, { push, brake, steer, tuck, ollie })",
+    "board.configure(settings)",
+    "board.reset({ x, y, z, heading }?)",
+    "board.dispose()"
+  ],
+  "parameters": {
+    "pushSpeed": {
+      "type": "number",
+      "label": "Push speed limit",
+      "unit": "m/s",
+      "min": 4,
+      "max": 12,
+      "step": 0.05,
+      "default": 8.25
+    },
+    "pushImpulse": {
+      "type": "number",
+      "label": "Speed per push",
+      "unit": "m/s",
+      "min": 1,
+      "max": 4,
+      "step": 0.01,
+      "default": 2.48
+    },
+    "braking": {
+      "type": "number",
+      "label": "Braking",
+      "unit": "m/s²",
+      "min": 4,
+      "max": 16,
+      "step": 0.1,
+      "default": 10
+    },
+    "grip": {
+      "type": "number",
+      "label": "Cornering grip",
+      "unit": "m/s²",
+      "min": 6,
+      "max": 15,
+      "step": 0.1,
+      "default": 10.6
+    },
+    "ollieSpeed": {
+      "type": "number",
+      "label": "Full ollie speed",
+      "unit": "m/s",
+      "min": 3.1,
+      "max": 7,
+      "step": 0.01,
+      "default": 5.32
+    }
+  },
+  "lifecycle": "Initialize Rapier, add fixed colliders and step the host world before creation. Advance once per frame, then copy the board pose. Dispose the controller and free the world separately.",
+  "events": [],
+  "outputs": [
+    "state.position",
+    "state.velocity",
+    "state.normal",
+    "state.speed",
+    "state.heading",
+    "state.grounded",
+    "state.charge",
+    "state.lean",
+    "state.crouch",
+    "state.pushPhase",
+    "state.airTime"
+  ],
+  "controls": {
+    "W": "Push",
+    "A / D": "Carve",
+    "S": "Brake",
+    "Space": "Hold and release to ollie",
+    "Shift": "Tuck",
+    "Drag": "Orbit camera"
+  },
+  "limitations": [
+    "Static skateable surfaces only. Ray probes approximate board clearance and can miss narrow or overhanging geometry.",
+    "Street skating only. No grinds, full vert, tricks or ragdoll crashes. A blocked approach redirects the rider.",
+    "The internal 120 Hz clock drops frame time above 250 ms."
+  ],
+  "compatibility": "Three.js and Rapier with WebAssembly. The demo uses WebGL 2. Push and brake range from 0 to 1, steering from −1 to 1. Hold ollie or tuck as booleans.",
+  "status": "experimental"
+}

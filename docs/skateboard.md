@@ -10,6 +10,19 @@ The owner’s existing local project contains both a Rust / Bevy / Rapier contro
 
 These numbers are game tuning. They have no experimental or engineering validation.
 
+## Using the module
+
+Call `createSkateboard(world)` after stepping a Rapier world containing static, non-sensor terrain. See [the standalone example](../modules/vehicles/skateboard/example.ts). The ground probe expects continuous banks with an upward normal component of at least 0.55. Narrow obstacles, moving surfaces and overhead obstructions are outside its scope. The browser demo includes a jump ramp, two funboxes and curved banks. The street subset omits scoring, slides, grinds, grabs, flips and the vert controls from the reference.
+
+Advance with seconds and analog `push` and `brake` in [0, 1], `steer` in [−1, 1], plus `tuck` and `ollie` booleans. Use positive steering for right turns, starting toward −Z. Heading is clockwise in radians. `state.position` is the contact point in metres. Copy it each frame rather than mutating state. Align the board's up vector to `state.normal`. `state.lean`, `state.pushPhase`, `state.charge` and `state.airTime` drive animation. The controller never advances or frees the host world.
+
+## Playtest
+
+1. Hold W straight ahead from reset. Watch the rear foot push, then the wheels leave the orange lip and reconnect on the flat. Hold S to stop.
+2. Reset and alternate A and D while pushing. Compare a tap with a longer carve. Tuck with Shift and check the turn tightens at speed.
+3. Hold Space for half a second and release on flat ground. Compare the apex with a tap. Try lowering full ollie speed, then reset defaults.
+4. On touch screens use the stick up to push, down to brake and sideways to steer. Hold and release Ollie. A standard gamepad uses the left stick and bottom face button.
+
 ## Redistribution boundary
 
 The original project has no blanket code license. Its asset notes record CC0 source meshes and separate project-specific rigging. Its motion and sound notes explicitly flag synthetic reference tracks for distribution review. No original code, rider meshes, clips, audio, level data, project files or captures are included here. The TypeScript implementation and procedural park are new work. Before publication, have the owner review provenance and approve the release. Recheck rights separately before adding any outside assets in the future.
