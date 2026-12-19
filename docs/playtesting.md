@@ -46,7 +46,21 @@ Use the state and event assertions for regression testing. A good screenshot alo
 - Motion arbitration chooses a single owner each fixed step. A valid wall grip outranks swimming, then grappling, then ordinary movement. Jump policies run only during ordinary movement. The controller clamps frame time at 250 ms. The preview can impose a lower limit.
 - Report the Git revision, preset, browser and version, OS, CPU/GPU or software renderer, viewport, device pixel ratio, input device and reproduction steps. Include observed versus expected modes and positions. Record graphics backend, quality settings, measurement interval and warmup if reporting frame rates. Repeat with debug drawing off for performance comparisons.
 
-## Local measurements
+## Hardware rendering
+
+On 2026-12-19, Playwright launched installed Chrome 159.0.8154.107 headlessly on Windows 11 build 26300, Ryzen 7 9700X and NVIDIA GeForce RTX 4080 SUPER. The production build used the rendering sources of `971becf`. WebGL 2 reported ANGLE D3D11 on the 4080 SUPER. The WebGPU adapter identified itself as NVIDIA Lovelace. The profiler ran once per scenario in sequence, at 1280 × 720, device pixel ratio 1, with the default parameters, antialiasing on, and debug drawing off.
+
+| Scenario | Backend | Intervals | Time | Mean FPS | Median / p95 interval |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Playground with Explorer, 1024² PCF shadows, full replay | WebGL 2 | 559 | 10.0095 s | 55.85 | 18.0 / 18.1 ms |
+| Stylized Water, full detail with foam | WebGPU | 559 | 10.0159 s | 55.81 | 18.0 / 18.1 ms |
+| Realistic Water, 512² reflection and refraction passes | WebGL 2 | 559 | 10.0156 s | 55.81 | 18.0 / 18.1 ms |
+
+Run `npm run build` followed by `npm run profile` with local Chrome installed. The [script](../scripts/profile.ts) serves the built site temporarily, waits three seconds per scene, then samples browser animation frame timestamps for at least ten seconds. The playground includes the short idle period after the character lands on the far bank. In the measured run, the player ended at y = 0.51 m and z = −31.79 m after two jumps, a wall climb, rope attachment and release, water entry and a second mantle.
+
+These similar rates reflect browser frame scheduling on this machine. They do not establish maximum GPU throughput, equivalent rendering costs, or expected performance on a different device. Use GPU profiling and repeated measurements under load for performance decisions.
+
+## Software rendering
 
 One run per scenario on 2026-12-19, with the movement code at `e9f6fe7`. The Vite development preview ran under Windows 11 build 26300 on an AMD Ryzen 7 9700X (8 cores, 16 threads). Playwright launched headless Chromium 161.0.8219.4 with `--enable-unsafe-swiftshader`. The WebGL 2 context reported ANGLE Vulkan with the SwiftShader software renderer. These results describe software rendering only.
 

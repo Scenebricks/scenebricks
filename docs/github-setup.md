@@ -2,6 +2,10 @@
 
 This checkout does not configure a GitHub account, ruleset, repository, website, domain or npm package. These steps belong to the project owner. The working name reserves nothing.
 
+### Working-name checks on 2026-12-19
+
+The public [GitHub account lookup](https://api.github.com/users/open-mechanics) and [openmechanics.com RDAP record](https://rdap.verisign.com/com/v1/domain/openmechanics.com) returned HTTP 200. Treat both names as occupied. There is no assumed affiliation. The [repository lookup](https://api.github.com/repos/open-mechanics/open-mechanics), [npm package lookup](https://registry.npmjs.org/open-mechanics) and [openmechanics.dev RDAP lookup](https://pubapi.registry.google/rdap/domain/openmechanics.dev) returned 404. Those results do not establish availability, ownership or permission. Nothing was registered or published.
+
 ## Before creating anything public
 
 1. Confirm the intended owner account, dedicated organization, repository slug, visibility, code license and rights to distribute each contribution. Confirm the separate decision to publish the website. Keep all work local until authorized.

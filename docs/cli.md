@@ -104,6 +104,10 @@ player.dispose()
 
 The export describes a combination and tuning. Supply your own level, water volumes, visible meshes, input and camera. The reference scene is in [apps/playground](../apps/playground). This template covers the initial movement extensions. A host that adds another category must invoke that category's API.
 
+### Checking rendering dependencies
+
+The installed water implementations use Three.js only at runtime. In the tested npm tree, `@types/three@0.187.0` additionally brings a Rapier type dependency into development installs. The independent WebGL 2 browser builds for the two water consumers contained no Rapier, React or shared controller imports. Inspect the production dependency tree with `npm ls --omit=dev` and confirm your bundler's output when changing versions.
+
 ## Pins and updates
 
 - Each snapshot contains one version per ID. `id@version` requires an exact match. A bare ID selects the version in the chosen snapshot. Combine the two pins when a published version and the exact source revision both matter.
