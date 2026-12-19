@@ -45,3 +45,16 @@ Use the state and event assertions for regression testing. A good screenshot alo
 - The rope constrains a single point and does not wrap around scenery. Water volumes are axis aligned. The graphical surface and the trigger can differ slightly as the waves move. No fluid dynamics are modeled.
 - Motion arbitration chooses a single owner each fixed step. A valid wall grip outranks swimming, then grappling, then ordinary movement. Jump policies run only during ordinary movement. The controller clamps frame time at 250 ms. The preview can impose a lower limit.
 - Report the Git revision, preset, browser and version, OS, CPU/GPU or software renderer, viewport, device pixel ratio, input device and reproduction steps. Include observed versus expected modes and positions. Record graphics backend, quality settings, measurement interval and warmup if reporting frame rates. Repeat with debug drawing off for performance comparisons.
+
+## Local measurements
+
+One run per scenario on 2026-12-19, with the movement code at `e9f6fe7`. The Vite development preview ran under Windows 11 build 26300 on an AMD Ryzen 7 9700X (8 cores, 16 threads). Playwright launched headless Chromium 161.0.8219.4 with `--enable-unsafe-swiftshader`. The WebGL 2 context reported ANGLE Vulkan with the SwiftShader software renderer. These results describe software rendering only.
+
+Both demos used a 960 × 540 drawing buffer, device pixel ratio 1, default parameters, antialiasing enabled, PCF shadows with a 1024 × 1024 map and debug drawing off. Each run used a fresh page without the catalog frame. After the first rendered frame and at least 3 s of warmup, a callback recorded `performance.now()` once per `requestAnimationFrame`. The rate is the interval count divided by elapsed time. The table reports observed browser frame intervals, including scheduling and rendering. It does not time individual GPU calls.
+
+| Scenario | Warmup | Intervals | Elapsed | Mean FPS | Median interval | 95th percentile |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Third-person at rest, default camera | 3.026 s | 126 | 10.045 s | 12.54 | 79.5 ms | 85.2 ms |
+| Playground course replay | 3.063 s | 125 | 8.513 s | 14.68 | 65.8 ms | 83.0 ms |
+
+To reproduce, visit `demo.html?module=third-person` and sample at least 10 seconds without moving. For the second run visit `demo.html?module=playground`, post `{ om: 1, replay: true }` to the demo window after warmup, then sample until the canvas reports `replay: "done"` in `data-stats`. This includes the delay until the next status update. The replay finished on the far bank at ground height 0.51 m. The browser regression suite in `tests/gameplay.spec.ts` checks the transitions and landing independently of frame rate.
