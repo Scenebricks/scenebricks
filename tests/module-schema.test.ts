@@ -1,0 +1,124 @@
+import { describe, it, expect } from 'vitest'
+import { defaults, validateParameters, validatePreset } from '../packages/module-schema/config'
+import { resolveModules, validateManifest, validateSlug } from '../packages/module-schema/validate'
+import template from '../templates/module/manifest.json'
+
+const base = validateManifest(template)
+const dependent = validateManifest({ ...base, id: 'orbiter', dependencies: { 'sample-spin': '^0.1.0' } })
+const pair = [base, dependent]
+
+describe('module contract', () => {
+  it('validates plain JSON, excludes arbitrary fields and restricts npm peers', () => {
+    expect(() => validateManifest({ ...base, install: 'node injected.js' })).toThrow(
+      /additional properties/,
+    )
+    expect(() => validateManifest({ ...base, peers: { injected: '^1.0.0' } })).toThrow()
+    expect(() => validateManifest({ ...base, peers: { three: 'https://example.invalid/' } })).toThrow()
+    expect(() => validateManifest({ ...base, peers: { three: '*' } })).toThrow()
+    expect(() => validateManifest({ ...base, assets: [{ file: 'assets/foo.glb' }] })).toThrow()
+    expect(() =>
+      validateManifest({
+        ...base,
+        assets: [{ file: '../foo.glb', author: 'demo', license: 'MIT', source: 'https://example.org/' }],
+      }),
+    ).toThrow()
+    expect(() => validateManifest({ ...base, version: '1.02.0' })).toThrow()
+    expect(() => validateManifest({ ...base, version: '1.0.0-rc.1' })).not.toThrow()
+  })
+
+  it.each([
+    '..',
+    '../foo',
+    'a/b',
+    'a\\b',
+    'a:stream',
+    'CON',
+    'aux',
+    'com1',
+    '__proto__',
+    'constructor',
+    'x-',
+    'abc\n',
+  ])('rejects unsafe slug %s', (slug) => {
+    expect(() => validateSlug(slug)).toThrow()
+  })
+
+  it('enforces parameter schema and bounds when importing a configuration', () => {
+    const m = validateManifest({
+      ...base,
+      parameters: {
+        ...base.parameters,
+        tint: { type: 'color', default: '#a1B2c3', label: 'Tint' },
+        show: { type: 'boolean', default: false, label: 'Show' },
+        mode: { type: 'select', default: 'one', label: 'Mode', options: ['one', 'two'] },
+      },
+    })
+    expect(validateParameters(m, { mode: 'two', speed: 6 })).toEqual({
+      ...defaults(m),
+      mode: 'two',
+      speed: 6,
+    })
+    for (const values of [
+      { tint: 'red' },
+      { show: 1 },
+      { speed: NaN },
+      { speed: Infinity },
+      { speed: -7 },
+      { mode: 'other' },
+      { unknown: 0 },
+      null,
+      [],
+    ]) {
+      expect(() => validateParameters(m, values)).toThrow()
+    }
+    for (const invalid of [{ min: 6 }, { max: -7 }, { default: 30 }, { step: 0 }]) {
+      expect(() =>
+        validateManifest({ ...base, parameters: { speed: { ...base.parameters.speed, ...invalid } } }),
+      ).toThrow()
+    }
+    expect(() => validateParameters(m, JSON.parse('{"__proto__":true}'))).toThrow(/Unknown parameter/)
+  })
+})
+
+describe('resolution', () => {
+  it('orders dependencies once and honors exact versions', () => {
+    expect(resolveModules(pair, ['orbiter@0.1.0', 'sample-spin'])).toEqual(pair)
+    expect(() => resolveModules(pair, ['orbiter@1.0.0'])).toThrow(/checkout/)
+    expect(() => resolveModules(pair, ['orbiter@^0.1.0'])).toThrow(/checkout/)
+    expect(() => resolveModules([dependent], ['orbiter'])).toThrow(/required by/)
+    expect(() => resolveModules([base, base], [base.id])).toThrow(/Duplicate/)
+    expect(() =>
+      resolveModules([{ ...base, dependencies: { orbiter: '^0.1.0' } }, dependent], ['orbiter']),
+    ).toThrow(/cycle/)
+    expect(() => resolveModules([{ ...base, version: '0.2.0' }, dependent], ['orbiter'])).toThrow(
+      /requires/,
+    )
+  })
+
+  it('explains explicit conflicts and incompatible backend or device combinations', () => {
+    expect(() => resolveModules([{ ...base, conflicts: ['orbiter'] }, dependent], ['orbiter'])).toThrow(
+      /conflicts/,
+    )
+    expect(() => resolveModules([{ ...base, backends: ['webgpu'] }, dependent], ['orbiter'])).toThrow(
+      /backend/,
+    )
+    expect(() => resolveModules([{ ...base, devices: ['xr'] }, dependent], ['orbiter'])).toThrow(
+      /device/,
+    )
+  })
+
+  it('requires complete exports and merges omitted defaults only within selected modules', () => {
+    const modules = pair.map((m) => ({ id: m.id, version: m.version, parameters: {} }))
+    const preset = { schemaVersion: 1, modules }
+    expect(validatePreset(pair, preset).modules[0].parameters).toEqual({ speed: 1 })
+    expect(() => validatePreset(pair, { ...preset, modules: modules.slice(1) })).toThrow(/missing/)
+    expect(() => validatePreset(pair, { ...preset, modules: modules.concat(modules) })).toThrow(
+      /Duplicate/,
+    )
+    expect(() =>
+      validatePreset(pair, { ...preset, modules: [{ ...modules[0], version: 'latest' }] }),
+    ).toThrow(/version/)
+    expect(() => validatePreset(pair, { ...preset, script: 'not-allowed' })).toThrow()
+    expect(() => validatePreset(pair, { ...preset, schemaVersion: 2 })).toThrow()
+  })
+})

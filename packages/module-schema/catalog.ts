@@ -101,11 +101,16 @@ function validateFolder(root: string, category: string, id: string) {
 }
 
 /** Read metadata and example text. No module code is imported or evaluated. */
-export function discover(root: string): Manifest[] {
+export function discover(root: string, skipDrafts = false): Manifest[] {
   const modules = join(root, 'modules')
   const catalog: Manifest[] = []
   for (const category of dirs(modules)) {
     for (const id of dirs(join(modules, category))) {
+      if (
+        skipDrafts &&
+        requiredFiles.some((name) => !lstatSync(join(modules, category, id, name), { throwIfNoEntry: false }))
+      )
+        continue
       try {
         catalog.push(validateFolder(root, category, id))
       } catch (error) {
