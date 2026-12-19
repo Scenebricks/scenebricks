@@ -23,7 +23,7 @@ let instance: Demo | undefined
 let frames = 0,
   since = performance.now(),
   fps = 0
-function frame() {
+function frame(refreshStats = false) {
   if (!canvas.dataset.ready) {
     canvas.dataset.ready = 'true'
     message.hidden = true
@@ -31,13 +31,16 @@ function frame() {
   }
   frames++
   const now = performance.now()
-  if (now - since >= 500 || capture) {
+  const sample = now - since >= 500 || capture
+  if (sample) {
     fps = Math.round((frames * 1000) / (now - since))
+    frames = 0
+    since = now
+  }
+  if (sample || refreshStats) {
     const stats = { fps, ...instance?.stats?.() }
     canvas.dataset.stats = JSON.stringify(stats)
     send({ stats })
-    frames = 0
-    since = now
   }
 }
 function fail(error: unknown) {
@@ -88,7 +91,11 @@ async function boot() {
       fail(e)
     }
   })
-  send({ mounted: true, debuggable: !!instance.debug })
+  send({
+    mounted: true,
+    debuggable: !!instance.debug,
+    replayPreview: instance.replay && instance.replayPreview,
+  })
   addEventListener('pagehide', () => instance?.dispose(), { once: true })
 }
 boot().catch(fail)

@@ -4,6 +4,8 @@ export interface Demo {
   /** Apply all enabled modules without resetting the world. */
   configure(config: Configuration): void
   reset(): void
+  /** Advertise an optional preview in the studio toolbar. Reset cancels playback. */
+  replayPreview?: { label: string; title: string }
   replay?(): void
   character?(id: 'explorer' | 'capsule'): void
   dispose(): void
@@ -17,7 +19,7 @@ export interface Context {
   config: Configuration
   /** True when generating a thumbnail. Use a representative camera and real scene. */
   capture: boolean
-  /** Call after each rendered frame. */
-  frame(): void
+  /** Call after each rendered frame. Request a stats refresh for brief state transitions. */
+  frame(refreshStats?: boolean): void
 }
 export type Mount = (ctx: Context) => Promise<Demo> | Demo

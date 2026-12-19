@@ -6,7 +6,8 @@ import { touch } from '../../../apps/playground/touch'
 import type { Mount } from '../../../apps/playground/types'
 import { createSkateboard } from './index'
 import { park } from './demo/park'
-import { createRider } from './demo/rider'
+import { createRider } from './rider'
+import { createOllieReplay } from './demo/replay'
 
 const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
   await RAPIER.init()
@@ -14,6 +15,7 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
   const scene = new T.Scene()
   park(scene, world, capture)
   const board = createSkateboard(world, config.skateboard)
+  const replay = createOllieReplay(board)
   const { state } = board
   const skater = createRider()
   scene.add(skater.root)
@@ -37,14 +39,23 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
   const target = new T.Vector3(),
     offset = new T.Vector3()
   const ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 })
-  let heading = 0
+  const touchScreen = matchMedia('(any-pointer: coarse)')
+  let heading = 0,
+    tracking = 0
   function follow(dt: number) {
     const delta = state.heading - heading
     heading += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-dt * 7))
-    const yaw = heading - input.yaw - 0.53 / (1 + state.speed * 0.39)
-    const pitch = T.MathUtils.clamp(input.pitch, 0.035, 1.22)
-    const distance = 3.96 + state.speed * 0.058
-    target.set(p.x, p.y + 0.94, p.z)
+    // Ease back to chase view after the shot or when the player takes over.
+    if (replay.status !== 'running') tracking = Math.max(0, tracking - dt)
+    const shot = T.MathUtils.smoothstep(tracking, 0, 1)
+    const yaw = heading - input.yaw + T.MathUtils.lerp(-0.53 / (1 + state.speed * 0.39), 2.02, shot)
+    const pitch = T.MathUtils.clamp(input.pitch - shot * 0.18, 0.035, 1.22)
+    // Leave room below the deck for thumb controls and either arm in portrait.
+    const compact = touchScreen.matches && canvas.clientHeight < 500
+    const close = Math.max((compact ? 3.25 : 2.72) + p.y * 0.23, 2.16 / camera.aspect)
+    const distance = T.MathUtils.lerp(3.96 + state.speed * 0.058, close, shot)
+    const aim = (compact ? 0.64 : 0.88) + p.y * 0.74
+    target.set(p.x, T.MathUtils.lerp(p.y + 0.94, aim, shot), p.z - shot * 0.08)
     offset.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch))
     Object.assign(ray.origin, target)
     Object.assign(ray.dir, offset)
@@ -54,11 +65,16 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
       .addScaledVector(offset, hit ? Math.max(0.5, hit.timeOfImpact - 0.18) : distance)
     camera.lookAt(target)
   }
-  function reset() {
-    board.reset()
+  function recenter() {
     input.clear()
     input.yaw = heading = 0
     input.pitch = 0.26
+  }
+  function reset() {
+    replay.stop()
+    tracking = 0
+    board.reset()
+    recenter()
   }
 
   if (capture) {
@@ -70,29 +86,55 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
     camera.lookAt(p.x, p.y + 0.73, p.z - 0.13)
   }
   let raf = 0,
-    last = performance.now()
+    last = performance.now(),
+    lastPhase = state.motion.phase,
+    lastReplay = replay.status
   function render(now: number) {
     const dt = T.MathUtils.clamp((now - last) / 1000, 0, 0.1)
     last = now
     if (!capture) {
       const inputFrame = input.sample(dt)
-      board.advance(dt, {
-        push: -inputFrame.z,
-        brake: inputFrame.z,
-        steer: inputFrame.x,
-        ollie: inputFrame.jump,
-        tuck: inputFrame.sprint,
-      })
+      if (
+        inputFrame.z ||
+        inputFrame.x ||
+        inputFrame.jump ||
+        inputFrame.sprint ||
+        input.yaw ||
+        input.pitch !== 0.26
+      ) {
+        replay.stop()
+      }
+      if (replay.status === 'running') replay.advance(dt)
+      else {
+        board.advance(dt, {
+          push: -inputFrame.z,
+          brake: inputFrame.z,
+          steer: inputFrame.x,
+          ollie: inputFrame.jump,
+          tuck: inputFrame.sprint,
+        })
+      }
       if (p.y < -4 || Math.abs(p.x) > 18 || Math.abs(p.z) > 24) reset()
       follow(dt)
     }
     skater.pose(state)
     renderer.render(scene, camera)
-    frame()
+    frame(lastPhase !== state.motion.phase || lastReplay !== replay.status)
+    lastPhase = state.motion.phase
+    lastReplay = replay.status
     if (!capture) raf = requestAnimationFrame(render)
   }
   raf = requestAnimationFrame(render)
   return {
+    replayPreview: {
+      label: 'Play ollie',
+      title: 'Watch a slow-motion ollie at 0.6× speed. Move or drag to take over.',
+    },
+    replay() {
+      recenter()
+      tracking = 1
+      replay.start()
+    },
     configure(c) {
       board.configure(c.skateboard)
     },
@@ -101,6 +143,8 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
     },
     stats() {
       return {
+        replay: replay.status,
+        phase: state.motion.phase,
         mode: !state.grounded ? 'air' : state.charge ? 'charge' : state.speed > 0.1 ? 'rolling' : 'idle',
         speed: +state.speed.toFixed(2),
         x: +p.x.toFixed(2),
@@ -115,6 +159,7 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
       input.dispose()
       overlay.replaceChildren()
       unobserve()
+      skater.dispose()
       disposeScene(scene)
       renderer.dispose()
       board.dispose()

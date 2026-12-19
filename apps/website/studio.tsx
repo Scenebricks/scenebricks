@@ -8,6 +8,7 @@ import {
   Download,
   Upload,
   Play,
+  Square,
   RotateCcw,
   Maximize,
   Minimize,
@@ -17,7 +18,7 @@ import {
   Activity,
 } from 'lucide-react'
 import { defaults, validatePreset } from '../../packages/module-schema/config'
-import type { Configuration } from '../playground/types'
+import type { Configuration, Demo } from '../playground/types'
 import { movementIds } from '../playground/supported'
 import { Code, Verified, label, download, profile, repository, type Entry } from './common'
 import './studio.css'
@@ -204,6 +205,8 @@ export default function Studio(props: Props) {
     [nativeFull, setNativeFull] = useState(false),
     [expanded, setExpanded] = useState(false)
   const full = nativeFull || expanded
+  const [preview, setPreview] = useState<Demo['replayPreview']>()
+  const stopPreview = preview && stats.replay === 'running'
   const iframe = useRef<HTMLIFrameElement>(null),
     stage = useRef<HTMLDivElement>(null),
     fullscreenButton = useRef<HTMLButtonElement>(null),
@@ -300,6 +303,10 @@ export default function Studio(props: Props) {
       if (e.data.mounted) {
         init(true)
         allow(!!e.data.debuggable)
+        const preview = e.data.replayPreview
+        if (typeof preview?.label === 'string' && typeof preview.title === 'string') {
+          setPreview({ label: preview.label.slice(0, 32), title: preview.title.slice(0, 160) })
+        }
         if (!props.code && document.activeElement === document.body && m.inputs.includes('keyboard')) {
           iframe.current.focus({ preventScroll: true })
         }
@@ -440,16 +447,20 @@ export default function Studio(props: Props) {
                 <Activity size={15} />
                 {Number(stats.fps) || '–'} FPS <span>{String(stats.mode ?? stats.backend ?? '')}</span>
               </div>
-              {playground && (
+              {(preview || playground) && (
                 <button
-                  title="Play course with current settings"
+                  title={
+                    stopPreview
+                      ? 'Stop preview and reset'
+                      : (preview?.title ?? 'Play course with current settings')
+                  }
                   className="replay"
-                  onClick={() => {
-                    action({ replay: true })
-                  }}
+                  onClick={() => action(stopPreview ? { reset: true } : { replay: true })}
                 >
-                  <Play size={14} />
-                  {stats.replay === 'running' ? 'Restart tour' : 'Play route'}
+                  {stopPreview ? <Square size={12} fill="currentColor" /> : <Play size={14} />}
+                  {stopPreview
+                    ? 'Stop preview'
+                    : (preview?.label ?? (stats.replay === 'running' ? 'Restart tour' : 'Play route'))}
                 </button>
               )}
               {canDebug && (
