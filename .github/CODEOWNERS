@@ -1,0 +1,20 @@
+# UNCONFIGURED. Replace __ORGANIZATION__ with the confirmed organization login.
+# The maintainers team must be visible and have explicit write permission.
+# Enable required code owner reviews in the main branch ruleset. See docs/github-setup.md.
+*                       @__ORGANIZATION__/maintainers
+/.github/               @__ORGANIZATION__/maintainers
+/packages/core/         @__ORGANIZATION__/maintainers
+/packages/cli/          @__ORGANIZATION__/maintainers
+/packages/module-schema/ @__ORGANIZATION__/maintainers
+/apps/playground/       @__ORGANIZATION__/maintainers
+/modules/               @__ORGANIZATION__/maintainers
+/scripts/               @__ORGANIZATION__/maintainers
+/registry/              @__ORGANIZATION__/maintainers
+/templates/             @__ORGANIZATION__/maintainers
+package.json            @__ORGANIZATION__/maintainers
+/package-lock.json      @__ORGANIZATION__/maintainers
+/*.config.ts            @__ORGANIZATION__/maintainers
+/tsconfig.json          @__ORGANIZATION__/maintainers
+/LICENSE                @__ORGANIZATION__/maintainers
+/SECURITY.md            @__ORGANIZATION__/maintainers
+/MAINTAINERS.md         @__ORGANIZATION__/maintainers
