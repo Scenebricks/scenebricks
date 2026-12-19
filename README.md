@@ -1,0 +1,83 @@
+# Open Mechanics
+
+Editable Three.js modules for developers and coding agents. Try a working scene, change the parameters and install the matching TypeScript source in an existing project. The catalog and installer read the same reviewed manifests.
+
+![The playable explorer running towards the water in the alpine course](apps/website/public/thumbnails/hero.jpg)
+
+**Local experimental preview.** The modules in this checkout are at 0.1.0. No public repository, deployment, hosted service or npm distribution is required. Original project code is [MIT licensed](LICENSE).
+
+## Run it
+
+Use Node 24.14 or newer, npm and a full Git checkout. Review code and the lockfile before running anything from a fork.
+
+```sh
+node scripts/lock.ts
+npm ci --ignore-scripts
+npm run dev
+```
+
+Open the URL printed by Vite. **Explore** loads only catalog metadata and preview images. Choose **Play demo** to load one scene. Drag to orbit the character. Click the scene to direct keyboard input to it. Use the parameter editor to tune the active module.
+
+In **Playground**, click **Play route** to watch real simulated input traverse the entire course. Take over with WASD. Hold Shift to sprint, press Space twice to double jump, hold E and W to climb, and hold Q to grapple from the high platform. Release Q over the channel. Dive with C and hold E and W at the far wall to climb out. See the [playtest guide](docs/playtesting.md) for the precise route, performance measurements and limitations.
+
+## Pick a module
+
+| ID | Reusable behavior | Try it |
+| --- | --- | --- |
+| [third-person](modules/movement/third-person) | Fixed-step Rapier capsule and follow camera | Compare the stairs and ramp |
+| [double-jump](modules/movement/double-jump) | Buffered takeoff, coyote time and extra jumps | Change the allowed jump count |
+| [wall-climb](modules/traversal/wall-climb) | Detect a wall, move sideways and mantle | Hold E and steer up to the lip |
+| [rope-swing](modules/traversal/rope-swing) | Pendulum constraint and release velocity | Hold Q, reel with R or F, then release |
+| [swimming](modules/movement/swimming) | Water volumes, surface damping and diving | Dive and use the exit ramp |
+| [stylized-water](modules/water/stylized-water) | Three.js TSL waves and foam | Change the shore color, toggle low detail |
+| [realistic-water](modules/water/realistic-water) | Fresnel shading, planar reflections and refraction | Orbit past the sun and vary roughness |
+| [skateboard](modules/vehicles/skateboard) | Push, turn, brake, crouch and ollie | Hold W to push, charge and release Space |
+
+The two water surfaces render visual effects. They do not simulate fluids. Swimming samples volumes independently. The [skateboard adaptation](docs/skateboard.md) preserves selected street behavior from a local prototype using original source and procedural assets.
+
+## Install from source
+
+Run these commands from the Open Mechanics checkout. Replace `../game` with your npm project directory. Inspect the plan before installing.
+
+```sh
+npm run om -- search grapple
+npm run om -- info rope-swing
+npm run om -- add rope-swing@0.1.0 --project ../game --dry-run
+npm run om -- add rope-swing@0.1.0 --project ../game
+npm install --prefix ../game --ignore-scripts
+npm run om -- check --project ../game
+```
+
+Installations contain editable files under `src/open-mechanics/` and an `open-mechanics.lock.json` recording modules, versions, parameters, peer pins and source digests. Keep the npm lock and installed source in your own repository. The installer never runs dependency scripts. Reconcile local changes in version control before updating an installation.
+
+### Reproduce earlier revisions
+
+Open **History** on a module page or run `npm run om -- history rope-swing`. Each entry identifies a local Git snapshot of the implementation or its dependencies. Several development commits may have the same semantic version. Use the commit hash to distinguish them. Compare the changed files and try the printed pinned install command in a fresh folder. Old code requires its own review. No old demo code is evaluated just to list history.
+
+**Export preset** records the enabled modules with their exact versions and parameter values. A build from clean module sources can include its Git commit. Use `npm run om -- add --config ./playground.json --project ../game` to reconstruct the selection. See the [CLI guide](docs/cli.md) and [consumer template](templates/playground.ts). A preset does not include your level, artwork, camera or save state.
+
+### Bring a character
+
+Use the Character menu to swap Explorer and Capsule rig during a swing. The optional [rig adapter](docs/characters.md) accepts a Three.js model, maps motion states to clips, blends transitions and looks up equipment attachment points on bones. Your rig can change independently of the capsule, controls and camera. Address scale, mesh alignment and animation rights when integrating another model.
+
+## Verify and contribute
+
+```sh
+npx playwright install chromium
+npm audit --audit-level=moderate
+npm run verify
+```
+
+The verification command checks policy, runs Vitest and strict TypeScript, generates the static registry and docs, builds the site, captures demos and runs Playwright against a project subpath. It includes a generated module in an isolated fixture and a complete course replay. A passing run refreshes tracked preview images and local verification evidence. A simple build without matching evidence shows unverified status. Verification covers the exercised scenarios and browser, with no implication of stability or security.
+
+| Area | Entry point |
+| --- | --- |
+| Source contract and search API | [Module contract](docs/module-contract.md) · [Schema](packages/module-schema/schema.json) |
+| Reusable simulation | [Core](packages/core) · [Implementation decisions](docs/decisions.md) |
+| Demo host and React catalog | [Playground](apps/playground) · [Website](apps/website) |
+| Human and AI contributions | [Contributing](CONTRIBUTING.md) · [Agents](AGENTS.md) · [AI contribution guide](docs/ai-contributions.md) |
+| Trust and release process | [Security](SECURITY.md) · [Supply chain](docs/supply-chain.md) · [Maintainers](MAINTAINERS.md) |
+| GitHub Pages and permissions | [Administrator setup](docs/github-setup.md) · [Deployment workflow](.github/workflows/pages.yml) |
+| Test results and remaining work | [Progress](PROGRESS.md) |
+
+The static output is `dist/`. Serve it over HTTP with JavaScript, font and WebAssembly support and cross-origin access to public demo scripts. GitHub Pages requires no custom domain. Configure CODEOWNERS, protected branches, reviewers and the Pages environment before public use. The repository owner controls publication.
