@@ -30,6 +30,8 @@
     "controller.reset(position?)",
     "controller.dispose()",
     "createInput(element, keyMapping?)",
+    "input.bindButton(element, action) → unbind",
+    "input.bindStick(element, paintThumb?) → unbind",
     "createCamera(camera, distance?, height?)"
   ],
   "parameters": {

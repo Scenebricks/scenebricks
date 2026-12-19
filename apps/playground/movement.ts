@@ -72,7 +72,7 @@ export const mountMovement: Mount = async ({ canvas, overlay, config, capture, f
   const up = new T.Vector3(0, 1, 0)
   const hand = new T.Vector3(),
     ropeDirection = new T.Vector3()
-  if (!capture) touch(overlay, input, config)
+  let unbindTouch = capture ? undefined : touch(overlay, input, config)
   const bindings = (settings: typeof config) => Object.keys(settings).sort().join(',')
   let enabled = bindings(config)
   let last = performance.now(),
@@ -164,10 +164,11 @@ export const mountMovement: Mount = async ({ canvas, overlay, config, capture, f
       actor.use(extensions(c))
       // Retain held inputs when only the tuning changes.
       const next = bindings(c)
-      if (enabled !== next) {
+      if (!capture && enabled !== next) {
         enabled = next
         input.clear()
-        touch(overlay, input, c)
+        unbindTouch?.()
+        unbindTouch = touch(overlay, input, c)
       }
     },
     replay: courseReplay

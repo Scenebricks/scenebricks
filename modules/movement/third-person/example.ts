@@ -2,7 +2,11 @@ import { PerspectiveCamera } from 'three'
 import { createCamera, createInput, createScope } from '../../../packages/core/index'
 import { createController } from './index'
 
-export async function mount(canvas: HTMLCanvasElement, camera: PerspectiveCamera) {
+export async function mount(
+  canvas: HTMLCanvasElement,
+  camera: PerspectiveCamera,
+  hud?: { jump: HTMLButtonElement; stick: HTMLElement },
+) {
   const level = {
     spawn: { x: 0, y: 0, z: 4 },
     boxes: [{ center: { x: 0, y: -0.5, z: 0 }, size: { x: 40, y: 1, z: 40 } }],
@@ -10,6 +14,10 @@ export async function mount(canvas: HTMLCanvasElement, camera: PerspectiveCamera
   const scope = createScope()
   const player = scope.own(await createController(level, { runSpeed: 6 }))
   const controls = scope.own(createInput(canvas))
+  if (hud) {
+    controls.bindButton(hud.jump, 'jump')
+    controls.bindStick(hud.stick)
+  }
   const follow = createCamera(camera)
   return {
     update(seconds: number) {

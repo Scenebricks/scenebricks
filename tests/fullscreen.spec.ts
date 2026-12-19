@@ -34,6 +34,22 @@ test('mobile stage fills the viewport, keeps the scene and releases page control
     await expect.poll(() => stage.boundingBox()).toEqual({ x: 0, y: 0, ...size })
     const bar = stage.locator('.bar')
     expect(await bar.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    const controls = page.frameLocator('iframe').locator('#stick, #touch button')
+    await expect(controls).toHaveCount(8)
+    expect(
+      await controls.evaluateAll((targets) =>
+        targets.every((el) => {
+          const { x, y, width, height } = el.getBoundingClientRect()
+          return (
+            x >= 0 &&
+            y >= 0 &&
+            x + width <= innerWidth &&
+            y + height <= innerHeight &&
+            document.elementFromPoint(x + width / 2, y + height / 2) === el
+          )
+        }),
+      ),
+    ).toBe(true)
     for (const button of await bar.getByRole('button').all()) {
       await expect(button).toHaveCSS('user-select', 'none')
       const box = await button.boundingBox()

@@ -1,4 +1,5 @@
 import { clamp, type Input } from './runtime'
+import { bindHold } from './touch'
 
 const bindings = {
   left: ['KeyA', 'ArrowLeft'],
@@ -17,12 +18,19 @@ const bindings = {
 export type Action = keyof typeof bindings
 type Mapping = Partial<Record<Action, readonly string[]>>
 
-/** Call sample once per rendered frame. Virtual controls can call move and press. */
+/** Sample once per frame. Use bindButton and bindStick for on-screen controls. */
 export function createInput(element: HTMLElement, mapping: Mapping = {}) {
   const keys = { ...bindings, ...mapping }
   const bound = new Set(Object.values(keys).flat())
   const down = new Set<string>()
   const virtual = new Set<Action>()
+  const targets = new Set<ReturnType<typeof bindHold>>()
+  function own(binding: ReturnType<typeof bindHold>) {
+    targets.add(binding)
+    return () => {
+      if (targets.delete(binding)) binding.dispose()
+    }
+  }
   let touchX = 0,
     touchZ = 0,
     pulse = false
@@ -36,6 +44,7 @@ export function createInput(element: HTMLElement, mapping: Mapping = {}) {
   element.style.touchAction = 'none'
 
   function clear() {
+    for (const target of targets) target.clear()
     down.clear()
     virtual.clear()
     pointer = undefined
@@ -105,6 +114,34 @@ export function createInput(element: HTMLElement, mapping: Mapping = {}) {
     yaw: 0,
     pitch: 0.26,
     clear,
+    /** Bind a dedicated hold button. Call the returned function before replacing it. */
+    bindButton(target: HTMLElement, action: Action) {
+      return own(
+        bindHold(
+          target,
+          () => controls.press(action, true),
+          () => controls.press(action, false),
+        ),
+      )
+    },
+    /** Movement is normalized to the base size. Paint the thumb from the same axes. */
+    bindStick(target: HTMLElement, paint?: (x: number, z: number) => void) {
+      function set(x: number, z: number) {
+        controls.move(x, z)
+        paint?.(x, z)
+      }
+      function drag(e: PointerEvent) {
+        const rect = target.getBoundingClientRect()
+        const x = e.clientX - rect.left - rect.width / 2
+        const z = e.clientY - rect.top - rect.height / 2
+        const distance = Math.hypot(x, z)
+        const radius = Math.min(rect.width, rect.height) / 3
+        if (!radius || distance <= radius * 0.1) return set(0, 0)
+        const scale = Math.min(1, (distance / radius - 0.1) / 0.9) / distance
+        set(x * scale, z * scale)
+      }
+      return own(bindHold(target, drag, () => set(0, 0), drag))
+    },
     press(action: Action, active: boolean) {
       if (active) {
         virtual.add(action)
@@ -150,6 +187,8 @@ export function createInput(element: HTMLElement, mapping: Mapping = {}) {
     dispose() {
       listeners.abort()
       clear()
+      for (const target of targets) target.dispose()
+      targets.clear()
       element.style.touchAction = oldTouchAction
     },
   }

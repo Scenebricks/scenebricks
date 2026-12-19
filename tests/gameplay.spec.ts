@@ -91,6 +91,46 @@ test('real-time course replay crosses the pool and finishes on dry land', async 
 
 test.describe('touch input', () => {
   test.use({ hasTouch: true, viewport: { width: 720, height: 405 }, deviceScaleFactor: 1 })
+  test('holding Grapple across other labels keeps the rope without selecting text', async ({ page }) => {
+    await page.setViewportSize({ width: 358, height: 320 })
+    await page.goto('./demo.html?module=rope-swing')
+    const canvas = page.locator('canvas[data-ready][data-stats]')
+    await expect(canvas).toBeVisible()
+    const grapple = page.getByRole('button', { name: 'grapple' })
+    for (const control of await page.locator('#stick, #touch button').all()) {
+      await expect(control).toHaveCSS('user-select', 'none')
+      await expect(control).toHaveCSS('touch-action', 'none')
+      const rect = (await control.boundingBox())!
+      expect(Math.min(rect.width, rect.height)).toBeGreaterThanOrEqual(44)
+      expect(
+        await control.evaluate((el) =>
+          ['contextmenu', 'selectstart', 'dragstart', 'touchstart'].every(
+            (name) => !el.dispatchEvent(new Event(name, { bubbles: true, cancelable: true })),
+          ),
+        ),
+      ).toBe(true)
+    }
+    const cdp = await page.context().newCDPSession(page)
+    const hit = async (action: string) => {
+      const { x, y, width, height } = (await page.locator('[data-action=' + action + ']').boundingBox())!
+      return [{ id: 4, x: x + width / 2, y: y + height / 2 }]
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: await hit('grapple') })
+    await expect(grapple).toHaveAttribute('data-om-held', '')
+    await expect(canvas).toHaveAttribute('data-stats', /"mode":"swing"/)
+    // Move the held finger over adjacent buttons after a long press.
+    await page.waitForTimeout(850)
+    for (const action of ['jump', 'sprint']) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: await hit(action) })
+      await expect(page.locator('[data-om-held]')).toHaveAttribute('data-action', 'grapple')
+    }
+    expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('')
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] })
+    await expect(page.locator('[data-om-held]')).toHaveCount(0)
+    await expect(canvas).not.toHaveAttribute('data-stats', /"mode":"swing"/)
+    await cdp.detach()
+  })
+
   test('a held joystick works with a simultaneous action button and releases cleanly', async ({
     page,
   }) => {

@@ -31,6 +31,48 @@ function setup(getGamepads = () => [] as unknown[]) {
 }
 afterEach(() => vi.unstubAllGlobals())
 
+test('a mobile hold belongs to one pointer and leaves the host element reusable', () => {
+  const { controls, blur } = setup()
+  const css = new Map([['user-select', 'text']])
+  const target = Object.assign(new EventTarget(), {
+    style: {
+      getPropertyValue: (key: string) => css.get(key) ?? '',
+      getPropertyPriority: () => '',
+      setProperty: (key: string, value: string) => css.set(key, value),
+    },
+    setPointerCapture: vi.fn(),
+    hasPointerCapture: () => true,
+    releasePointerCapture: vi.fn(),
+    setAttribute: vi.fn(),
+    removeAttribute: vi.fn(),
+  })
+  const send = (type: string, pointerId = 1) =>
+    target.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { pointerId, button: 0 }))
+  const unbind = controls.bindButton(target as unknown as HTMLElement, 'grapple')
+  for (const key of ['-webkit-touch-callout', '-webkit-user-select', 'user-select', 'touch-action'])
+    expect(css.get(key)).toBe('none')
+  expect(send('selectstart')).toBe(false)
+  send('pointerdown')
+  send('pointerdown', 2)
+  send('pointerup', 2)
+  expect(controls.sample().grapple).toBe(true)
+  send('lostpointercapture')
+  expect(controls.sample().grapple).toBe(false)
+  send('pointerdown', 3)
+  blur()
+  expect(controls.sample().grapple).toBe(false)
+  send('pointerdown', 4)
+  expect(controls.sample().grapple).toBe(true)
+  unbind()
+  expect(target.releasePointerCapture).toHaveBeenLastCalledWith(4)
+  expect(css.get('user-select')).toBe('text')
+  expect(css.get('-webkit-touch-callout')).toBe('')
+  expect(send('selectstart')).toBe(true)
+  send('pointerdown')
+  expect(controls.sample().grapple).toBe(false)
+  controls.dispose()
+})
+
 test('key remap, short virtual tap and analog touch share one input snapshot', () => {
   const { controls, canvas, key, blur } = setup()
   expect(key('keydown', 'KeyW')).toBe(false)
