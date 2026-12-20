@@ -31,8 +31,7 @@ function setup(getGamepads = () => [] as unknown[], mapping: Parameters<typeof c
 }
 afterEach(() => vi.unstubAllGlobals())
 
-test('a mobile hold belongs to one pointer and leaves the host element reusable', () => {
-  const { controls, blur } = setup()
+function touchTarget() {
   const css = new Map([['user-select', 'text']])
   const target = Object.assign(new EventTarget(), {
     style: {
@@ -45,10 +44,19 @@ test('a mobile hold belongs to one pointer and leaves the host element reusable'
     releasePointerCapture: vi.fn(),
     setAttribute: vi.fn(),
     removeAttribute: vi.fn(),
+    getBoundingClientRect: () => ({ left: 0, top: 0, height: 120, width: 120 }),
   })
-  const send = (type: string, pointerId = 1) =>
-    target.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { pointerId, button: 0 }))
-  const unbind = controls.bindButton(target as unknown as HTMLElement, 'grapple')
+  const send = (type: string, pointerId = 1, clientX = 60, clientY = 60) =>
+    target.dispatchEvent(
+      Object.assign(new Event(type, { cancelable: true }), { pointerId, button: 0, clientX, clientY }),
+    )
+  return { target, element: target as unknown as HTMLElement, css, send }
+}
+
+test('a mobile hold belongs to one pointer and leaves the host element reusable', () => {
+  const { controls, blur } = setup()
+  const { target, element, css, send } = touchTarget()
+  const unbind = controls.bindButton(element, 'grapple')
   for (const key of ['-webkit-touch-callout', '-webkit-user-select', 'user-select', 'touch-action'])
     expect(css.get(key)).toBe('none')
   expect(send('selectstart')).toBe(false)
@@ -121,16 +129,110 @@ test('a short grind chord remembers its direction without steering on release', 
   expect(key('keydown', 'KeyG')).toBe(true)
   key('keyup', 'ArrowLeft')
   key('keyup', 'KeyG')
-  expect(controls.sample()).toMatchObject({ x: 0, grind: true, grindX: -1 })
+  expect(controls.sample()).toMatchObject({ x: 0, grind: true, grindX: -1, grindZ: 0 })
   expect(controls.sample()).toMatchObject({ x: 0, grind: false })
-  controls.move(0.82, 0)
+  controls.move(0.82, -0.55)
   controls.press('grind', true)
   controls.move(0, 0)
   controls.press('grind', false)
-  expect(controls.sample()).toMatchObject({ x: 0, grind: true, grindX: 0.82 })
+  expect(controls.sample()).toMatchObject({ x: 0, z: 0, grind: true, grindX: 0.82, grindZ: -0.55 })
   controls.press('grind', true)
   blur()
   expect(controls.sample()).toMatchObject({ x: 0, grind: false })
+  controls.dispose()
+})
+
+test('keyboard grind can be pressed first and arrows can choose a trick while pushing', () => {
+  const { controls, key } = setup(undefined, { grind: ['KeyG'], forward: ['KeyW', 'ArrowUp'] })
+  key('keydown', 'KeyW')
+  key('keydown', 'KeyG')
+  key('keydown', 'ArrowRight')
+  key('keyup', 'ArrowRight')
+  key('keyup', 'KeyG')
+  expect(controls.sample()).toMatchObject({ x: 0, z: -1, grind: true, grindX: 1, grindZ: 0 })
+  key('keydown', 'KeyG')
+  expect(controls.sample()).toMatchObject({ grindX: 0, grindZ: -1 })
+  key('keydown', 'ArrowLeft')
+  key('keydown', 'ArrowDown')
+  expect(controls.sample()).toMatchObject({ grindX: -1, grindZ: 1 })
+  controls.clear()
+  key('keydown', 'KeyG')
+  key('keyup', 'KeyG')
+  expect(controls.sample()).toMatchObject({ grindX: 0, grindZ: 0 })
+  controls.dispose()
+})
+
+test('touch stick can join a short Grind press before lift without leaving any steering', () => {
+  const { controls } = setup(undefined, { grind: [] })
+  const stick = touchTarget()
+  const grind = touchTarget()
+  controls.bindStick(stick.element)
+  controls.bindButton(grind.element, 'grind')
+  grind.send('pointerdown', 2)
+  stick.send('pointerdown', 1)
+  stick.send('pointermove', 1, 30, 30)
+  stick.send('pointerup', 1)
+  grind.send('pointerup', 2)
+  const sample = controls.sample()
+  expect(sample).toMatchObject({ grind: true, x: 0, z: 0 })
+  expect(sample.grindX).toBeCloseTo(-Math.SQRT1_2)
+  expect(sample.grindZ).toBeCloseTo(-Math.SQRT1_2)
+  expect(controls.sample()).toMatchObject({ grind: false, x: 0, z: 0 })
+  controls.dispose()
+})
+
+test('Ollie and exit taps each survive a full press and release between two snapshots', () => {
+  const { controls, key, blur } = setup(undefined, { exitRail: ['KeyE'] })
+  for (const [action, code] of [
+    ['jump', 'Space'],
+    ['exitRail', 'KeyE'],
+  ] as const) {
+    const button = touchTarget()
+    controls.bindButton(button.element, action)
+    for (const tap of [
+      () => {
+        key('keydown', code)
+        key('keyup', code)
+      },
+      () => {
+        button.send('pointerdown')
+        button.send('pointerup')
+      },
+    ]) {
+      tap()
+      expect(controls.sample()[action]).toBe(true)
+      expect(controls.sample()[action]).toBe(false)
+      tap()
+      blur()
+      expect(controls.sample()[action]).toBe(false)
+    }
+    key('keydown', code)
+    expect(controls.sample()[action]).toBe(true)
+    expect(controls.sample()[action]).toBe(true)
+    key('keyup', code)
+    expect(controls.sample()[action]).toBe(false)
+  }
+  controls.dispose()
+})
+
+test('gamepad rail selection prefers a complete D-pad direction over a pushing stick', () => {
+  const buttons = Array.from({ length: 16 }, (_, i) => ({ pressed: [1, 3, 15].includes(i) }))
+  const getGamepads = () => [{ mapping: 'standard', axes: [-0.6, -0.75], buttons }]
+  const ordinary = setup(getGamepads)
+  const plain = ordinary.controls.sample()
+  expect(plain).toMatchObject({ x: -0.6, z: -0.75, dive: true })
+  for (const field of ['grind', 'grindX', 'grindZ', 'exitRail']) expect(plain).not.toHaveProperty(field)
+  ordinary.controls.dispose()
+  const { controls } = setup(getGamepads, { grind: [], exitRail: [] })
+  expect(controls.sample()).toMatchObject({ z: -0.75, grindX: 1, grindZ: 0, exitRail: true })
+  buttons[1].pressed = false
+  buttons[12].pressed = true
+  expect(controls.sample()).toMatchObject({ grindX: 1, grindZ: -1, exitRail: false })
+  buttons[12].pressed = buttons[15].pressed = false
+  buttons[13].pressed = true
+  expect(controls.sample()).toMatchObject({ grindX: 0, grindZ: 1 })
+  buttons[13].pressed = false
+  expect(controls.sample()).toMatchObject({ grindX: -0.6, grindZ: -0.75 })
   controls.dispose()
 })
 

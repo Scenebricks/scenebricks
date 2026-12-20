@@ -8,6 +8,7 @@ const bindings = {
   back: ['KeyS', 'ArrowDown'],
   jump: ['Space'],
   grind: [] as string[],
+  exitRail: [] as string[],
   sprint: ['ShiftLeft', 'ShiftRight'],
   walk: ['AltLeft', 'AltRight'],
   climb: ['KeyE'],
@@ -21,11 +22,14 @@ type Mapping = Partial<Record<Action, readonly string[]>>
 
 /**
  * Sample once per frame. Use bindButton and bindStick for on-screen controls.
- * Supply a grind mapping to enable the rail controls, including D-pad steering.
+ * Opt into grind for two-axis trick selection and D-pad steering, and
+ * exitRail for a separate release button. Both accept custom key bindings.
  */
 export function createInput(element: HTMLElement, mapping: Mapping = {}) {
   const keys = { ...bindings, ...mapping }
   const rails = mapping.grind !== undefined
+  const exitRail = mapping.exitRail !== undefined
+  const actions = Object.keys(keys) as Action[]
   const bound = new Set(Object.values(keys).flat())
   const down = new Set<string>()
   const virtual = new Set<Action>()
@@ -38,10 +42,11 @@ export function createInput(element: HTMLElement, mapping: Mapping = {}) {
   }
   let touchX = 0,
     touchZ = 0,
-    pulse = false
+    jumpPulse = false,
+    exitPulse = false
   // A quick chord can be released before the next sample. Keep its direction
   // separate from the live steering axis used to balance after contact.
-  let grindPulse: number | undefined
+  let grindPulse: ReturnType<typeof grindAxes> | undefined
   let padAllowed = true
   let pointer: number | undefined
   let px = 0,
@@ -56,7 +61,7 @@ export function createInput(element: HTMLElement, mapping: Mapping = {}) {
     down.clear()
     virtual.clear()
     pointer = undefined
-    pulse = false
+    jumpPulse = exitPulse = false
     grindPulse = undefined
     touchX = touchZ = 0
   }
@@ -69,6 +74,28 @@ export function createInput(element: HTMLElement, mapping: Mapping = {}) {
   function horizontal() {
     return touchX + direction('right', 'left')
   }
+  function vertical() {
+    return touchZ + direction('back', 'forward')
+  }
+  function arrow(action: Action) {
+    return Number(keys[action].some((code) => code.startsWith('Arrow') && down.has(code)))
+  }
+  function grindAxes() {
+    // Use the arrow cluster as a separate trick selector while pushing on W.
+    // A direction on the D-pad takes the same precedence over the left stick.
+    const x = arrow('right') - arrow('left')
+    const z = arrow('back') - arrow('forward')
+    return x || z ? { x, z, arrows: true } : { x: horizontal(), z: vertical(), arrows: false }
+  }
+  function pressed(action: Action) {
+    if (action === 'jump') jumpPulse = true
+    if (exitRail && action === 'exitRail') exitPulse = true
+    if (
+      rails &&
+      (action === 'grind' || (held('grind') && ['forward', 'back', 'left', 'right'].includes(action)))
+    )
+      grindPulse = grindAxes()
+  }
   window.addEventListener(
     'keydown',
     (e) => {
@@ -79,9 +106,10 @@ export function createInput(element: HTMLElement, mapping: Mapping = {}) {
       )
         return
       e.preventDefault()
-      if (!e.repeat && keys.jump.includes(e.code)) pulse = true
       down.add(e.code)
-      if (rails && !e.repeat && keys.grind.includes(e.code)) grindPulse = horizontal()
+      if (!e.repeat) {
+        for (const action of actions) if (keys[action].includes(e.code)) pressed(action)
+      }
     },
     options,
   )
@@ -161,13 +189,13 @@ export function createInput(element: HTMLElement, mapping: Mapping = {}) {
     press(action: Action, active: boolean) {
       if (active) {
         virtual.add(action)
-        if (action === 'jump') pulse = true
-        if (action === 'grind' && rails) grindPulse = horizontal()
+        pressed(action)
       } else virtual.delete(action)
     },
     move(x: number, z: number) {
       touchX = x
       touchZ = z
+      if (rails && held('grind') && (x || z)) grindPulse = grindAxes()
     },
     sample(dt = 1 / 60): Input {
       let pad: Gamepad | null | undefined
@@ -183,14 +211,16 @@ export function createInput(element: HTMLElement, mapping: Mapping = {}) {
         return Math.abs(x) < 0.16 ? 0 : x
       }
       const button = (i: number) => !!pad?.buttons[i]?.pressed
-      const dpad = rails ? Number(button(15)) - Number(button(14)) : 0
-      const padX = dpad || axis(0)
+      const dpadX = rails ? Number(button(15)) - Number(button(14)) : 0
+      const dpadZ = rails ? Number(button(13)) - Number(button(12)) : 0
+      const padX = dpadX || axis(0)
+      const padZ = dpadZ || axis(1)
       look(-axis(2) * dt * 2.8, axis(3) * dt * 2.8)
-      const jump = pulse || held('jump') || button(0)
-      pulse = false
+      const jump = jumpPulse || held('jump') || button(0)
+      jumpPulse = false
       const input: Input = {
         x: clamp(horizontal() + padX, -1, 1),
-        z: clamp(touchZ + direction('back', 'forward') + axis(1), -1, 1),
+        z: clamp(vertical() + padZ, -1, 1),
         yaw: controls.yaw,
         jump,
         sprint: held('sprint') || button(10),
@@ -202,9 +232,21 @@ export function createInput(element: HTMLElement, mapping: Mapping = {}) {
       }
       if (rails) {
         input.grind = grindPulse !== undefined || held('grind') || button(3)
-        if (input.grind)
-          input.grindX = grindPulse === undefined ? input.x : clamp(grindPulse + padX, -1, 1)
+        if (input.grind) {
+          const intent = grindPulse ?? grindAxes()
+          if (dpadX || dpadZ) {
+            input.grindX = dpadX
+            input.grindZ = dpadZ
+          } else {
+            input.grindX = clamp(intent.x + (intent.arrows ? 0 : padX), -1, 1)
+            input.grindZ = clamp(intent.z + (intent.arrows ? 0 : padZ), -1, 1)
+          }
+        }
         grindPulse = undefined
+      }
+      if (exitRail) {
+        input.exitRail = exitPulse || held('exitRail') || button(1)
+        exitPulse = false
       }
       return input
     },
