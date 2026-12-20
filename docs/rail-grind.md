@@ -2,23 +2,43 @@
 
 ![The red panda sliding sideways on the nose of the skateboard](../apps/website/public/thumbnails/rail-grind.jpg)
 
-Choose **Ride rail** for an assisted approach and ollie. Choose your trick while airborne and balance on contact. **Play grind** demonstrates the preset with corrective steering at 0.85× speed. Steer or jump to take over the demonstration.
+Try a three-trick combo on **Easy** with **Auto catch** on.
+
+1. Choose **Ride rail** for an assisted approach and ollie into the default Noseslide.
+2. Once the nose lands, press **Grind** with the stick diagonally up and right, then release both controls. Look for **Next · Boardslide** and tap **Ollie** to switch.
+3. Press **Grind** with the stick centered and tap **Ollie** again to land a 50-50. Press **Exit** to jump off and skate away.
+
+Open **Tricks** at the start to launch the approach with an opening move from the grid. This choice applies to the first landing only. **Play grind** demonstrates the preset with corrective steering at 0.85× speed. Steer or jump to take over.
 
 ## Choose a grind
 
-| Airborne input | Keyboard | Standard controller | Touch |
+| Action | Keyboard | Standard controller | Touch |
 | --- | --- | --- | --- |
-| 50-50 | G | △ or Y | Tap Grind |
-| Noseslide pointing left | A or ← with G | Left stick or D-pad left with △ or Y | Stick left and Grind |
-| Noseslide pointing right | D or → with G | Left stick or D-pad right with △ or Y | Stick right and Grind |
+| Direction | Arrows or WASD | D-pad or left stick | Stick |
+| Grind | G | △ or Y | Grind |
+| Hop along the rail | Space | × or A | Ollie |
+| Jump off | E | ○ or B | Exit |
 
-You can release the buttons before landing. Center the stick to prepare for balancing. A new neutral Grind press switches back to 50-50 before contact. Once attached, the board keeps that stance until you leave the rail. For a quick combo, charge a hop, release with centered steering and select a different trick in the air.
+Press **Grind** with the direction below. For slides, left or right always tells you where the **nose** points relative to travel, including when sliding on the tail.
 
-**Auto catch** defaults to on. When you skip the input, the **Trick** and **Nose points** settings supply the default for that landing. An explicit selection overrides them for one flight. Switch Auto catch off to require a Grind press for every catch, including after a hop. In either mode, the board needs a valid approach. The controller never rolls a random trick.
+| Direction with Grind | Trick | Contact | Balance meter |
+| --- | --- | --- | --- |
+| Center | 50-50 | Both trucks along the rail | Horizontal |
+| ↑ | Nosegrind | Front truck, rear truck raised | Horizontal |
+| ↓ | 5-0 | Rear truck, front truck raised | Horizontal |
+| ← or → | Noseslide | Nose across the rail | Vertical on the tail side |
+| ↖ or ↗ | Boardslide | Middle of the deck across the rail | Horizontal |
+| ↙ or ↘ | Tailslide | Tail across the rail | Vertical on the nose side |
 
-The default **Noseslide** puts the board across the rail with the front foot over the nose. The camera trails the direction of travel. **Nose points** sets the side relative to travel. The vertical gauge sits on the tail side and follows its height. With the nose pointing right, D lifts the tail and A lowers it. Reverse the inputs for a left-facing nose. Read the tilt of the board, shoulders and arms to judge how far to lean.
+On the rail, a fresh **Grind** press queues your next landing. Your current stance stays locked until takeoff. In the air, press **Grind** again to change the choice. Release the buttons before landing to free your thumb for balance. A fresh neutral press chooses 50-50. The arrow keys take priority over WASD for trick selection, so you can hold W to push and use ← with G for a left Noseslide. The D-pad takes priority over the left stick in the same way.
 
-**50-50** rides both trucks along the rail. The meter is horizontal and follows left and right lean. A trick or side change takes effect on the next catch, including after a hop. Difficulty changes take effect immediately. On phones and in fullscreen the three choices live in the player toolbar.
+**Auto catch** is on by default. With no queued or airborne selection, **Trick** and **Nose points** supply the preset for that landing. Each manual selection overrides the preset for one flight. With Auto catch off, queue a trick or choose one in the air for every catch. Either way, the board needs enough rail ahead for a descending landing.
+
+## Balance
+
+The default **Noseslide** points the nose right. Lean toward the supported end to raise the free end. On a right-facing Noseslide, D lifts the tail and A lowers it. On a right-facing Tailslide, A lifts the nose and D lowers it. Reverse the inputs when the nose points left. The vertical gauge tracks the height of the free end. The horizontal meter follows left and right lean. Watch the deck angle, shoulders and arms when the meter is hidden.
+
+Difficulty changes take effect immediately. The selected trick and side apply to the next catch.
 
 | Difficulty | What to expect |
 | --- | --- |
@@ -32,8 +52,8 @@ The default **Noseslide** puts the board across the rail with the front foot ove
 | To try | Action |
 | --- | --- |
 | Balance | Tap A or D, or nudge the left stick sideways. Steer back toward the green band. The Balance assist slider adjusts damping and self-centering outside Easy. |
-| Jump back on | Hold Space or Ollie with the stick centered. Release when **Release to regrind** appears. Leave enough rail ahead to land again. |
-| Jump off | Tap Space or Ollie. To choose the exit side, steer as you release. Holding longer with sideways input gives a higher exit. |
+| Jump back on | Tap Space or Ollie for a short hop. Hold and release for more height. Either follows the rail, even while steering. A higher jump needs more rail ahead. |
+| Jump off | Press E or Exit to pop out immediately. Hold left or right as you press it to choose the exit side. |
 | Recover | After a fall the rider gets back up in the park. Push forward and skate away. Reset takes you back to the approach when you want another run. |
 
 ## Ride it yourself
@@ -44,16 +64,16 @@ Changing skateboard speed, impulse or ollie height changes the timing. Reset def
 
 ## Skate Pack
 
-Install Rail Grinding to get the pack and its dependencies in a single operation. Replace `../game` with the path to the host project. Keep all three modules on one Git revision.
+Install Rail Grinding 0.4.0 to get the optional pack, Skateboard 0.1.2 and Active Ragdoll 0.1.1 together. Replace `../game` with the path to the host project. Keep all three modules on one Git revision.
 
 ```sh
-npm run om -- add rail-grind@0.3.0 --project ../game --dry-run
-npm run om -- add rail-grind@0.3.0 --project ../game
+npm run om -- add rail-grind@0.4.0 --project ../game --dry-run
+npm run om -- add rail-grind@0.4.0 --project ../game
 npm install --prefix ../game --ignore-scripts
 npm run om -- check --project ../game
 ```
 
-The [standalone example](../modules/vehicles/rail-grind/example.ts) drives a complete run from a left noseslide to a 50-50 and a pop out. It includes world initialization and teardown. In a host with a lit Three.js scene, a dedicated Rapier world stepped once after adding fixed terrain, and an array of rail endpoints, use the [pack helper](../modules/vehicles/rail-grind/pack.ts).
+The [standalone example](../modules/vehicles/rail-grind/example.ts) drives a combo with ordinary inputs and includes world initialization and teardown. In a host with a lit Three.js scene, a dedicated Rapier world stepped once after adding fixed terrain, and an array of rail endpoints, use the [pack helper](../modules/vehicles/rail-grind/pack.ts).
 
 ```ts
 import { createSkatePack } from './open-mechanics/modules/vehicles/rail-grind/pack'
@@ -75,7 +95,11 @@ function unmount() {
 
 The pack owns its board, rider, fall controller and rail controller. The host supplies ground and rail geometry, inputs, camera, lights and HUD. The host also frees the world after pack disposal. Call only `pack.advance` for the simulation. Access individual settings through `pack.board.configure`, `pack.fall.configure` and `pack.grind.configure`.
 
-Pass `grind: true` during an airborne press. Supply `steer` as a signed horizontal axis in [−1, 1]. If your input system captures short taps, optionally send the horizontal intent at press time in `grindX` separately from live steering. An absolute input below 0.35 selects 50-50. A held direction can still change the trick before contact. The first 220 ms of balance suppress continued same-side input from a nose selection until the player recenters or countersteers. A directed pop always uses live steering. The demo opts into the shared input bindings using `createInput(canvas, { grind: ['KeyG'] })`. The reusable pack accepts plain data and needs no DOM or React.
+Pass plain inputs to the pack. It needs no DOM or React.
+
+- Send `grind: true` with `grindX` and `grindZ` in [−1, 1]. Right is positive X and up is negative Z. The axes default to `steer` and zero respectively. Both magnitudes below 0.35 select 50-50. For a right-facing Boardslide send `{ grind: true, grindX: 1, grindZ: -1 }`.
+- Keep `steer` separate for balance. Holding Grind to queue a trick suppresses steering and braking while you choose. On landing, the controller gives you up to 220 ms to release the selection direction. Countersteering works immediately.
+- Send `ollie: true` while charging, then release it to hop. Send `exitRail: true` to jump off on press, using `steer` for the exit side. The shared bindings are opt-in through `createInput(canvas, { grind: ['KeyG'], exitRail: ['KeyE'] })`. Map the sampled `jump` to `ollie` and forward `grind`, `grindX`, `grindZ` and `exitRail`.
 
 ## Supply existing controllers
 
@@ -83,7 +107,7 @@ If your game already owns its rider and controllers, connect those instances dir
 
 ```ts
 import { Vector3 } from 'three'
-import { createRailGrind } from './open-mechanics/modules/vehicles/rail-grind'
+import { createRailGrind, type GrindInput } from './open-mechanics/modules/vehicles/rail-grind'
 import { createSkateboard } from './open-mechanics/modules/vehicles/skateboard'
 import { createRider } from './open-mechanics/modules/vehicles/skateboard/rider'
 import { createActiveRagdoll } from './open-mechanics/modules/physics/active-ragdoll'
@@ -93,15 +117,15 @@ const rider = createRider('stylized')
 scene.add(rider.root)
 const fall = createActiveRagdoll(world, board, rider)
 const rails = [
-  { id: 'pier', start: new Vector3(0, 0.57, 11), end: new Vector3(0, 0.57, 1) },
+  { id: 'pier', start: new Vector3(0, 0.57, 11), end: new Vector3(0, 0.57, -7) },
 ]
 const grind = createRailGrind(board, fall, rider, rails, {
   trick: 'Noseslide', noseSide: 'Right', difficulty: 'Normal',
 })
 grind.reset({ x: 0, y: 0, z: 17.5 })
 
-function update(seconds: number, push: number, steer: number, ollie: boolean) {
-  const state = grind.advance(seconds, { push, steer, ollie })
+function update(seconds: number, input: GrindInput) {
+  const state = grind.advance(seconds, input)
   if (state.phase === 'bail') camera.lookAt(fall.state.focus)
 }
 ```
@@ -111,16 +135,23 @@ Give `grind.advance` exclusive ownership of the simulation and pose updates. It 
 ## Rail contract
 
 - Supply unique IDs and the two endpoints of each bar's **top surface** in world metres. The constructor copies the segments. Rails are straight and static, at least 0.6 m long with a grade up to 50%. Both travel directions work.
-- The probe sweeps the support plane through the rail top on descent. A catch requires horizontal speed of at least 1.25 m/s, alignment within 28°, a crossing at least 0.18 m from an end, and a lateral miss within Catch radius. The closest candidate wins a simultaneous crossing. The simulation origin follows the centreline 33.5 mm below the rail top along the surface normal. Heading follows travel. The rider turns around a local nose contact at (0, 0.10, −0.40) m. A short ballistic prediction sets up the airborne pose. Only an actual crossing attaches the player.
-- Steering changes the balance rate. Gravity along the slope, Rail friction and braking change speed. A neutral hop requires at least half charge (22 ticks at 120 Hz) and absolute steering below 0.2 at release. Read `state.hopReady` for this input condition. The board still has to meet the catch criteria on descent. Short taps and directed pops skip that bar until the wheels return to terrain.
-- Read `grind.state.phase` for ride, grind or bail. `railId` is populated while attached. The signed `balance` spans −1 left to +1 right. For a vertical gauge, use `state.noseSide === 'Right' ? state.balance : -state.balance` for normalized tail lift. `distance` counts metres from the most recent catch. `exit` can be end, pop, balance, stall or impact. Values are updated in place. Copy values you intend to retain.
+- The probe sweeps the support plane through the rail top on descent. A first catch needs at least 1.25 m/s of horizontal speed. Hopping back onto the same bar allows a slower return, down to 0.42 m/s on a level rail. Every catch needs alignment within 28°, a crossing at least 0.18 m from an end and a lateral miss within Catch radius. The closest candidate wins a simultaneous crossing. A short ballistic prediction sets up the airborne pose. Only an actual crossing attaches the player.
+- The simulation origin follows the centreline 33.5 mm below the rail top along the surface normal. Heading follows travel. In deck-local metres, the kicks touch at (0, 0.10, ±0.40), the trucks at (0, 0.0335, ±0.248) and the middle at (0, 0.075, 0). Negative Z is the nose.
+- Steering changes the balance rate. Gravity along the slope, Rail friction and braking change speed. The demo has an 18 m rail and defaults to 0.23 m/s² friction. `state.hopReady` estimates whether the remaining length allows another landing at the current speed, slope and charge. An Ollie can still overshoot. Exit skips the current bar until the wheels return to terrain.
 
-Version 0.3.0 adds input selection and the optional pack. The 0.2.0 default Noseslide remains available without any input changes. Set `trick: '50-50'` for the earlier stance. Use Skateboard and Active Ragdoll 0.1.1 from the same checkout. For historical behavior, inspect `npm run om -- history rail-grind` and install an earlier revision into a separate project.
+### Reading the live state
+
+- `phase` is ride, grind or bail. `railId` identifies the active rail while attached. `exit` can be end, pop, balance, stall, impact or null. Values update in place. Copy any values you intend to retain.
+- `queued` holds the next trick and nose direction while sliding, or null. `armed` indicates an explicit selection for the current flight.
+- `balance` spans −1 left to +1 right. Import `liftSign` from [tricks.ts](../modules/vehicles/rail-grind/tricks.ts) for the gauge. When `liftSign(state)` is nonzero, use `liftSign(state) * state.balance` for normalized lift of the free end. Otherwise use `state.balance` on a horizontal meter.
+- `distance` measures metres since the latest catch. `combo` counts catches linked by hops before touching the ground. `comboDistance` adds only metres in contact with the rail. Both totals remain readable after landing and start over on the next independent catch or reset.
+
+When upgrading from 0.3.0, bind `exitRail` explicitly. Short taps and steering during an Ollie now keep the rider on the rail line. Use `npm run om -- history rail-grind` to inspect earlier behavior and install a historical revision into a separate project.
 
 The host supplies visible meshes. The demo adds a kinematic Rapier bar and posts for dynamic falls, keeping them out of the skateboard's fixed-ground queries. Adding the rail as fixed terrain can make the board treat it as a ramp. See [the demo](../modules/vehicles/rail-grind/demo.ts) and [track geometry](../modules/vehicles/rail-grind/demo/track.ts).
 
 ## Limits and verification
 
-Nose and truck alignment use an assisted constraint. The approach detector handles rolling impacts and descending catches. It can miss slow bumps and airborne side strikes. There is no detailed wheel contact, moving bar or curved path. The [fall controller's limitations](active-ragdoll.md#limits-and-checks) still apply. High drag or a low ollie can stop the preview early.
+Deck and truck alignment use an assisted constraint. The approach detector handles rolling impacts and descending catches. It can miss slow bumps and airborne side strikes. There is no detailed wheel contact, moving bar or curved path. The [fall controller's limitations](active-ragdoll.md#limits-and-checks) still apply. High drag or a low ollie can stop the preview early.
 
-Run `npm test -- modules/vehicles/rail-grind` and `npm run verify`. With a production build and local Chrome, `npm run profile -- --grind` measures the replay and the short idle period at the end. Follow the [offline export](../scripts/panda/README.md#export-the-50-50) to review the contact in Blender or load the baked take in a GLB viewer.
+Run `npm test -- modules/vehicles/rail-grind` and `npm run verify`. Repeat the [phone combo](playtesting.md#rail-combo-on-a-phone) in portrait and landscape. With a production build and local Chrome, `npm run profile -- --grind` measures the replay and the idle period at the end. Follow the [offline export](../scripts/panda/README.md#export-the-50-50) to review the contact in Blender or load the baked take in a GLB viewer.
