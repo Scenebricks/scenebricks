@@ -2,9 +2,9 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import { Vector3 } from 'three'
 import { beforeAll, expect, it, onTestFinished } from 'vitest'
 import { createActiveRagdoll } from '../../physics/active-ragdoll'
-import { createSkateboard, type SkateInput } from '../skateboard'
+import { createSkateboard } from '../skateboard'
 import { createRider } from '../skateboard/rider'
-import { createRailGrind, defaults, type Rail } from './index'
+import { createRailGrind, defaults, type GrindInput, type Rail } from './index'
 
 beforeAll(async () => {
   await RAPIER.init()
@@ -33,20 +33,108 @@ function setup(rails = [bar()]) {
     world.free()
   })
 
-  function ticks(n: number, input: SkateInput = {}) {
+  function ticks(n: number, input: GrindInput = {}) {
     for (let i = 0; i < n; i++) grind.advance(dt, input)
     return grind.state
   }
   // Prescribe just the incoming trajectory. The board still has to cross
   // the rail under gravity, and the controller must choose whether to lock.
-  function drop({ x = 0, y = 0.8, z = 9, vx = 0, vy = -2, vz = -5 } = {}) {
+  function approach({ x = 0, y = 0.8, z = 9, vx = 0, vy = -2, vz = -5 } = {}) {
     grind.reset({ x, y, z, heading: Math.atan2(vx, -vz) })
     board.state.velocity.set(vx, vy, vz)
     board.state.speed = Math.hypot(vx, vz)
+  }
+  function drop(incoming?: Parameters<typeof approach>[0]) {
+    approach(incoming)
     return ticks(18)
   }
-  return { board, fall, grind, world, floor, rider, drop, ticks }
+  return { board, fall, grind, world, floor, rider, approach, drop, ticks }
 }
+
+it('requires Grind for a manual catch and remembers its direction through the descent', () => {
+  const { grind, approach, ticks, board } = setup()
+  grind.configure({ autoCatch: false, trick: 'Noseslide' })
+  approach()
+  expect(ticks(18, { steer: 1 })).toMatchObject({ phase: 'ride', railId: null, armed: false })
+  for (const steer of [-0.35, -0.349, 0, 0.349, 0.35]) {
+    approach()
+    expect(ticks(1, { grind: true, steer })).toMatchObject({ phase: 'ride', armed: true })
+    const state = ticks(17)
+    expect(state).toMatchObject({ phase: 'grind', railId: 'flat', armed: false })
+    if (Math.abs(steer) < 0.35) {
+      expect(state.trick).toBe('50-50')
+      expect(board.state.motion.noseSlide).toBe(0)
+    } else {
+      expect(state).toMatchObject({ trick: 'Noseslide', noseSide: steer < 0 ? 'Left' : 'Right' })
+      expect(board.state.motion.noseSlide).toBe(Math.sign(steer))
+    }
+  }
+})
+
+it('keeps a short Grind tap and its captured direction even between fixed steps', () => {
+  const { grind, approach, ticks } = setup()
+  grind.configure({ autoCatch: false })
+  approach()
+  grind.advance(dt / 4, { grind: true, grindX: -1, steer: 1 })
+  expect(grind.advance((3 * dt) / 4)).toMatchObject({ armed: true })
+  expect(ticks(17)).toMatchObject({ phase: 'grind', trick: 'Noseslide', noseSide: 'Left' })
+  approach()
+  grind.advance(dt / 4, { grind: true, grindX: 1 })
+  approach()
+  expect(ticks(18)).toMatchObject({ phase: 'ride', armed: false })
+})
+
+it('allows either button order and distinguishes centering the stick from pressing Grind again', () => {
+  const { grind, approach, ticks } = setup()
+  grind.configure({ autoCatch: false })
+  approach()
+  expect(ticks(1, { grind: true }).trick).toBe('50-50')
+  ticks(1, { grind: true, steer: -1 })
+  expect(ticks(1, { grind: true })).toMatchObject({ trick: 'Noseslide', noseSide: 'Left' })
+  ticks(1)
+  ticks(1, { grind: true })
+  expect(ticks(13)).toMatchObject({ phase: 'grind', trick: '50-50' })
+})
+
+it('keeps the selecting stick from tipping the rider but still directs a quick pop out', () => {
+  const { approach, ticks, board } = setup()
+  approach()
+  const landing = ticks(22, { grind: true, steer: -1 })
+  expect(landing).toMatchObject({ phase: 'grind', trick: 'Noseslide', noseSide: 'Left' })
+  expect(Math.abs(landing.balance)).toBeLessThan(0.01)
+  ticks(1, { steer: -1, ollie: true })
+  expect(ticks(1, { steer: -1 }).exit).toBe('pop')
+  expect(board.state.velocity.x).toBeLessThan(0)
+})
+
+it('clears a missed selection on touchdown before the next ollie', () => {
+  const { approach, ticks, board } = setup()
+  // Land on the flat before the bar, then ollie again without a reset.
+  approach({ z: 15.4, vz: -4 })
+  expect(ticks(1, { grind: true, steer: -1 }).armed).toBe(true)
+  expect(ticks(31)).toMatchObject({ phase: 'ride', armed: false })
+  expect(board.state.grounded).toBe(true)
+  ticks(56, { ollie: true })
+  expect(ticks(90)).toMatchObject({ phase: 'grind', trick: '50-50' })
+})
+
+it('locks the selected trick until a hop and returns to the preset after a single override', () => {
+  const { grind, approach, ticks } = setup()
+  grind.configure({ difficulty: 'Easy' })
+  approach({ vz: -3.5 })
+  ticks(1, { grind: true, steer: -1 })
+  expect(ticks(17)).toMatchObject({ phase: 'grind', trick: 'Noseslide', noseSide: 'Left' })
+  expect(ticks(1, { grind: true, steer: 1 })).toMatchObject({ noseSide: 'Left', armed: false })
+  function hop() {
+    expect(ticks(22, { ollie: true }).hopReady).toBe(true)
+    expect(ticks(1)).toMatchObject({ phase: 'ride', exit: 'pop' })
+  }
+  hop()
+  ticks(1, { grind: true, steer: 1 })
+  expect(ticks(73)).toMatchObject({ phase: 'grind', trick: 'Noseslide', noseSide: 'Right' })
+  hop()
+  expect(ticks(74)).toMatchObject({ phase: 'grind', trick: '50-50', armed: false })
+})
 
 it('requires a descending, aligned crossing inside the finite rail and live catch radius', () => {
   const { drop, grind, board } = setup()
@@ -420,10 +508,16 @@ it('rejects invalid geometry, settings and samples before moving the rider', () 
     ['trick', 'Nose'],
     ['noseSide', 'Front'],
     ['difficulty', 'Medium'],
+    ['autoCatch', 'yes'],
   ])
     expect(() => grind.configure({ [key]: value })).toThrow()
   grind.configure(defaults)
   for (const t of [Infinity, NaN, -1]) expect(() => grind.advance(t)).toThrow()
-  expect(() => grind.advance(dt, { steer: NaN })).toThrow()
+  for (const [key, value] of [
+    ['steer', NaN],
+    ['grindX', Infinity],
+    ['grind', 1],
+  ] as const)
+    expect(() => grind.advance(dt, { [key]: value })).toThrow()
   expect(board.state.position).toEqual(before)
 })

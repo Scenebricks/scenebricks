@@ -12,11 +12,13 @@ const choices = {
 } as const
 type Selection = { -readonly [K in keyof typeof choices]: (typeof choices)[K][number] }
 export interface GrindSettings extends Selection {
+  autoCatch: boolean
   catchRadius: number
   drag: number
   assist: number
 }
 export const defaults: GrindSettings = {
+  autoCatch: true,
   trick: 'Noseslide',
   noseSide: 'Right',
   difficulty: 'Normal',
@@ -25,10 +27,18 @@ export const defaults: GrindSettings = {
   assist: 0.65,
 }
 export const hopCharge = 0.5
+/** In flight, Grind selects 50-50 or a sideways nose. A host can sample
+ * the horizontal axis on press separately from its live steering axis. */
+export interface GrindInput extends SkateInput {
+  grind?: boolean
+  grindX?: number
+}
 export interface GrindState extends Selection {
   phase: 'ride' | 'grind' | 'bail'
   railId: string | null
   hopReady: boolean
+  autoCatch: boolean
+  armed: boolean
   balance: number
   distance: number
   exit: 'end' | 'pop' | 'balance' | 'stall' | 'impact' | null
@@ -43,11 +53,13 @@ const tuning = {
   Ridiculous: { support: 0.35, sway: 1.68, limit: 0.79, grace: 0.06 },
 }
 
-function freshState({ trick, noseSide, difficulty }: GrindSettings): GrindState {
+function freshState({ trick, noseSide, difficulty, autoCatch }: GrindSettings): GrindState {
   return {
     trick,
     noseSide,
     difficulty,
+    autoCatch,
+    armed: false,
     phase: 'ride',
     railId: null,
     hopReady: false,
@@ -80,6 +92,9 @@ export function createRailGrind(
   let settings = { ...defaults }
   let track: Track | undefined
   let skipped: string | null = null
+  let bufferedGrind: number | undefined
+  let selectionAxis = 0
+  let selecting = false
   let remainder = 0,
     direction = 1,
     along = 0,
@@ -100,6 +115,10 @@ export function createRailGrind(
   function configure(patch: Partial<GrindSettings>) {
     check()
     for (const [key, value] of Object.entries(patch)) {
+      if (key === 'autoCatch') {
+        if (typeof value !== 'boolean') throw TypeError('autoCatch must be a boolean')
+        continue
+      }
       if (Object.hasOwn(choices, key)) {
         const options: readonly string[] = choices[key as keyof Selection]
         if (typeof value !== 'string' || !options.includes(value))
@@ -113,18 +132,42 @@ export function createRailGrind(
     }
     settings = { ...settings, ...patch }
     state.difficulty = settings.difficulty
-    if (!track) selectStance()
+    state.autoCatch = settings.autoCatch
+    if (!track && !state.armed) selectStance()
   }
   // A live editor change should not teleport the active support across the rail.
   function selectStance() {
+    state.armed = selecting = false
+    selectionAxis = 0
     state.trick = settings.trick
     state.noseSide = settings.noseSide
+  }
+  function chooseInAir(x: number | undefined) {
+    if (x === undefined) {
+      selecting = false
+      return
+    }
+    // Accept either button order. Centering the stick after a directional
+    // press keeps the choice. A fresh neutral press switches back to 50-50.
+    if (Math.abs(x) >= 0.35) {
+      selectionAxis = Math.sign(x)
+      state.trick = 'Noseslide'
+      state.noseSide = x < 0 ? 'Left' : 'Right'
+    } else if (!selecting) {
+      selectionAxis = 0
+      state.trick = '50-50'
+      state.noseSide = settings.noseSide
+    }
+    state.armed = selecting = true
   }
   function reset(spawn?: Spawn) {
     check()
     fall.reset(spawn)
     track = undefined
     skipped = null
+    bufferedGrind = undefined
+    selectionAxis = 0
+    selecting = false
     buffered = holding = false
     remainder = time = angular = outside = releaseTurn = 0
     Object.assign(state, freshState(settings))
@@ -166,7 +209,7 @@ export function createRailGrind(
     // Unwind a pop, then set up the selected side again only when a catch
     // is predicted. Air styling never rotates the simulation trajectory.
     const from = releaseTurn ? 1 - MathUtils.smoothstep(sample.airTime, 0, 0.22) : 0
-    const next = turn()
+    const next = state.armed || state.autoCatch ? turn() : 0
     const to = next
       ? 1 -
         MathUtils.smoothstep(
@@ -217,6 +260,10 @@ export function createRailGrind(
   function grind(rail: Track, input: SkateInput) {
     time += dt
     const steer = clamp(input.steer ?? 0, -1, 1)
+    // Give the thumb time to center after choosing the nose side. A
+    // countersteer in the other direction takes effect immediately.
+    if (steer * selectionAxis < 0.2 || time > 0.22) selectionAxis = 0
+    const correction = selectionAxis ? 0 : steer
     const brake = clamp(input.brake ?? 0, 0, 1)
     const { drag, difficulty } = settings
     const easy = difficulty === 'Easy'
@@ -227,7 +274,7 @@ export function createRailGrind(
     // adds a restoring force. The disturbance depends only on simulated time.
     const sway = (Math.sin(time * 3.1 + 0.4) * 0.86 + 0.32) * mode.sway * (slide ? 1.55 : 1)
     angular +=
-      dt * ((5 - 8 * assist) * state.balance - (1.1 + 2.2 * assist) * angular + 8.7 * steer + sway)
+      dt * ((5 - 8 * assist) * state.balance - (1.1 + 2.2 * assist) * angular + 8.7 * correction + sway)
     const cap = easy ? 0.68 : 1
     state.balance = clamp(state.balance + angular * dt, -cap, cap)
     if (Math.abs(state.balance) === cap && angular * state.balance > 0) angular = 0
@@ -260,7 +307,7 @@ export function createRailGrind(
     } else if (travel >= remaining) leave('end')
     else if (speed < 0.42) bail('stall')
   }
-  function tick(input: SkateInput) {
+  function tick(input: GrindInput) {
     if (track) return grind(track, input)
     const wasGrounded = sample.grounded
     previous.copy(position)
@@ -276,6 +323,7 @@ export function createRailGrind(
       return
     }
     if (sample.grounded) {
+      if (state.armed) selectStance()
       releaseTurn = 0
       if (wasGrounded && sample.speed >= 1.25) {
         const edge = probe.impact(previous, position)
@@ -287,6 +335,8 @@ export function createRailGrind(
       skipped = null
       return
     }
+    chooseInAir(bufferedGrind ?? (input.grind ? (input.grindX ?? input.steer ?? 0) : undefined))
+    if (!state.autoCatch && !state.armed) return
     const hit = probe.catchRail(previous, position, velocity, settings.catchRadius, skipped)
     if (!hit) return
     track = hit.rail
@@ -300,27 +350,31 @@ export function createRailGrind(
     state.distance = 0
     state.railId = track.id
     state.phase = 'grind'
+    state.armed = selecting = false
     state.exit = null
     sample.crouch = motion.bend
     motion.phase = 'ride'
     motion.nose = motion.tuck = motion.impact = 0
     place(track)
   }
-  function advance(seconds: number, input: SkateInput = {}) {
+  function advance(seconds: number, input: GrindInput = {}) {
     check()
     if (!Number.isFinite(seconds) || seconds < 0)
       throw RangeError('Expected nonnegative elapsed seconds')
     if (
       ![input.push ?? 0, input.brake ?? 0, input.steer ?? 0].every(Number.isFinite) ||
-      [input.ollie, input.tuck].some((v) => v !== undefined && typeof v !== 'boolean')
+      (input.grindX !== undefined && !Number.isFinite(input.grindX)) ||
+      [input.ollie, input.tuck, input.grind].some((v) => v !== undefined && typeof v !== 'boolean')
     )
       throw TypeError('Invalid rail input')
     // Keep a tap that starts and ends between two 120 Hz steps.
     buffered ||= !!input.ollie
+    if (input.grind) bufferedGrind = input.grindX ?? input.steer ?? 0
     remainder += Math.min(0.25, seconds)
     while (remainder + 1e-12 >= dt) {
       tick(buffered && !input.ollie ? { ...input, ollie: true } : input)
       buffered = false
+      bufferedGrind = undefined
       remainder -= dt
     }
     poseFlight()
