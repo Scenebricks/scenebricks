@@ -64,7 +64,13 @@ async function boot() {
   if (!path) throw Error('Missing demo')
   const config = Object.fromEntries(picked.map((m) => [m.id, defaults(m)]))
   const mount = (await demos[path]()).default
-  instance = await mount({ canvas, overlay, config, capture, frame })
+  const profiles = main.visualProfiles ?? []
+  const visualProfile = profiles[0]
+  instance = await mount({ canvas, overlay, config, capture, frame, visualProfile })
+  if (profiles.length > 1 && !instance.setVisualProfile) {
+    instance.dispose()
+    throw Error('Multiple visual styles require setVisualProfile() in the demo.')
+  }
   addEventListener('message', (e) => {
     if (e.source !== parent || e.data?.om !== 1) return
     try {
@@ -82,6 +88,12 @@ async function boot() {
         instance!.configure(Object.fromEntries(preset.modules.map((m) => [m.id, m.parameters])))
       }
       if (e.data.reset) instance!.reset()
+      if (e.data.visualProfile !== undefined) {
+        const profile = profiles.find((value) => value === e.data.visualProfile)
+        if (!profile || !instance!.setVisualProfile) throw Error('Unsupported visual style')
+        instance!.setVisualProfile(profile)
+        send({ visualProfile: profile })
+      }
       if (e.data.character === 'explorer' || e.data.character === 'capsule')
         instance!.character?.(e.data.character)
       if (e.data.replay) instance!.replay?.()
@@ -93,6 +105,7 @@ async function boot() {
   })
   send({
     mounted: true,
+    visualProfile,
     debuggable: !!instance.debug,
     replayPreview: instance.replay && instance.replayPreview,
   })

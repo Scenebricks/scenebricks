@@ -5,6 +5,7 @@ import {
   ArrowUpRight,
   History,
   Box,
+  Palette,
   Download,
   Upload,
   Play,
@@ -18,6 +19,7 @@ import {
   Activity,
 } from 'lucide-react'
 import { defaults, validatePreset } from '../../packages/module-schema/config'
+import { visualProfileLabels } from '../../packages/module-schema/types'
 import type { Configuration, Demo } from '../playground/types'
 import { movementIds } from '../playground/supported'
 import { Code, Verified, label, download, profile, repository, type Entry } from './common'
@@ -196,6 +198,8 @@ export default function Studio(props: Props) {
   const initial = () => Object.fromEntries(available.map((a) => [a.id, defaults(a)]))
   const [config, set] = useState<Configuration>(initial)
   const [character, wear] = useState<'explorer' | 'capsule'>('explorer')
+  const profiles = m.visualProfiles ?? []
+  const [style, showStyle] = useState(profiles[0])
   const [error, fail] = useState(''),
     [debug, draw] = useState(false),
     [canDebug, allow] = useState(false)
@@ -299,6 +303,7 @@ export default function Studio(props: Props) {
     function receive(e: MessageEvent) {
       if (!iframe.current || e.source !== iframe.current.contentWindow || e.data?.om !== 1) return
       if (e.data.exitFullscreen) setExpanded(false)
+      if (profiles.includes(e.data.visualProfile)) showStyle(e.data.visualProfile)
       if (e.data.error) fail(String(e.data.error))
       if (e.data.mounted) {
         init(true)
@@ -432,6 +437,25 @@ export default function Studio(props: Props) {
       <div className="workspace">
         <div className="left">
           <div className={expanded ? 'stage expanded' : 'stage'} ref={stage}>
+            {profiles.length > 1 && (
+              <div className="style-switch" role="group" aria-label="Visual style">
+                {profiles.map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    disabled={!mounted}
+                    aria-pressed={style === id}
+                    onPointerDown={(event) => event.preventDefault()}
+                    onClick={() => {
+                      if (style !== id) send({ visualProfile: id })
+                    }}
+                  >
+                    {id === '3d-stylized' ? <Palette size={15} /> : <Box size={15} />}
+                    {visualProfileLabels[id]}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="view">
               <iframe
                 src={'./demo.html?module=' + id}

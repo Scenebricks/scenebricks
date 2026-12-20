@@ -1,16 +1,12 @@
 import RAPIER from '@dimforge/rapier3d-compat'
 import * as T from 'three'
 import { scenery, seeded, sky } from '../../../../apps/playground/art'
+import { headland } from './headland'
 
-const ink = '#24435b',
-  orange = '#fe5b14',
-  white = '#fff5da',
-  aqua = '#108d99'
 type Knot = [distance: number, height: number]
 
-/** The same extruded bank profile feeds the meshes and Rapier. */
-export function park(scene: T.Scene, world: RAPIER.World, capture: boolean) {
-  const { box, rock, add, bake } = scenery(scene)
+function city(scene: T.Scene, capture: boolean) {
+  const { box, rock, bake } = scenery(scene)
   const random = seeded(31)
   sky(scene, '#2285d8', '#d5edff', new T.Vector3(-40, 29, -54))
   scene.fog = new T.FogExp2('#aed7ef', 0.0175)
@@ -72,15 +68,28 @@ export function park(scene: T.Scene, world: RAPIER.World, capture: boolean) {
     rock('#447e3a', x + 1, 0.37, z, 0.87 + random(), 0.86, 1.19, a)
   }
   bake()
+  return random
+}
+
+/** Both looks share the same dimensions, including the extruded Rapier bank profiles. */
+export function park(scene: T.Scene, world: RAPIER.World | undefined, capture: boolean, styled = false) {
+  const { box, add, bake } = scenery(scene)
+  const ink = styled ? '#194355' : '#24435b',
+    orange = styled ? '#f55a29' : '#fe5b14',
+    white = styled ? '#ffefc6' : '#fff5da',
+    aqua = styled ? '#008984' : '#108d99'
+  const animate = styled ? headland(scene, capture) : undefined
   const obstacle = (x: number, y: number, z: number, w: number, h: number, d: number) => {
-    world.createCollider(RAPIER.ColliderDesc.cuboid(w / 2, h / 2, d / 2).setTranslation(x, y, z))
+    world?.createCollider(RAPIER.ColliderDesc.cuboid(w / 2, h / 2, d / 2).setTranslation(x, y, z))
   }
   obstacle(0, -0.5, 0, 36, 1, 48)
-  box('#8c979e', 0, -0.105, 0, 36, 0.196, 48)
-  for (let x = -16; x < 18; x += 4)
-    for (let z = -22; z < 24; z += 4) {
-      box(random() > 0.4 ? '#bec2c1' : '#bcc1bf', x, -0.042, z, 3.978, 0.084, 3.978)
-    }
+  if (!styled) {
+    const random = city(scene, capture)
+    box('#8c979e', 0, -0.105, 0, 36, 0.196, 48)
+    for (let x = -16; x < 18; x += 4)
+      for (let z = -22; z < 24; z += 4)
+        box(random() > 0.4 ? '#bec2c1' : '#bcc1bf', x, -0.042, z, 3.978, 0.084, 3.978)
+  }
   for (const side of [-1, 1]) {
     // Low barrier, continuous coping, side rails and floodlights.
     for (const [x, z, w, d] of [
@@ -88,23 +97,26 @@ export function park(scene: T.Scene, world: RAPIER.World, capture: boolean) {
       [18 * side, 0, 0.35, 48],
     ]) {
       obstacle(x, 0.41, z, w, 0.82, d)
-      box(ink, x, 0.41, z, w, 0.82, d)
-      box(orange, x, 0.82, z, w + 0.033, 0.086, d + 0.033)
-      box('#4d6e7d', x, 1.38, z, w * 0.99, 0.056, d * 0.99)
+      box(styled ? aqua : ink, x, 0.41, z, w, 0.82, d)
+      if (styled) box(white, x, 0.59, z, w + 0.015, 0.07, d + 0.015)
+      box(styled ? '#d88c48' : orange, x, 0.82, z, w + 0.033, 0.086, d + 0.033)
+      box(styled ? ink : '#4d6e7d', x, 1.38, z, w * 0.99, 0.056, d * 0.99)
     }
     for (let i = 0; i <= 15; i++) {
       box(ink, side * 18, 1.09, -24 + i * 3.2, 0.062, 0.62, 0.062)
       if (i < 12) box(ink, -18 + i * 3, 1.09, side * 24, 0.062, 0.62, 0.062)
     }
-    for (const z of [-21, 1, 20]) {
-      box(ink, side * 19, 4, z, 0.141, 8, 0.141)
-      box(ink, side * 19, 8, z, 0.34, 0.72, 2.31, 0.12)
-      box(white, side * 18.95, 8, z, 0.4, 0.54, 2.21, 0.12)
-    }
+    if (!styled)
+      for (const z of [-21, 1, 20]) {
+        box(ink, side * 19, 4, z, 0.141, 8, 0.141)
+        box(ink, side * 19, 8, z, 0.34, 0.72, 2.31, 0.12)
+        box(white, side * 18.95, 8, z, 0.4, 0.54, 2.21, 0.12)
+      }
     // Painted perimeter and a double row of markers leading to the kicker.
     box(white, side * 16.9, 0.002, 0, 0.086, 0.005, 46)
     box(white, 0, 0.002, side * 23, 33.8, 0.005, 0.086)
-    for (let i = 0; i < 9; i++) box(orange, side * 1.69, 0.002, 4.9 - i * 1.14, 0.11, 0.007, 0.59)
+    if (!styled)
+      for (let i = 0; i < 9; i++) box(orange, side * 1.69, 0.002, 4.9 - i * 1.14, 0.11, 0.007, 0.59)
     for (let i = 0; i < 3; i++)
       box(white, side * 0.247, 0.005, -2 - i * 0.68, 0.64, 0.012, 0.156, 0, -side * 0.61)
   }
@@ -120,7 +132,7 @@ export function park(scene: T.Scene, world: RAPIER.World, capture: boolean) {
       .rotateY((direction * Math.PI) / 2)
       .translate(x, 0, z)
     const vertices = shape.getAttribute('position')
-    world.createCollider(
+    world?.createCollider(
       RAPIER.ColliderDesc.trimesh(
         new Float32Array(vertices.array),
         Uint32Array.from({ length: vertices.count }, (_, i) => i),
@@ -134,9 +146,28 @@ export function park(scene: T.Scene, world: RAPIER.World, capture: boolean) {
         midZ = z - (direction * (a + b)) / 2
       const slope = direction * Math.atan2(y1 - y0, b - a)
       const length = Math.hypot(y1 - y0, b - a)
-      box('#d8d4c6', x, midY + 0.004, midZ, width - 0.012, 0.017, length, slope)
+      box(styled ? '#8d5338' : '#d8d4c6', x, midY + 0.004, midZ, width - 0.012, 0.017, length, slope)
+      if (styled) {
+        const count = Math.ceil(length / 0.38)
+        const wood = ['#eda85e', '#f6ba74', '#efab6a', '#ecab60', '#f7b96c']
+        for (let j = 0; j < count; j++) {
+          const t = ((j + 0.5) / count - 0.5) * length
+          box(
+            wood[(i + j) % wood.length],
+            x,
+            midY + 0.013 - t * Math.sin(slope),
+            midZ + t * Math.cos(slope),
+            width - 0.31,
+            0.011,
+            length / count - 0.011,
+            slope,
+          )
+        }
+      }
       for (const side of [-1, 1]) {
         box(paint, x + side * (width / 2 - 0.103), midY + 0.012, midZ, 0.21, 0.019, length, slope)
+        if (styled)
+          box(white, x + side * (width / 2 - 0.228), midY + 0.02, midZ, 0.052, 0.01, length, slope)
         if (midY > 0.11)
           box(paint, x + (side * width) / 2, midY - 0.105, midZ, 0.018, 0.079, length, slope)
       }
@@ -219,5 +250,6 @@ export function park(scene: T.Scene, world: RAPIER.World, capture: boolean) {
     box(white, x, 0.371, z, 0.67, 0.01, 4.55)
   }
   bake()
-  world.step()
+  world?.step()
+  return animate
 }

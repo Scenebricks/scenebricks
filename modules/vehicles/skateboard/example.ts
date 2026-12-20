@@ -9,7 +9,7 @@ world.createCollider(RAPIER.ColliderDesc.cuboid(40, 1, 40).setTranslation(0, -1,
 world.step() // Update Rapier's scene queries after changing the park.
 const board = createSkateboard(world, { grip: 11 })
 const scene = new Scene() // Or use your existing lit scene.
-const rider = createRider()
+const rider = createRider('stylized')
 scene.add(rider.root)
 for (let frame = 0; frame < 120; frame++) {
   const state = board.advance(1 / 60, { push: frame < 80 ? 1 : 0, ollie: frame >= 80 && frame < 110 })

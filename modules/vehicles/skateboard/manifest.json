@@ -5,8 +5,9 @@
   "version": "0.1.0",
   "category": "vehicles",
   "capability": "skateboard",
+  "visualProfiles": ["3d-stylized", "3d-simple"],
   "tags": ["skating", "rapier", "ollie", "ramps", "procedural animation"],
-  "description": "Push, carve and pop charged ollies with a procedural rider who balances and absorbs landings.",
+  "description": "Push, carve and pop ollies. Switch between a red panda on the coast and a city skater mid-ride.",
   "author": "Open Mechanics Contributors",
   "contributors": [],
   "license": "MIT",
@@ -26,7 +27,7 @@
     "board.configure(settings)",
     "board.reset({ x, y, z, heading }?)",
     "board.dispose()",
-    "createRider() from ./rider",
+    "createRider('simple' | 'stylized') from ./rider",
     "rider.pose(board.state)",
     "rider.dispose()"
   ],
@@ -109,6 +110,6 @@
     "The internal 120 Hz clock drops frame time above 250 ms.",
     "The optional rider has fixed proportions. Foot contact is approximate on curves and uneven terrain."
   ],
-  "compatibility": "Three.js and Rapier with WebAssembly. The demo uses WebGL 2. Push and brake range from 0 to 1, steering from −1 to 1. Hold ollie or tuck as booleans.",
+  "compatibility": "Three.js and Rapier with WebAssembly. The WebGL 2 demo opens in 3D Stylized. In your project createRider() defaults to Simple. Push and brake range from 0 to 1, steering from −1 to 1. Hold ollie or tuck as booleans.",
   "status": "experimental"
 }

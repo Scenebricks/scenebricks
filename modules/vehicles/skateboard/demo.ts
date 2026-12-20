@@ -4,21 +4,30 @@ import { createInput } from '../../../packages/core/input'
 import { disposeScene, fit } from '../../../apps/playground/art'
 import { touch } from '../../../apps/playground/touch'
 import type { Mount } from '../../../apps/playground/types'
+import type { VisualProfile } from '../../../packages/module-schema/types'
 import { createSkateboard } from './index'
 import { park } from './demo/park'
 import { createRider } from './rider'
 import { createOllieReplay } from './demo/replay'
 
-const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
+const mount: Mount = async ({ canvas, overlay, config, capture, frame, visualProfile }) => {
   await RAPIER.init()
   const world = new RAPIER.World({ x: 0, y: -14, z: 0 })
-  const scene = new T.Scene()
-  park(scene, world, capture)
+  // Each look owns its GPU resources. Only the first constructs collision geometry.
+  function makeView(profile: VisualProfile, buildWorld?: RAPIER.World) {
+    if (profile !== '3d-stylized' && profile !== '3d-simple') throw Error('Unknown skateboard style')
+    const scene = new T.Scene()
+    const styled = profile === '3d-stylized'
+    const animate = park(scene, buildWorld, capture, styled)
+    const skater = createRider(styled ? 'stylized' : 'simple')
+    scene.add(skater.root)
+    return { scene, skater, animate, profile }
+  }
+  let view = makeView(visualProfile ?? '3d-stylized', world)
+  const views = new Map<VisualProfile, typeof view>([[view.profile, view]])
   const board = createSkateboard(world, config.skateboard)
   const replay = createOllieReplay(board)
   const { state } = board
-  const skater = createRider()
-  scene.add(skater.root)
   const input = createInput(canvas)
   if (!capture) touch(overlay, input, config, { jump: 'Ollie', sprint: 'Tuck' })
   const camera = new T.PerspectiveCamera(49, 1, 0.045, 245)
@@ -33,7 +42,7 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
   lines.geometry.setAttribute('position', new T.BufferAttribute(world.debugRender().vertices, 3))
   lines.visible = false
   lines.renderOrder = 99
-  scene.add(lines)
+  view.scene.add(lines)
 
   const p = state.position
   const target = new T.Vector3(),
@@ -86,6 +95,8 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
     camera.lookAt(p.x, p.y + 0.73, p.z - 0.13)
   }
   let raf = 0,
+    elapsed = 0,
+    changed = false,
     last = performance.now(),
     lastPhase = state.motion.phase,
     lastReplay = replay.status
@@ -117,15 +128,25 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
       if (p.y < -4 || Math.abs(p.x) > 18 || Math.abs(p.z) > 24) reset()
       follow(dt)
     }
-    skater.pose(state)
-    renderer.render(scene, camera)
-    frame(lastPhase !== state.motion.phase || lastReplay !== replay.status)
+    elapsed += dt
+    view.animate?.(capture ? 0 : elapsed)
+    view.skater.pose(state)
+    renderer.render(view.scene, camera)
+    frame(changed || lastPhase !== state.motion.phase || lastReplay !== replay.status)
+    changed = false
     lastPhase = state.motion.phase
     lastReplay = replay.status
     if (!capture) raf = requestAnimationFrame(render)
   }
   raf = requestAnimationFrame(render)
   return {
+    setVisualProfile(profile) {
+      if (view.profile === profile) return
+      view = views.get(profile) ?? makeView(profile)
+      views.set(profile, view)
+      view.scene.add(lines)
+      changed = true
+    },
     replayPreview: {
       label: 'Play ollie',
       title: 'Watch a slow-motion ollie at 0.6× speed. Move or drag to take over.',
@@ -143,6 +164,8 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
     },
     stats() {
       return {
+        visualProfile: view.profile,
+        colliders: world.colliders.len(),
         replay: replay.status,
         phase: state.motion.phase,
         mode: !state.grounded ? 'air' : state.charge ? 'charge' : state.speed > 0.1 ? 'rolling' : 'idle',
@@ -159,8 +182,11 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
       input.dispose()
       overlay.replaceChildren()
       unobserve()
-      skater.dispose()
-      disposeScene(scene)
+      for (const { skater, scene } of views.values()) {
+        skater.dispose()
+        disposeScene(scene)
+      }
+      views.clear()
       renderer.dispose()
       board.dispose()
       world.free()
