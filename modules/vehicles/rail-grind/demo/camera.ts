@@ -58,23 +58,33 @@ export function grindCamera(
     // Keep the entire noseslide in a trailing shot, including replay takeover.
     // Look just past the raised tail so the contact and deck angle stay readable.
     // Start above the quarter pipe behind the rider and ease down to rail height.
-    const bank = smoothstep(p.z, 13.5, 17.5)
+    const bank = smoothstep(p.z, 13.5, 17.5) * (1 - smoothstep(Math.abs(p.x), 1, 5))
+    const curves = smoothstep(p.x, 4, 7) * (1 - smoothstep(p.x, 14, 16)) * smoothstep(p.z, -6, 0)
+    const street = (1 - approach) * (1 - shot)
+    const broad = curves + street * (1 - curves)
     const trail = lerp(lerp(manual, orbit, shot), (0.165 + 0.14 * bank) * side, nose)
     const carve = smoothstep(board.speed, 0, 5) * (1 - approach) * (1 - shot)
     const aerial = reduced.matches ? 0 : chase.aerial
     const reveal = aerial * 0.23 * lerp(1, -1, Math.max(0, -side) * nose)
-    const yaw = heading - input.yaw + lerp(trail, board.lean * 0.1, carve * 0.75) + reveal
+    const yaw =
+      heading - input.yaw + lerp(trail - 0.31 * street * curves, board.lean * 0.1, carve * 0.75) + reveal
     const orbitPitch = lerp(0.41 - approach * 0.2, 0.18 - arc * 0.12, shot)
     const pitch = clamp(
-      input.pitch + lerp(orbitPitch, 0.38 + 0.19 * bank - 0.24 * approach, nose) + lift + aerial * 0.08,
+      input.pitch +
+        lerp(orbitPitch, 0.38 + 0.19 * bank - 0.24 * approach, nose) +
+        lift +
+        aerial * 0.08 -
+        street * 0.122,
       0.035,
       1.22,
     )
     const orbitRadius = lerp(4.4 - approach * 0.65, capture ? 3.3 : 3.55, shot)
-    const distance = Math.max(
-      lerp(orbitRadius, 4.4 - approach * (capture ? 1.04 : 1.29), nose) + (small ? 0.95 : 0),
-      (2.85 + nose * 0.36) / camera.aspect,
-    )
+    const distance =
+      (capture ? 0 : broad * 1.1) +
+      Math.max(
+        lerp(orbitRadius, 4.4 - approach * (capture ? 1.04 : 1.29), nose) + (small ? 0.95 : 0),
+        (2.85 + nose * 0.36) / camera.aspect,
+      )
     desired.copy(p)
     const framing = nose * approach * side * (small ? 0.235 : 0.17)
     desired.x -= Math.cos(heading) * framing
@@ -84,7 +94,7 @@ export function grindCamera(
     if (state.phase === 'bail') desired.copy(fall.focus)
     // Leave room for the meter above and touch controls below.
     if (!capture && (preview !== undefined || close)) desired.y += 0.135 * (1 - nose)
-    if (small) desired.y -= 0.035
+    if (!capture) desired.y += (small ? 0.23 : 0.12) * broad
     target.lerp(desired, init ? 1 : 1 - Math.exp(-dt * 14))
     offset.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch))
     const obstacle = world.castRay(ray, distance, true, RAPIER.QueryFilterFlags.ONLY_FIXED)

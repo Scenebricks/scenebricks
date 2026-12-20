@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 1,
+  "id": "skate-park",
+  "name": "Skate Park",
+  "version": "0.1.0",
+  "category": "environment",
+  "capability": "skate-park",
+  "tags": [
+    "skateboard",
+    "curved rails",
+    "transfer",
+    "bowl",
+    "concrete",
+    "stairs",
+    "jump",
+    "ramps",
+    "halfpipe",
+    "playground",
+    "air-spin",
+    "gravity",
+    "tricks"
+  ],
+  "description": "Ride six connected lines. Hop between curved rails, clear the stair set, drop into a bowl or pump the halfpipe.",
+  "author": "Open Mechanics Contributors",
+  "contributors": [],
+  "license": "MIT",
+  "assets": [],
+  "dependencies": { "rail-grind": "^0.8.0", "halfpipe": "^0.1.0" },
+  "peers": { "three": "^0.187.0", "@dimforge/rapier3d-compat": "^0.21.0" },
+  "runtime": false,
+  "visualProfiles": ["3d-stylized"],
+  "backends": ["webgl2"],
+  "devices": ["desktop", "mobile"],
+  "inputs": ["keyboard", "mouse", "touch", "gamepad"],
+  "api": [
+    "createSkatePark(world, settings?, controllers?) returns root, pack, pipe, rails, line and state",
+    "park.advance(seconds, input) accepts one GrindInput per frame including flip, spin and optional transfer: -1 or 1",
+    "park.reset(line?) accepts Twin curves, Stairs, Big air, Bowl, Halfpipe or Pier",
+    "park.configure(patch), park.dispose()"
+  ],
+  "parameters": {
+    "difficulty": {
+      "type": "select",
+      "label": "Difficulty",
+      "options": ["Easy", "Normal", "Expert", "Ridiculous"],
+      "default": "Easy"
+    },
+    "transferReach": {
+      "type": "number",
+      "label": "Transfer reach",
+      "unit": "m",
+      "min": 0,
+      "max": 4,
+      "step": 0.05,
+      "default": 2.6
+    },
+    "pump": {
+      "type": "number",
+      "label": "Halfpipe pump",
+      "unit": "m/s²",
+      "min": 0,
+      "max": 12,
+      "step": 0.1,
+      "default": 9.5
+    },
+    "pushSpeed": {
+      "type": "number",
+      "label": "Push speed",
+      "unit": "m/s",
+      "min": 4,
+      "max": 12,
+      "step": 0.1,
+      "default": 9
+    }
+  },
+  "lifecycle": "Use a dedicated empty Rapier world with gravity (0, −14, 0). Add park.root to a lit Three.js scene. Advance only the park, then dispose it before freeing the world.",
+  "events": [],
+  "outputs": [
+    "park.pack.board.state gives position, speed, spins and flips",
+    "park.state.railId, transfers and combo describe rail contact",
+    "park.pipe.state.phase owns movement until exit"
+  ],
+  "controls": {
+    "Park": "Choose a line or ride freely across the connected park. Play line drives the current route. Reset returns to its start.",
+    "Ride curves": "Automatic run-up and ollie. Tap the transfer arrow or steer toward the neighboring bar and tap Ollie.",
+    "Bowl": "Drop in for a rolling exit or use Spine air to cross the mound and launch from the curved bank. Queue a flip and a spin.",
+    "PS5": "× ollie, △ grind, □ flip, L1 / R1 spin, ○ exit. Steer toward the other rail and tap × to transfer.",
+    "Xbox": "A ollie, Y grind, X flip, LB / RB spin, B exit. Steer toward the other rail and tap A to transfer.",
+    "WASD / stick": "Push up, brake down, steer and balance left or right. In the halfpipe push to pump and steer sideways to exit.",
+    "Space / Ollie": "Hold and release to pop. Center the stick on a rail to regrind. Tap before the halfpipe lip for extra lift.",
+    "Z / X": "Spin left or right once for 180°, twice for 360°. Use the curved arrows on touch.",
+    "F / Flip": "Kickflip with the stick centered, Heelflip left and Shove-it right.",
+    "G / Grind": "Use a direction to select a rail trick. Press E or Exit to jump off."
+  },
+  "limitations": [
+    "Static geometry in metres. The bowl uses rolling banks and open approaches. Only the halfpipe has vertical support.",
+    "Transfers follow a predicted arc within reach. A bad approach or an intervening obstacle can still miss.",
+    "The timed previews assume default settings. Reset if you leave the park or get stuck on a stair."
+  ],
+  "compatibility": "Three.js WebGL 2 and Rapier WebAssembly. This park includes the stylized rider. The host provides lighting, controls, camera and render loop.",
+  "status": "experimental"
+}

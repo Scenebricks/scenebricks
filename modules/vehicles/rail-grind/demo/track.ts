@@ -88,11 +88,11 @@ export function addTrack(scene: T.Scene, rail: Rail, takeoffZ: number) {
     }
   }
   bake(false)
-  return sparks(scene, rail)
+  return railSparks(scene)
 }
 
 /** A single draw for the hot flecks thrown from both truck hangers. */
-function sparks(scene: T.Scene, rail: Rail) {
+export function railSparks(scene: T.Scene) {
   const random = seeded(506)
   const particles = Array.from({ length: 52 }, (_, i) => ({
     side: i & 1 ? 1 : -1,
@@ -137,11 +137,13 @@ function sparks(scene: T.Scene, rail: Rail) {
     mesh.visible =
       state.phase === 'grind' &&
       (twin || state.trick === '5-0' || state.trick === 'Nosegrind') &&
-      state.railId === rail.id
+      state.railId !== null
     if (!mesh.visible) return
-    mesh.position.set(board.position.x, rail.start.y, board.position.z)
+    mesh.position.set(board.position.x, board.position.y + 0.0335, board.position.z)
     mesh.rotation.y = -board.heading
-    const cos = Math.cos(board.heading)
+    mesh.rotation.x = Math.asin(
+      Math.max(-1, Math.min(1, board.velocity.y / Math.max(0.05, board.velocity.length()))),
+    )
     // Distance drives the trail so it follows slow motion, including still captures.
     for (let i = 0; i < particles.length; i++) {
       const p = particles[i]
@@ -149,8 +151,8 @@ function sparks(scene: T.Scene, rail: Rail) {
       const t = age * p.life
       // Only shed a spark if this truck was above metal at emission.
       const truck = twin ? p.truck : 0
-      const z = board.position.z + (truck + board.speed * t) * cos
-      const contact = z <= rail.start.z && z >= rail.end.z && (!dt || board.speed * t < state.distance)
+
+      const contact = !dt || board.speed * t < state.distance
       const fade = contact ? (1 - age * age) * Math.min(1, board.speed / 3) : 0
       const drag = board.speed * p.drag
       velocity.set(p.lateral * p.side, p.lift - 12 * t, drag)
@@ -166,12 +168,12 @@ function sparks(scene: T.Scene, rail: Rail) {
       const f = 0.75 + 0.25 * Math.sin(state.distance * 28 + i * 3)
       const down = i & 4 ? 1 : 0
       const truck = twin ? (i & 2 ? -0.248 : 0.248) : 0
-      const z = board.position.z + truck * cos
+
       velocity.set(s, -down * 1.1, down ? 0.52 : 1.87)
       transform.position.set(s * 0.05, -down * 0.025, truck + 0.028)
       transform.quaternion.setFromUnitVectors(axis, velocity.normalize().negate())
-      if (z >= rail.end.z && z <= rail.start.z) transform.scale.set(0.022, 0.019, f * 0.22)
-      else transform.scale.setScalar(0)
+      transform.scale.set(0.022, 0.019, f * 0.22)
+
       transform.updateMatrix()
       mesh.setMatrixAt(particles.length + i, transform.matrix)
     }

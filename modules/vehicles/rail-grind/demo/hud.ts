@@ -3,11 +3,14 @@ import { trickLabel } from '../../skateboard/demo/tricks'
 import type { GrindState } from '../index'
 import { liftSign, trickFor, moves, type Direction, type Stance } from '../tricks'
 import { takeoff, type Approach } from './replay'
+import { starts, type SkatePark } from '../../../environment/skate-park'
 
 /** Keep the central drag surface, the stick and the trick button unobstructed. */
 export function grindHud(
   overlay: HTMLElement,
   practice: (approach: Approach, choice?: Direction, flip?: Aerial) => void,
+  park: SkatePark,
+  transfer: (side: -1 | 1) => void,
 ) {
   const touch = matchMedia('(any-pointer: coarse)')
   const compact = matchMedia('(max-width: 420px)')
@@ -41,6 +44,34 @@ export function grindHud(
   side.style.cssText =
     ride.style.cssText + ';background:#153e44;color:#85ffda;border:1px solid #80f3d67a'
   side.onclick = () => practice('side')
+  const action = document.createElement('button')
+  action.type = 'button'
+  action.style.cssText = ride.style.cssText
+  action.onclick = () => practice('straight')
+  const spine = document.createElement('button')
+  spine.type = 'button'
+  spine.textContent = 'Spine air'
+  spine.title = 'Cross the spine and launch from the opposite wall. Queue a flip or spin.'
+  spine.style.cssText = side.style.cssText
+  spine.onclick = () => practice('side')
+  const across = document.createElement('div')
+  across.style.cssText = 'display:flex;gap:6px;justify-content:center'
+  const hops = ([-1, 1] as const).map((dir) => {
+    const hop = document.createElement('button')
+    hop.type = 'button'
+    hop.style.cssText = side.style.cssText + ';margin-top:5px;font-size:12px'
+    hop.setAttribute('aria-label', dir < 0 ? 'Transfer left' : 'Transfer right')
+    hop.textContent = touch.matches
+      ? dir < 0
+        ? '← Hop'
+        : 'Hop →'
+      : dir < 0
+        ? '← Hop left'
+        : 'Hop right →'
+    hop.onclick = () => transfer(dir)
+    across.append(hop)
+    return hop
+  })
   const guide = document.createElement('button')
   guide.type = 'button'
   guide.textContent = 'Tricks'
@@ -127,12 +158,12 @@ export function grindHud(
     label.textContent =
       keys + ' + direction' + (split ? '' : touch.matches ? ' before Ollie' : ' before Space')
   }
-  row.append(ride, side, guide, title, value)
+  row.append(ride, side, guide, action, spine, title, value)
   panel.append(row)
   panel.append(menu)
   const hint = document.createElement('div')
   hint.style.cssText = 'text-align:center;color:#b7cad5;font-size:11px;margin-top:3px'
-  panel.append(hint)
+  panel.append(hint, across)
   const gauge = document.createElement('div')
   gauge.style.cssText = `${card};display:none;flex-direction:column;align-items:center;gap:clamp(5px,2vh,7px);
     padding:clamp(6px,2.5vh,9px) clamp(4px,1.1vw,7px);font-size:clamp(11px,1.75vw,12px);
@@ -253,27 +284,69 @@ export function grindHud(
     const next = trickLabel(board, 'queued')
     const stance = board.spin.switched ? ' · Switch' : ''
     const attached = state.phase === 'grind'
-    if (exit && tuck && exit.hidden === attached) {
-      exit.hidden = !attached
-      tuck.hidden = attached
-    }
-    if (!state.exit) resultTime = 0
-    balance(state)
-    const offer =
+    const { line, pipe } = park
+    const launch = starts[line]
+    const vert = pipe.state.phase !== 'exit'
+    const atStart =
       !preview &&
       !state.exit &&
       board.grounded &&
       board.speed < 0.05 &&
       !board.charge &&
       state.phase === 'ride' &&
-      z > 16 &&
-      Math.abs(board.position.x) < 0.7
+      Math.hypot(board.position.x - launch.x, z - launch.z) < 0.6
+    const lineStart = atStart && line !== 'Pier' && !vert
+    action.hidden = !lineStart
+    spine.hidden = !lineStart || line !== 'Bowl'
+    hops[0].hidden = !attached || !state.leftRailId
+    hops[1].hidden = !attached || !state.rightRailId
+    const gap = attached && (state.leftRailId || state.rightRailId)
+    if (exit && tuck && exit.hidden === attached) {
+      exit.hidden = !attached
+      tuck.hidden = attached
+    }
+    if (!state.exit) resultTime = 0
+    balance(state)
+    const offer = atStart && line === 'Pier'
     guide.hidden = side.hidden = ride.hidden = !offer
     title.hidden = offer && compact.matches
     if (!offer && !menu.hidden) expand(false)
     const chain = state.combo > 1 ? state.combo + '×  ' : ''
     const distance = state.comboDistance.toFixed(2) + ' m'
     if (!attached) help()
+    if (lineStart) {
+      const label =
+        line === 'Stairs'
+          ? 'Ride stairs'
+          : line === 'Bowl'
+            ? 'Drop in'
+            : line === 'Big air'
+              ? 'Start run'
+              : 'Ride curves'
+      if (action.textContent !== label) action.textContent = label
+      show(line)
+      help(
+        next ||
+          (line === 'Twin curves'
+            ? 'Ollie + direction to transfer'
+            : line === 'Big air'
+              ? 'Queue a flip before the lip'
+              : line === 'Stairs'
+                ? 'Hold balance down the steps'
+                : 'Roll through or launch a trick'),
+      )
+      return
+    }
+    if (vert) {
+      show(
+        active || next || landed || 'Halfpipe',
+        pipe.state.phase === 'air'
+          ? pipe.state.height.toFixed(1) + ' m above lip'
+          : Math.abs(pipe.state.axialSpeed).toFixed(1) + ' m/s',
+      )
+      help(touch.matches ? 'Push to pump · Steer to leave' : 'W pump · A/D exit · Z/X spin · F flip')
+      return
+    }
     if (offer) {
       if (!menu.hidden) fitMenu()
       show(touch.matches ? 'or push ↑' : 'or hold W')
@@ -293,14 +366,20 @@ export function grindHud(
       const command = touch.matches ? 'Grind' : 'G'
       if (board.charge) {
         show(
-          !state.hopReady
-            ? 'May miss rail'
-            : state.autoCatch || queued
-              ? 'Release to regrind'
-              : 'Release + ' + command,
+          gap && state.autoCatch
+            ? 'Steer + release to transfer'
+            : !state.hopReady
+              ? 'May miss rail'
+              : state.autoCatch || queued
+                ? 'Release to regrind'
+                : 'Release + ' + command,
         )
       } else show(chain + state.trick + stance, distance)
-      if (next)
+      if (compact.matches && gap) {
+        value.hidden = true
+        if (next) title.textContent = next
+        help()
+      } else if (next)
         help(
           next +
             (queued ? ' → ' + name(queued) : '') +
@@ -309,6 +388,8 @@ export function grindHud(
             (touch.matches ? ' / Exit' : ' / E'),
         )
       else if (queued) help('Next · ' + name(queued) + ' · ' + jump)
+      else if (gap)
+        help(state.autoCatch ? 'Steer + ' + jump + ' to transfer' : 'Press ' + command + ' in flight')
       else if (landed && !board.charge) help('✓ ' + landed)
       else if (!preview && !board.charge && !state.hopReady) help('End of rail')
       else if (!preview && !board.charge && state.combo < 2)
@@ -328,6 +409,8 @@ export function grindHud(
         help(z < takeoff + 0.27 ? 'Release now' : 'Release at yellow')
     } else if (landed && board.grounded) {
       show(landed + stance, state.exit === 'pop' ? 'Out · ' + distance : 'Landed')
+    } else if (state.targetRailId && state.exit === 'pop') {
+      show('Landing', state.targetRailId)
     } else if (state.targetRailId) {
       show(name(state), 'Rail assist')
     } else if (state.armed) {
@@ -340,10 +423,12 @@ export function grindHud(
         chain + (state.exit === 'pop' ? (board.grounded ? 'Pop out' : 'Ollie') : 'Rail cleared'),
         distance,
       )
+    } else if (preview && (line === 'Bowl' || line === 'Big air')) {
+      show(line, board.speed.toFixed(1) + ' m/s')
     } else if (preview) {
       show(
         board.grounded ? (board.charge ? 'Load' : 'Approach') : 'Ollie',
-        practicing ? 'Get ready' : '0.85×',
+        practicing ? 'Get ready' : line === 'Pier' ? '0.85×' : '0.92×',
       )
     } else if (Math.abs(board.position.x) < 0.7 && z > 11.2 && board.grounded && board.velocity.z <= 0) {
       const action = touch.matches ? 'Ollie' : 'Space'

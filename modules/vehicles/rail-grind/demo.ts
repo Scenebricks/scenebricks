@@ -4,51 +4,35 @@ import { createInput } from '../../../packages/core/input'
 import { disposeScene, fit } from '../../../apps/playground/art'
 import { touch } from '../../../apps/playground/touch'
 import type { Mount } from '../../../apps/playground/types'
-import { park } from '../skateboard/demo/park'
+import { createSkatePark, type Line } from '../../environment/skate-park'
+import { parkReplay } from '../../environment/skate-park/demo/lines'
+import { parkMenu } from '../../environment/skate-park/demo/menu'
+import { promenade } from '../../environment/skate-park/demo/promenade'
+import { followPipe } from '../halfpipe/camera'
 import { flipFor } from '../skateboard'
 import { railBindings, skateTouch } from '../skateboard/controls'
 import { trickStats } from '../skateboard/demo/tricks'
-import { createSkatePack } from './pack'
-import { addTrack } from './demo/track'
+import { railSparks } from './demo/track'
 import { grindCamera } from './demo/camera'
 import { grindHud } from './demo/hud'
-import { bar, createGrindReplay, takeoff } from './demo/replay'
-
-// Only the dynamic ragdoll and loose deck collide with this kinematic bar.
-// Fixed-terrain probes on the skateboard must never mistake it for a ramp.
-function addContactBar(world: RAPIER.World) {
-  const body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased())
-  const radius = 0.038
-  const length = bar.start.distanceTo(bar.end)
-  const { x, y, z } = bar.start
-  const metal = RAPIER.ColliderDesc.capsule(length / 2 - radius, radius)
-    .setTranslation(x, y - radius, z - length / 2)
-    .setRotation(new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), Math.PI / 2))
-  world.createCollider(metal, body)
-  const spans = Math.ceil(length / 2.6)
-  for (let i = 0; i <= spans; i++) {
-    const post = z - 0.27 - (i * (length - 0.54)) / spans
-    world.createCollider(RAPIER.ColliderDesc.cylinder(y / 2, 0.052).setTranslation(x, y / 2, post), body)
-  }
-  world.step()
-}
-
 const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
   await RAPIER.init()
   const world = new RAPIER.World({ x: 0, y: -14, z: 0 })
   const scene = new T.Scene()
-  const animate = park(scene, world, capture, true, bar.end.z - 5)
-  const sparks = addTrack(scene, bar, takeoff)
-  addContactBar(world)
-  const pack = createSkatePack(world, [bar], {
+  const isPark = !!config['skate-park']
+  const animate = promenade(scene, capture)
+  const sparks = railSparks(scene)
+  const park = createSkatePark(world, config['skate-park'], {
     skateboard: config.skateboard,
     spin: config['air-spin'],
     fall: config['active-ragdoll'],
     grind: config['rail-grind'],
   })
+  const { pipe, pack } = park
+  park.reset(isPark ? 'Twin curves' : 'Pier')
   const { board, rider, fall, grind, state } = pack
-  scene.add(pack.root)
-  const replay = createGrindReplay(grind, board)
+  scene.add(park.root)
+  const replay = parkReplay(park)
   const p = board.state.position
   const camera = new T.PerspectiveCamera(capture ? 41 : 48, 1, 0.045, 245)
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: capture })
@@ -63,17 +47,28 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
         exitRail: 'Exit',
       })
     : undefined
+  let transfer: -1 | 1 | undefined
   const hud = capture
     ? undefined
-    : grindHud(overlay, (approach, choice, flip) => {
-        recenter()
-        canvas.focus({ preventScroll: true })
-        const opening = flip ?? board.state.air.queued
-        const turn = board.state.spin.queued
-        replay.start(approach, choice)
-        if (opening) board.air.select(opening)
-        if (turn) board.spin.select(turn)
-      })
+    : grindHud(
+        overlay,
+        (approach, choice, flip) => {
+          recenter()
+          canvas.focus({ preventScroll: true })
+          const opening = flip ?? board.state.air.queued
+          const turn = board.state.spin.queued
+          replay.start(approach, choice)
+          if (opening) board.air.select(opening)
+          if (turn) board.spin.select(turn)
+        },
+        park,
+        (side) => {
+          replay.stop()
+          transfer = side
+          canvas.focus({ preventScroll: true })
+        },
+      )
+  const menu = capture ? undefined : parkMenu(overlay, selectLine)
   const view = grindCamera(camera, world, input, board.state, state, fall.state)
   let skeleton: T.SkeletonHelper | undefined
   let changed = true,
@@ -82,15 +77,23 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
     last = performance.now()
   function recenter() {
     input.clear()
+    transfer = undefined
     view.reset()
     elapsed = 0
     changed = true
   }
-  function reset() {
+  function selectLine(line: Line) {
     recenter()
-    replay.reset()
+    replay.stop()
+    park.reset(line)
+    canvas.focus({ preventScroll: true })
+  }
+  function reset() {
+    menu?.close()
+    selectLine(park.line)
   }
   function advance(dt: number) {
+    if (menu?.open) return
     const {
       x,
       z,
@@ -104,14 +107,18 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
       flipX,
       spin,
     } = input.sample(dt)
-    if (!replay.practicing && (x || z || jump || sprint || select || exitRail || flip || spin))
+    if (
+      (!replay.practicing && (x || z || jump || sprint || select || exitRail || flip || spin)) ||
+      ((park.line === 'Big air' || park.line === 'Bowl') &&
+        ((x && !flip) || z || jump || sprint || select || exitRail))
+    )
       replay.stop()
     if (spin && state.phase !== 'bail') board.spin.tap(spin)
     if (replay.status === 'running') {
       if (flip) board.air.select(flipFor(flipX))
       replay.advance(dt, select ? { x: grindX ?? x, z: grindZ ?? z } : undefined)
     } else
-      pack.advance(dt, {
+      park.advance(dt, {
         push: -z,
         brake: z,
         steer: x,
@@ -121,14 +128,16 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
         grindX,
         grindZ,
         exitRail,
+        transfer,
         flip: flip ? flipFor(flipX) : undefined,
       })
-    if (p.y < -4 || Math.abs(p.x) > 18 || Math.abs(p.z) > 24) reset()
+    transfer = undefined
   }
   function render(now: number) {
     const dt = T.MathUtils.clamp((now - last) / 1000, 0, 0.1)
     last = now
     const phase = state.phase,
+      support = pipe.state.phase,
       fallPhase = fall.state.phase,
       preview = replay.status,
       target = state.targetRailId,
@@ -141,13 +150,25 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
       ready = state.hopReady
     if (!capture) advance(dt)
     elapsed += dt
-    animate?.(capture ? 0 : elapsed)
-    view.follow(dt, replay.status !== 'idle' ? replay.time : undefined, capture)
+    animate(capture ? 0 : elapsed, p)
+    if (capture && isPark) {
+      camera.position.set(p.x - 5.4, p.y + 3.5, p.z + 4.6)
+      camera.lookAt(p.x + 0.3, p.y + 0.71, p.z - 0.7)
+    } else if (pipe.state.phase !== 'exit')
+      followPipe(camera, pipe, { yaw: input.yaw, pitch: input.pitch + 0.27 })
+    else
+      view.follow(
+        dt,
+        park.line === 'Pier' && replay.status !== 'idle' ? replay.time : undefined,
+        capture,
+      )
     sparks(dt, state, board.state)
     hud?.(state, board.state, replay.status === 'running', dt, replay.practicing)
+    menu?.update(park.line, state.phase === 'grind')
     renderer.render(scene, camera)
     frame(
       changed ||
+        support !== pipe.state.phase ||
         phase !== state.phase ||
         fallPhase !== fall.state.phase ||
         preview !== replay.status ||
@@ -165,15 +186,15 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
   }
   recenter()
   if (capture) replay.thumbnail()
-  else replay.reset()
   raf = requestAnimationFrame(render)
   return {
     reset,
     replayPreview: {
-      label: 'Play grind',
-      title: 'Watch the selected trick at 0.85×. Take over with the stick or Ollie.',
+      label: isPark ? 'Play line' : 'Play grind',
+      title: 'Preview the selected line. Steer or jump to take over.',
     },
     replay() {
+      menu?.close()
       recenter()
       const opening = board.state.air.queued
       const turn = board.state.spin.queued
@@ -186,6 +207,7 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
       if (c['air-spin']) board.spin.configure(c['air-spin'])
       fall.configure(c['active-ragdoll'])
       grind.configure(c['rail-grind'])
+      if (c['skate-park']) park.configure(c['skate-park'])
       changed = true
     },
     debug(visible) {
@@ -201,7 +223,15 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
     },
     stats() {
       return {
-        mode: state.phase,
+        line: park.line,
+        mode: pipe.state.phase === 'exit' ? state.phase : 'halfpipe',
+        pipe: pipe.state.phase,
+        launches: pipe.state.launches,
+        landings: pipe.state.landings,
+        aboveLip: +pipe.state.height.toFixed(2),
+        transfers: state.transfers,
+        leftRailId: state.leftRailId,
+        rightRailId: state.rightRailId,
         phase: state.phase,
         replay: replay.status,
         railId: state.railId,
@@ -237,7 +267,7 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
       input.dispose()
       overlay.replaceChildren()
       unobserve()
-      pack.dispose()
+      park.dispose()
       disposeScene(scene)
       renderer.dispose()
       world.free()
