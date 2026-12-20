@@ -29,6 +29,10 @@ export function createRailGrind(
   rails: readonly Rail[],
   options: Partial<GrindSettings> = {},
 ) {
+  if (typeof board.releaseSupport !== 'function')
+    throw Error(
+      'Rail Grinding needs the skateboard with releaseSupport. Install all three modules from the same Git revision.',
+    )
   const probe = createProbe(prepareRails(rails))
   const sample = board.state
   const { position, velocity, normal, motion } = sample
@@ -44,6 +48,7 @@ export function createRailGrind(
     angular = 0,
     time = 0
   let holding = false,
+    buffered = false,
     disposed = false
 
   function check() {
@@ -64,11 +69,12 @@ export function createRailGrind(
     fall.reset(spawn)
     track = undefined
     skipped = null
-    holding = false
+    buffered = holding = false
     remainder = time = angular = 0
     Object.assign(state, { phase: 'ride', railId: null, balance: 0, distance: 0, exit: null })
   }
   function leave(exit: GrindState['exit']) {
+    if (track) board.releaseSupport(exit === 'pop')
     skipped = state.railId
     state.exit = exit
     state.phase = 'ride'
@@ -95,10 +101,17 @@ export function createRailGrind(
     sample.lean = state.balance
     // Keep the axle centres aligned while the legs compress on contact.
     const sink = Math.exp(-time * 8) * Math.sin(time * 16)
-    const target = 0.4 + sink * 0.48 + sample.charge * 0.53 + Math.abs(state.balance) * 0.1
+    const target = Math.min(
+      1,
+      0.43 +
+        0.069 * Math.sin(4.5 * time) +
+        sink * 0.48 +
+        sample.charge * 0.48 +
+        Math.abs(state.balance) * 0.1,
+    )
     sample.crouch += (target - sample.crouch) * 0.15
     motion.bend = sample.crouch
-    motion.spread = 0.96 + 0.1 * Math.sin(5 * time) - 0.34 * sample.charge
+    motion.spread = 1 + 0.14 * Math.sin(5 * time) - 0.34 * sample.charge
     rider.pose(sample)
   }
   function grind(rail: Track, input: SkateInput) {
@@ -129,7 +142,6 @@ export function createRailGrind(
       velocity.addScaledVector(normal, 3.15 + sample.charge * 1.65)
       const side = Math.abs(steer) > 0.08 ? Math.sign(steer) : state.balance < 0 ? -1 : 1
       velocity.addScaledVector(rail.side, direction * side * 1.25)
-      sample.speed = Math.hypot(velocity.x, velocity.z)
       sample.heading = Math.atan2(velocity.x, -velocity.z)
       leave('pop')
     } else if (travel >= remaining) leave('end')
@@ -176,6 +188,7 @@ export function createRailGrind(
     state.phase = 'grind'
     state.exit = null
     sample.crouch = motion.bend
+    motion.phase = 'ride'
     motion.nose = motion.tuck = motion.impact = 0
     place(track)
   }
@@ -188,9 +201,12 @@ export function createRailGrind(
       [input.ollie, input.tuck].some((v) => v !== undefined && typeof v !== 'boolean')
     )
       throw TypeError('Invalid rail input')
+    // Keep a tap that starts and ends between two 120 Hz steps.
+    buffered ||= !!input.ollie
     remainder += Math.min(0.25, seconds)
     while (remainder + 1e-12 >= dt) {
-      tick(input)
+      tick(buffered && !input.ollie ? { ...input, ollie: true } : input)
+      buffered = false
       remainder -= dt
     }
     return state

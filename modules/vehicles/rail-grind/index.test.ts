@@ -131,12 +131,40 @@ it('pops out before the end without recatching the same bar on descent', () => {
   expect(grind.advance(dt)).toMatchObject({ phase: 'ride', exit: 'pop' })
   expect(board.state.velocity.y).toBeGreaterThan(0)
   expect(board.state.velocity.z).toBeLessThan(-3)
+  expect(board.state.motion.phase).toBe('pop')
   // Force a descent directly over the bar to exercise the lockout,
   // independent of the sideways speed normally provided by a pop.
   expect(Math.abs(board.state.velocity.x)).toBeGreaterThan(0)
   board.state.velocity.x = 0
+  ticks(6)
+  expect(board.state.motion.nose).toBeGreaterThan(0.1)
   expect(ticks(120)).toMatchObject({ phase: 'ride', exit: 'pop' })
   expect(board.state.grounded).toBe(true)
+})
+
+it('buffers a quick tap between two simulation steps for a single pop out', () => {
+  const { grind, drop } = setup()
+  drop()
+  grind.advance(dt * 0.25, { ollie: true })
+  grind.advance(dt * 0.75)
+  expect(grind.state.phase).toBe('grind')
+  expect(grind.advance(dt).exit).toBe('pop')
+})
+
+it('rolls off level without replaying the approach ollie', () => {
+  const { board, grind, ticks } = setup()
+  grind.reset({ x: 0, y: 0, z: 17.5 })
+  ticks(120, { push: 1 })
+  ticks(56, { ollie: true })
+  ticks(18)
+  expect(board.state.motion.nose).toBeGreaterThan(0.3)
+  for (let i = 0; i < 550 && !grind.state.exit; i++) ticks(1)
+  expect(grind.state.exit).toBe('end')
+  for (let i = 0; i < 26; i++) {
+    ticks(1)
+    expect(board.state.motion.nose).toBe(0)
+    expect(board.state.grounded).toBe(false)
+  }
 })
 
 it('replays the same push, ollie, grind and rollout at 30, 60 and 120 Hz', () => {

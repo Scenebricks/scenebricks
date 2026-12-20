@@ -257,12 +257,25 @@ export function createSkateboard(world: RAPIER.World, options: Partial<SkateSett
     }
     return state
   }
+  // A rail or other external support has already set the outgoing velocity.
+  // Start a fresh flight without inheriting the previous ollie's pop timing.
+  function releaseSupport(pop = false) {
+    checkActive()
+    if (typeof pop !== 'boolean') throw new TypeError('Expected a pop flag')
+    held = false
+    stroke = -1
+    pressure = state.pushPhase = state.charge = state.airTime = 0
+    state.grounded = false
+    state.speed = Math.hypot(velocity.x, velocity.z)
+    motion.release(pop ? Math.max(0, velocity.dot(normal)) : 0)
+  }
   configure(options)
   reset()
   return {
     state,
     reset,
     configure,
+    releaseSupport,
     advance,
     dispose() {
       disposed = true

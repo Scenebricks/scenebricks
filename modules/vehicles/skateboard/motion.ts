@@ -113,5 +113,11 @@ export function createMotion(dt: number, duration: number, gravity: number) {
     const response = pop || (!board.grounded && air < 0.05) ? 20 : 32
     pose.bend += (Math.min(1, target) - pose.bend) * (1 - Math.exp(-dt * response))
   }
-  return { pose, step, reset }
+  function release(popSpeed: number) {
+    takeoff = popSpeed
+    landing = Infinity
+    pose.nose = pose.tuck = pose.impact = 0
+    pose.phase = popSpeed > 0 ? 'pop' : 'float'
+  }
+  return { pose, step, reset, release }
 }

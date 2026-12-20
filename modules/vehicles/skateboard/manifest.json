@@ -25,6 +25,7 @@
     "createSkateboard(world, settings?)",
     "board.advance(seconds, { push, brake, steer, tuck, ollie })",
     "board.configure(settings)",
+    "board.releaseSupport(pop = false) starts free flight from the current position and velocity after an external constraint",
     "board.reset({ x, y, z, heading }?)",
     "board.dispose()",
     "createRider('simple' | 'stylized') from ./rider",
