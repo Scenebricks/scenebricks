@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import type { createSkateboard } from './index'
+import { createPanda } from './panda'
 
 type State = ReturnType<typeof createSkateboard>['state']
 const orange = '#ff5309',
@@ -12,7 +13,7 @@ const indigo = '#354570',
   cyan = '#48ffef'
 
 /** Optional procedural avatar. All transforms are derived from a single board sample. */
-export function createRider() {
+export function createRider(profile: 'simple' | 'stylized' = 'simple') {
   const root = new T.Group(),
     deck = new T.Group(),
     hips = new T.Group(),
@@ -59,66 +60,72 @@ export function createRider() {
     r = 0.04,
   ) => mesh(p, new RoundedBoxGeometry(w, h, d, 2, r), c, x, y, z)
 
-  // Maple ply, raised tips and twin trucks.
-  box(deck, orange, 0, 0.087, 0, 0.223, 0.034, 0.68, 0.014)
-  box(deck, navy, 0, 0.106, 0, 0.22, 0.011, 0.68)
-  for (const s of [-1, 1]) {
-    box(deck, rubber, 0, 0.063, s * 0.238, 0.18, 0.051, 0.039)
-    box(deck, orange, 0, 0.112, s * 0.398, 0.218, 0.036, 0.15).rotation.x = -s * 0.37
-    box(deck, navy, 0, 0.13, s * 0.392, 0.214, 0.01, 0.148).rotation.x = -s * 0.37
-    for (const x of [-0.099, 0.099]) {
-      mesh(
-        deck,
-        new T.CylinderGeometry(0.038, 0.038, 0.036, 14),
-        cream,
-        x,
-        0.038,
-        s * 0.238,
-      ).rotation.z = Math.PI / 2
+  const panda = profile === 'stylized' ? createPanda(root, hips, head, deck) : undefined
+  if (!panda) {
+    // Maple ply, raised tips and twin trucks.
+    box(deck, orange, 0, 0.087, 0, 0.223, 0.034, 0.68, 0.014)
+    box(deck, navy, 0, 0.106, 0, 0.22, 0.011, 0.68)
+    for (const s of [-1, 1]) {
+      box(deck, rubber, 0, 0.063, s * 0.238, 0.18, 0.051, 0.039)
+      box(deck, orange, 0, 0.112, s * 0.398, 0.218, 0.036, 0.15).rotation.x = -s * 0.37
+      box(deck, navy, 0, 0.13, s * 0.392, 0.214, 0.01, 0.148).rotation.x = -s * 0.37
+      for (const x of [-0.099, 0.099]) {
+        mesh(
+          deck,
+          new T.CylinderGeometry(0.038, 0.038, 0.036, 14),
+          cream,
+          x,
+          0.038,
+          s * 0.238,
+        ).rotation.z = Math.PI / 2
+      }
     }
+    // Helmet, smoked visor and light bar. The visor faces along the course.
+    box(hips, navy, 0, 0, 0, 0.366, 0.206, 0.298, 0.08)
+    box(hips, orange, 0, 0.244, 0, 0.448, 0.51, 0.344, 0.11)
+    box(hips, '#ff9825', 0, 0.078, 0, 0.446, 0.074, 0.344)
+    box(hips, cream, 0, 0.36, 0, 0.451, 0.086, 0.351)
+    box(hips, navy, 0, 0.46, 0.049, 0.416, 0.179, 0.39, 0.09)
+    box(hips, orange, 0, 0.465, 0.092, 0.409, 0.171, 0.339, 0.085)
+    box(hips, cream, 0, 0.225, 0.174, 0.115, 0.136, 0.018, 0.013).rotation.z = -0.26
+    box(hips, orange, 0, 0.225, 0.186, 0.053, 0.069, 0.013, 0.009).rotation.z = -0.26
+    head.position.set(0, 0.637, -0.033)
+    box(head, cream, 0, 0, 0, 0.395, 0.377, 0.411, 0.136)
+    box(head, visor, 0, -0.025, -0.079, 0.407, 0.245, 0.333, 0.104)
+    box(head, '#427a99', 0, 0.041, -0.223, 0.222, 0.04, 0.049, 0.02)
+    box(head, navy, 0, -0.062, 0.194, 0.227, 0.094, 0.035)
+    box(head, cyan, 0, -0.062, 0.214, 0.157, 0.024, 0.009)
+    box(head, orange, 0, 0.109, 0.058, 0.079, 0.166, 0.307)
   }
-  // Helmet, smoked visor and light bar. The visor faces along the course.
-  box(hips, navy, 0, 0, 0, 0.366, 0.206, 0.298, 0.08)
-  box(hips, orange, 0, 0.244, 0, 0.448, 0.51, 0.344, 0.11)
-  box(hips, '#ff9825', 0, 0.078, 0, 0.446, 0.074, 0.344)
-  box(hips, cream, 0, 0.36, 0, 0.451, 0.086, 0.351)
-  box(hips, navy, 0, 0.46, 0.049, 0.416, 0.179, 0.39, 0.09)
-  box(hips, orange, 0, 0.465, 0.092, 0.409, 0.171, 0.339, 0.085)
-  box(hips, cream, 0, 0.225, 0.174, 0.115, 0.136, 0.018, 0.013).rotation.z = -0.26
-  box(hips, orange, 0, 0.225, 0.186, 0.053, 0.069, 0.013, 0.009).rotation.z = -0.26
-  head.position.set(0, 0.637, -0.033)
-  box(head, cream, 0, 0, 0, 0.395, 0.377, 0.411, 0.136)
-  box(head, visor, 0, -0.025, -0.079, 0.407, 0.245, 0.333, 0.104)
-  box(head, '#427a99', 0, 0.041, -0.223, 0.222, 0.04, 0.049, 0.02)
-  box(head, navy, 0, -0.062, 0.194, 0.227, 0.094, 0.035)
-  box(head, cyan, 0, -0.062, 0.214, 0.157, 0.024, 0.009)
-  box(head, orange, 0, 0.109, 0.058, 0.079, 0.166, 0.307)
   const up = new T.Vector3(0, 1, 0),
     dir = new T.Vector3()
   // Extend rounded pieces between posed joints without a skeleton asset.
-  function segment(color: string, width: number, depth: number) {
-    const piece = box(root, color, 0, 0, 0, width, 0.34, depth, 0.069)
+  function segment(color: string, width: number, depth: number, model?: T.Group) {
+    const piece = model ?? box(root, color, 0, 0, 0, width, 0.34, depth, 0.069)
     return (from: T.Vector3, to: T.Vector3) => {
       dir.subVectors(to, from)
       piece.position.lerpVectors(from, to, 0.5)
-      piece.scale.y = (dir.length() + 0.066) / 0.34
+      piece.scale.y = model ? dir.length() / 0.34 : (dir.length() + 0.066) / 0.34
       piece.quaternion.setFromUnitVectors(up, dir.normalize())
     }
   }
   const limbs = [-1, 1].map((s) => {
-    box(head, orange, s * 0.19, -0.03, 0, 0.059, 0.146, 0.137)
     const foot = new T.Group()
     deck.add(foot)
-    box(foot, cream, 0, -0.029, 0, 0.151, 0.079, 0.307)
-    box(foot, rubber, 0, -0.061, 0, 0.155, 0.027, 0.315)
-    box(foot, navy, 0, 0.014, 0.037, 0.145, 0.086, 0.187)
-    box(foot, orange, 0, 0.022, -0.018, 0.151, 0.027, 0.066)
-    const glove = box(root, navy, 0, 0, 0, 0.139, 0.147, 0.133)
-    const thigh = segment(indigo, 0.196, 0.209),
-      shin = segment(navy, 0.171, 0.181)
-    const upper = segment(orange, 0.171, 0.177),
-      lower = segment(cream, 0.134, 0.148)
-    const kneePad = box(root, rubber, 0, 0, 0, 0.141, 0.149, 0.147)
+    const parts = panda?.limb(foot, s)
+    if (!parts) {
+      box(head, orange, s * 0.19, -0.03, 0, 0.059, 0.146, 0.137)
+      box(foot, cream, 0, -0.029, 0, 0.151, 0.079, 0.307)
+      box(foot, rubber, 0, -0.061, 0, 0.155, 0.027, 0.315)
+      box(foot, navy, 0, 0.014, 0.037, 0.145, 0.086, 0.187)
+      box(foot, orange, 0, 0.022, -0.018, 0.151, 0.027, 0.066)
+    }
+    const glove = parts?.glove ?? box(root, navy, 0, 0, 0, 0.139, 0.147, 0.133)
+    const thigh = segment(indigo, 0.196, 0.209, parts?.thigh),
+      shin = segment(navy, 0.171, 0.181, parts?.shin)
+    const upper = segment(orange, 0.171, 0.177, parts?.upper),
+      lower = segment(cream, 0.134, 0.148, parts?.lower)
+    const kneePad = parts?.kneePad ?? box(root, rubber, 0, 0, 0, 0.141, 0.149, 0.147)
     const label = s < 0 ? 'Front' : 'Rear'
     foot.name = label + ' foot'
     glove.name = label + ' hand'
@@ -225,6 +232,7 @@ export function createRider() {
     )
     for (const leg of limbs) leg.plant(state)
     for (const leg of limbs) leg.bend(state, low)
+    panda?.pose(state)
   }
 
   function dispose() {
@@ -234,9 +242,10 @@ export function createRider() {
     root.traverse((node) => {
       if (node instanceof T.Mesh) {
         node.geometry.dispose()
-        node.material.dispose()
+        if (!panda) node.material.dispose()
       }
     })
+    panda?.dispose()
   }
   return { root, pose, dispose }
 }
