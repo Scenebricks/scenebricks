@@ -163,11 +163,57 @@ test('practice hands over on contact, accepts a neutral hop and keeps Easy on th
     // The nose points left. Left steering raises the tail.
     await frames(5)
     expect(Number(await meter.getAttribute('aria-valuenow'))).toBeGreaterThan(15)
-    await page.clock.resume()
-    await expect.poll(stats).toMatchObject({ phase: 'ride', exit: 'end', bodyCount: 0 })
+    await frames(46)
+    expect(await stats()).toMatchObject({ phase: 'ride', exit: 'end', bodyCount: 0 })
   } finally {
     await page.keyboard.up('a')
   }
+  expect(errors).toEqual([])
+})
+
+test('starts a tailslide from the grid, queues a boardslide and taps to regrind while balancing', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 968, height: 780 })
+  await page.clock.install()
+  const { demo, stats, errors } = await openGrind(page)
+  const frames = await pauseGame(page)
+  await demo.getByRole('button', { name: 'Tricks', exact: true }).click()
+  await demo.getByRole('button', { name: 'Start Tailslide Right' }).click()
+  await frames(29)
+  expect(await stats()).toMatchObject({ phase: 'grind', trick: 'Tailslide', combo: 1 })
+  const meter = demo.getByRole('meter')
+  const vertical = (await meter.boundingBox())!
+  expect(vertical.height).toBeGreaterThan(vertical.width)
+  await page.keyboard.press('ArrowUp+ArrowLeft+g')
+  await frames(1)
+  await expect(demo.getByText(/Next · Boardslide/)).toBeVisible()
+  await page.keyboard.down('a')
+  await page.keyboard.press('Space')
+  await frames(2)
+  await page.keyboard.up('a')
+  expect(await stats()).toMatchObject({ phase: 'ride', armed: true, x: 0 })
+  await frames(7)
+  expect(await stats()).toMatchObject({
+    phase: 'grind',
+    trick: 'Boardslide',
+    noseSide: 'Left',
+    combo: 2,
+    railId: 'pier',
+    x: 0,
+  })
+  const horizontal = (await meter.boundingBox())!
+  expect(horizontal.width).toBeGreaterThan(horizontal.height)
+  await page.keyboard.press('ArrowDown+g')
+  await frames(1)
+  await page.keyboard.press('Space')
+  await frames(9)
+  expect(await stats()).toMatchObject({ phase: 'grind', trick: '5-0', combo: 3, x: 0 })
+  await page.keyboard.press('e')
+  await frames(12)
+  const landing = await stats()
+  expect(landing).toMatchObject({ phase: 'ride', exit: 'pop', grounded: true, bodyCount: 0 })
+  expect(Math.abs(landing.x)).toBeGreaterThan(0.4)
   expect(errors).toEqual([])
 })
 
@@ -200,8 +246,9 @@ test('Ridiculous hides balance during play and 50-50 restores a horizontal meter
 
 test.describe('grinding on a phone', () => {
   test.use({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } })
-  test('Ollie takes over mid-grind and pops off the rail without a fall', async ({ page }) => {
-    const { demo, play, stats, onRail, initial, errors } = await openGrind(page)
+  test('a short Ollie catches the same rail again and Exit jumps off on touch', async ({ page }) => {
+    await page.clock.install()
+    const { demo, play, stats, initial, errors } = await openGrind(page)
     await expect(page.locator('.stage').getByLabel('Difficulty')).toBeVisible()
     const ollie = demo.getByRole('button', { name: 'Ollie', exact: true })
     const choose = demo.getByRole('button', { name: 'Grind', exact: true })
@@ -213,19 +260,32 @@ test.describe('grinding on a phone', () => {
     await expect(ollie).toHaveCSS('touch-action', 'none')
     const { width, height } = (await ollie.boundingBox())!
     expect(Math.min(width, height)).toBeGreaterThanOrEqual(44)
+    const frames = await pauseGame(page)
     await play.tap()
-    await onRail()
+    await frames(29)
+    expect(await stats()).toMatchObject({ phase: 'grind', replay: 'running', combo: 1 })
     const meter = (await demo.getByRole('meter').boundingBox())!
     const stick = (await demo.locator('#stick').boundingBox())!
     expect(meter.y + meter.height).toBeLessThan(stick.y)
     await ollie.tap()
-    await expect.poll(stats).toMatchObject({
+    await frames(3)
+    expect(await stats()).toMatchObject({
       phase: 'ride',
       replay: 'idle',
       exit: 'pop',
       bodyCount: 0,
     })
+    await frames(6)
+    expect(await stats()).toMatchObject({ phase: 'grind', railId: 'pier', combo: 2, x: 0 })
+    const exit = demo.getByRole('button', { name: 'Exit', exact: true })
+    await expect(exit).toHaveCSS('user-select', 'none')
+    await exit.tap()
+    await frames(12)
+    const out = await stats()
+    expect(out).toMatchObject({ phase: 'ride', grounded: true, bodyCount: 0 })
+    expect(Math.abs(out.x)).toBeGreaterThan(0.4)
     await page.getByLabel('Reset simulation').tap()
+    await frames(2)
     await expect.poll(stats).toMatchObject({
       exit: null,
       distance: 0,

@@ -131,8 +131,13 @@ function sparks(scene: T.Scene, rail: Rail) {
   const axis = new T.Vector3(0, 0, 1)
   const velocity = new T.Vector3()
   return (dt: number, state: GrindState, board: Board) => {
-    // Only metal-on-metal contact sheds sparks. A noseslide rides on maple.
-    mesh.visible = state.phase === 'grind' && state.trick === '50-50' && state.railId === rail.id
+    // Only metal-on-metal contact sheds sparks. Single truck grinds
+    // use the rail origin, already positioned under the loaded hanger.
+    const twin = state.trick === '50-50'
+    mesh.visible =
+      state.phase === 'grind' &&
+      (twin || state.trick === '5-0' || state.trick === 'Nosegrind') &&
+      state.railId === rail.id
     if (!mesh.visible) return
     mesh.position.set(board.position.x, rail.start.y, board.position.z)
     mesh.rotation.y = -board.heading
@@ -143,12 +148,13 @@ function sparks(scene: T.Scene, rail: Rail) {
       const age = (p.offset + state.distance / (4 * p.life)) % 1
       const t = age * p.life
       // Only shed a spark if this truck was above metal at emission.
-      const z = board.position.z + (p.truck + board.speed * t) * cos
+      const truck = twin ? p.truck : 0
+      const z = board.position.z + (truck + board.speed * t) * cos
       const contact = z <= rail.start.z && z >= rail.end.z && (!dt || board.speed * t < state.distance)
       const fade = contact ? (1 - age * age) * Math.min(1, board.speed / 3) : 0
       const drag = board.speed * p.drag
       velocity.set(p.lateral * p.side, p.lift - 12 * t, drag)
-      transform.position.set(p.side * (0.021 + p.lateral * t), (p.lift - 6 * t) * t, p.truck + drag * t)
+      transform.position.set(p.side * (0.021 + p.lateral * t), (p.lift - 6 * t) * t, truck + drag * t)
       transform.quaternion.setFromUnitVectors(axis, velocity.normalize())
       transform.scale.set(p.width * fade, p.width * fade, p.streak * fade)
       transform.updateMatrix()
@@ -159,7 +165,7 @@ function sparks(scene: T.Scene, rail: Rail) {
       const s = i & 1 ? 1 : -1
       const f = 0.75 + 0.25 * Math.sin(state.distance * 28 + i * 3)
       const down = i & 4 ? 1 : 0
-      const truck = i & 2 ? -0.248 : 0.248
+      const truck = twin ? (i & 2 ? -0.248 : 0.248) : 0
       const z = board.position.z + truck * cos
       velocity.set(s, -down * 1.1, down ? 0.52 : 1.87)
       transform.position.set(s * 0.05, -down * 0.025, truck + 0.028)

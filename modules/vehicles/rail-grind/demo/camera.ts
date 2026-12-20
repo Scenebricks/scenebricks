@@ -4,6 +4,7 @@ import type { createInput } from '../../../../packages/core/input'
 import type { createSkateboard } from '../../skateboard'
 import type { FallState } from '../../../physics/active-ragdoll'
 import type { GrindState } from '../index'
+import { liftSign, moves } from '../tricks'
 
 export function grindCamera(
   camera: T.PerspectiveCamera,
@@ -38,11 +39,16 @@ export function grindCamera(
     heading += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-dt * 9))
     const blend = init ? 1 : 1 - Math.exp(-dt * 4.5)
     const p = board.position
-    const close = state.phase === 'grind' || state.phase === 'bail'
+    const hop = state.exit === 'pop' && !board.grounded
+    const close = state.phase === 'grind' || state.phase === 'bail' || hop
     shot = lerp(shot, preview !== undefined || capture ? 1 : 0, blend)
     approach = lerp(approach, close ? 1 : 0, blend)
-    nose = lerp(nose, state.trick === 'Noseslide' ? 1 : 0, blend)
-    side = lerp(side, state.noseSide === 'Right' ? 1 : -1, blend)
+    // Keep the horizon steady on a hop. Ease to the next contact side
+    // once committed instead of swinging past the default stance in flight.
+    if (!hop || state.armed) {
+      nose = lerp(nose, moves[state.trick].across ? 1 : 0, blend)
+      side = lerp(side, liftSign(state), blend)
+    }
     lift = lerp(lift, state.phase === 'bail' ? 0.32 : 0, blend)
     if (preview !== undefined) arc = reduced.matches ? 0.78 : smoothstep(preview, 0.25, 4.75)
     const orbit = capture ? 2.21 : 1.21 + 1.33 * arc
@@ -60,7 +66,7 @@ export function grindCamera(
     )
     const orbitRadius = lerp(4.4 - approach * 0.65, capture ? 3.3 : 3.55, shot)
     const distance = Math.max(
-      lerp(orbitRadius, 4.4 - approach * (capture ? 1.04 : 1.37), nose) + (small ? 0.58 : 0),
+      lerp(orbitRadius, 4.4 - approach * (capture ? 1.04 : 1.29), nose) + (small ? 0.95 : 0),
       (2.85 + nose * 0.36) / camera.aspect,
     )
     desired.copy(p)

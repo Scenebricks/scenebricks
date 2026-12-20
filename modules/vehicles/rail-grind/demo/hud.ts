@@ -1,10 +1,13 @@
 import type { createSkateboard } from '../../skateboard'
-import { hopCharge, type GrindState } from '../index'
+import type { GrindState } from '../index'
+import { liftSign, trickFor, moves, type Direction, type Stance } from '../tricks'
 import { takeoff } from './replay'
 
 /** Keep the central drag surface, the stick and the trick button unobstructed. */
-export function grindHud(overlay: HTMLElement, practice: () => void) {
+export function grindHud(overlay: HTMLElement, practice: (choice?: Direction) => void) {
   const touch = matchMedia('(any-pointer: coarse)')
+  const exit = overlay.querySelector<HTMLButtonElement>('[data-action="exitRail"]')
+  const tuck = overlay.querySelector<HTMLButtonElement>('[data-action="sprint"]')
   const panel = document.createElement('div')
   const card = `
     position:absolute;background:rgba(9,25,40,.91);border:1px solid #fff3;box-shadow:0 3px 12px #13233b30;
@@ -13,7 +16,7 @@ export function grindHud(overlay: HTMLElement, practice: () => void) {
   panel.style.cssText = `${card};padding:7px clamp(8px,3vw,13px);font-size:clamp(11px,4vw,12px);
     top:max(12px,env(safe-area-inset-top));left:50%;translate:-50% 0`
   const row = document.createElement('div')
-  row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:14px'
+  row.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:9px'
   const title = document.createElement('span')
   const value = document.createElement('span')
   value.style.cssText = 'color:#85ffda;font-variant-numeric:tabular-nums'
@@ -24,9 +27,58 @@ export function grindHud(overlay: HTMLElement, practice: () => void) {
   ride.style.cssText = `
     min-height:44px;background:#80f3d6;border:none;border-radius:8px;pointer-events:auto;
     padding:0 14px;color:#072e31;font:700 13px system-ui`
-  ride.onclick = practice
-  row.append(ride, title, value)
+  ride.onclick = () => practice()
+  const guide = document.createElement('button')
+  guide.type = 'button'
+  guide.textContent = 'Tricks'
+  guide.style.cssText = ride.style.cssText + ';background:#254050;color:white;border:1px solid #ffffff38'
+  const grid = document.createElement('div')
+  grid.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:7px'
+  const menu = document.createElement('div')
+  menu.style.cssText = 'text-align:center;margin-top:8px;color:#b5ccd6'
+  menu.textContent = 'Pick a start or use Grind + direction'
+  menu.append(grid)
+  function expand(open: boolean) {
+    menu.hidden = !open
+    guide.setAttribute('aria-expanded', String(open))
+    guide.textContent = open ? 'Close' : 'Tricks'
+    overlay.querySelector('#touch')?.toggleAttribute('inert', open)
+  }
+  expand(false)
+  guide.onclick = () => expand(!!menu.hidden)
+  panel.onkeydown = (event) => {
+    if (event.key === 'Escape') {
+      expand(false)
+      guide.focus()
+    }
+  }
+  // The layout mirrors the stick. Launch the assisted approach with a
+  // single-flight selection without modifying the host's default settings.
+  for (const [i, arrow] of [...'↖↑↗←·→↙↓↘'].entries()) {
+    const choice = { x: (i % 3) - 1, z: Math.floor(i / 3) - 1 }
+    const { trick, noseSide } = trickFor(choice, 'Right')
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.setAttribute('aria-label', 'Start ' + trick + (choice.x ? ' ' + noseSide : ''))
+    button.style.cssText = `
+      min-height:44px;pointer-events:auto;padding:2px 4px;color:white;font:600 11px system-ui;
+      border-radius:7px;border:1px solid #ffffff2b;background:#2d4e60`
+    const icon = document.createElement('span')
+    icon.style.cssText = 'display:block;color:#85ffda;font:700 16px/1.1 system-ui'
+    icon.textContent = arrow
+    button.append(icon, trick)
+    button.onclick = () => {
+      expand(false)
+      practice(choice)
+    }
+    grid.append(button)
+  }
+  row.append(ride, guide, title, value)
   panel.append(row)
+  panel.append(menu)
+  const hint = document.createElement('div')
+  hint.style.cssText = 'text-align:center;color:#b7cad5;font-size:11px;margin-top:3px'
+  panel.append(hint)
   const gauge = document.createElement('div')
   gauge.style.cssText = `${card};display:none;flex-direction:column;align-items:center;gap:clamp(5px,2vh,7px);
     padding:clamp(6px,2.5vh,9px) clamp(4px,1.1vw,7px);font-size:clamp(11px,1.75vw,12px);
@@ -51,11 +103,12 @@ export function grindHud(overlay: HTMLElement, practice: () => void) {
     background:white;border-radius:4px;border:2px solid #0e2333;box-shadow:0 1px 4px #0008`
   meter.append(needle)
   let layout = ''
-  function arrange({ trick, noseSide, difficulty }: GrindState, visible: boolean) {
+  function arrange(state: GrindState, visible: boolean) {
+    const { trick, noseSide, difficulty } = state
     const next = visible ? trick + noseSide + difficulty + touch.matches : ''
     if (next === layout) return
     layout = next
-    const vertical = trick === 'Noseslide'
+    const vertical = liftSign(state)
     meter.hidden = !visible
     gauge.style.display = visible && vertical ? 'flex' : 'none'
     if (!visible) {
@@ -73,8 +126,8 @@ export function grindHud(overlay: HTMLElement, practice: () => void) {
         needle.style.height = '8px'
         needle.style.left = '50%'
       }
-      gauge.style.left = noseSide === 'Right' ? 'max(3vw,env(safe-area-inset-left))' : ''
-      gauge.style.right = noseSide === 'Left' ? 'max(3vw,env(safe-area-inset-right))' : ''
+      gauge.style.left = vertical > 0 ? 'max(3vw,env(safe-area-inset-left))' : ''
+      gauge.style.right = vertical < 0 ? 'max(3vw,env(safe-area-inset-right))' : ''
       gauge.style.bottom = touch.matches
         ? 'max(10vh,calc(max(clamp(88px,25vw,108px), 2 * clamp(44px,11vh,50px) + clamp(6px,1.6vw,10px)) + 10px + max(14px,env(safe-area-inset-bottom))))'
         : 'max(10vh,env(safe-area-inset-bottom))'
@@ -95,8 +148,8 @@ export function grindHud(overlay: HTMLElement, practice: () => void) {
     const visible = state.phase === 'grind' && state.difficulty !== 'Ridiculous'
     arrange(state, visible)
     if (!visible) return
-    const vertical = state.trick === 'Noseslide'
-    const amount = vertical && state.noseSide === 'Left' ? -state.balance : state.balance
+    const vertical = liftSign(state)
+    const amount = (vertical || 1) * state.balance
     if (vertical) needle.style.top = (1 - amount) * 50 + '%'
     else needle.style.left = (1 + amount) * 50 + '%'
     meter.setAttribute('aria-valuenow', String(Math.round(amount * 100)))
@@ -111,6 +164,14 @@ export function grindHud(overlay: HTMLElement, practice: () => void) {
     value.hidden = !detail
     value.textContent = detail
   }
+  function name({ trick, noseSide }: Stance) {
+    return trick + (moves[trick].across ? (noseSide === 'Left' ? ' ←' : ' →') : '')
+  }
+  function help(text = '') {
+    if (hint.textContent === text && hint.hidden === !text) return
+    hint.textContent = text
+    hint.hidden = !text
+  }
   return (
     state: GrindState,
     board: ReturnType<typeof createSkateboard>['state'],
@@ -119,6 +180,11 @@ export function grindHud(overlay: HTMLElement, practice: () => void) {
     practicing: boolean,
   ) => {
     const z = board.position.z
+    const attached = state.phase === 'grind'
+    if (exit && tuck && exit.hidden === attached) {
+      exit.hidden = !attached
+      tuck.hidden = attached
+    }
     if (!state.exit) resultTime = 0
     balance(state)
     const offer =
@@ -130,32 +196,44 @@ export function grindHud(overlay: HTMLElement, practice: () => void) {
       state.phase === 'ride' &&
       z > 16 &&
       Math.abs(board.position.x) < 0.7
-    ride.hidden = !offer
+    guide.hidden = ride.hidden = !offer
+    if (!offer && !menu.hidden) expand(false)
+    const chain = state.combo > 1 ? state.combo + '×  ' : ''
+    const distance = state.comboDistance.toFixed(2) + ' m'
+    if (!attached) help()
     if (offer) {
-      show(touch.matches ? 'or push stick up' : 'or hold W to push')
+      show(touch.matches ? 'or push ↑' : 'or hold W')
       return
     }
     if (state.phase === 'grind') {
-      if (board.charge)
+      const queued = state.queued
+      const jump = touch.matches ? 'Ollie' : 'Space'
+      const command = touch.matches ? 'Grind' : 'G'
+      if (board.charge) {
         show(
-          state.hopReady
-            ? 'Release to regrind'
-            : board.charge >= hopCharge
-              ? 'Center to regrind'
-              : 'Hold to regrind',
+          !state.hopReady
+            ? 'May miss rail'
+            : state.autoCatch || queued
+              ? 'Release to regrind'
+              : 'Release + ' + command,
         )
-      else show(state.trick, state.distance.toFixed(2) + ' m')
+      } else show(chain + state.trick, distance)
+      if (queued) help('Next · ' + name(queued) + ' · ' + jump)
+      else if (!preview && !board.charge && !state.hopReady) help('End of rail')
+      else if (!preview && !board.charge && state.combo < 2)
+        help(touch.matches ? 'Ollie to hop · Grind to switch' : 'Space to hop · G to switch · E to exit')
+      else help()
     } else if (state.phase === 'bail') {
       show(state.exit === 'balance' ? 'Lost balance' : state.exit === 'stall' ? 'Stalled' : 'Bail')
     } else if (state.armed) {
-      show(state.trick, state.trick === '50-50' ? 'Ready' : state.noseSide === 'Left' ? '←' : '→')
+      show(name(state), 'Ready')
     } else if (!board.grounded && !state.exit && (practicing || !state.autoCatch)) {
-      show(touch.matches ? 'Grind · 50-50' : 'G · 50-50', '← → Noseslide')
+      show(touch.matches ? 'Grind' : 'G', '+ direction to choose')
     } else if ((state.exit === 'pop' || state.exit === 'end') && resultTime < 2.5) {
       resultTime += dt
       show(
-        state.exit === 'pop' ? (board.grounded ? 'Pop out' : 'Ollie') : 'Rail cleared',
-        state.distance.toFixed(2) + ' m',
+        chain + (state.exit === 'pop' ? (board.grounded ? 'Pop out' : 'Ollie') : 'Rail cleared'),
+        distance,
       )
     } else if (preview) {
       show(

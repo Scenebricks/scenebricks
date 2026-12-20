@@ -34,7 +34,7 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
   await RAPIER.init()
   const world = new RAPIER.World({ x: 0, y: -14, z: 0 })
   const scene = new T.Scene()
-  const animate = park(scene, world, capture, true)
+  const animate = park(scene, world, capture, true, bar.end.z - 5)
   const sparks = addTrack(scene, bar, takeoff)
   addContactBar(world)
   const pack = createSkatePack(world, [bar], {
@@ -51,16 +51,16 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
   const unobserve = fit(canvas, renderer, camera, capture, 2)
-  const input = createInput(canvas, { grind: ['KeyG'] })
+  const input = createInput(canvas, { grind: ['KeyG'], exitRail: ['KeyE'] })
   const untouch = !capture
-    ? touch(overlay, input, config, { jump: 'Ollie', sprint: 'Tuck', grind: 'Grind' })
+    ? touch(overlay, input, config, { jump: 'Ollie', sprint: 'Tuck', grind: 'Grind', exitRail: 'Exit' })
     : undefined
   const hud = capture
     ? undefined
-    : grindHud(overlay, () => {
+    : grindHud(overlay, (choice) => {
         recenter()
         canvas.focus({ preventScroll: true })
-        replay.start(true)
+        replay.start(true, choice)
       })
   const view = grindCamera(camera, world, input, board.state, state, fall.state)
   let skeleton: T.SkeletonHelper | undefined
@@ -79,9 +79,10 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
     replay.reset()
   }
   function advance(dt: number) {
-    const { x, z, jump, sprint, grind: select, grindX } = input.sample(dt)
-    if (!replay.practicing && (x || z || jump || sprint || select)) replay.stop()
-    if (replay.status === 'running') replay.advance(dt, select ? (grindX ?? x) : undefined)
+    const { x, z, jump, sprint, grind: select, grindX, grindZ, exitRail } = input.sample(dt)
+    if (!replay.practicing && (x || z || jump || sprint || select || exitRail)) replay.stop()
+    if (replay.status === 'running')
+      replay.advance(dt, select ? { x: grindX ?? x, z: grindZ ?? z } : undefined)
     else
       pack.advance(dt, {
         push: -z,
@@ -91,6 +92,8 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
         ollie: jump,
         grind: select,
         grindX,
+        grindZ,
+        exitRail,
       })
     if (p.y < -4 || Math.abs(p.x) > 18 || Math.abs(p.z) > 24) reset()
   }
@@ -101,6 +104,7 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
       fallPhase = fall.state.phase,
       preview = replay.status,
       armed = state.armed,
+      queued = state.queued,
       ready = state.hopReady
     if (!capture) advance(dt)
     elapsed += dt
@@ -115,6 +119,7 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
         fallPhase !== fall.state.phase ||
         preview !== replay.status ||
         armed !== state.armed ||
+        queued !== state.queued ||
         ready !== state.hopReady,
     )
     changed = false
@@ -161,6 +166,10 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
         noseSide: state.noseSide,
         autoCatch: state.autoCatch,
         armed: state.armed,
+        queued: state.queued?.trick ?? null,
+        combo: state.combo,
+        comboDistance: +state.comboDistance.toFixed(2),
+        grounded: board.state.grounded,
         difficulty: state.difficulty,
         hopReady: state.hopReady,
         distance: +state.distance.toFixed(2),

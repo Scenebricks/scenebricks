@@ -72,7 +72,13 @@ function city(scene: T.Scene, capture: boolean) {
 }
 
 /** Both looks share the same dimensions, including the extruded Rapier bank profiles. */
-export function park(scene: T.Scene, world: RAPIER.World | undefined, capture: boolean, styled = false) {
+export function park(
+  scene: T.Scene,
+  world: RAPIER.World | undefined,
+  capture: boolean,
+  styled = false,
+  bankZ = -5.2,
+) {
   const { box, add, bake } = scenery(scene)
   const ink = styled ? '#194355' : '#24435b',
     orange = styled ? '#f55a29' : '#fe5b14',
@@ -177,7 +183,7 @@ export function park(scene: T.Scene, world: RAPIER.World | undefined, capture: b
   }
   bank(
     0,
-    -5.2,
+    bankZ,
     3.95,
     [
       [0, 0],
