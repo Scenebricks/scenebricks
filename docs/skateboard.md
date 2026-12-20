@@ -28,6 +28,8 @@ The demo starts with **3D Stylized**, an original red panda in a seaside park. C
 
 For an installed module, `createRider()` keeps the original Simple default. Use `createRider('stylized')` to opt into the panda. Each body section moves in 3D. The face, hoodie patches, shoes and board use colored geometry and a small light ramp. WebGL adds an amber edge highlight. The host supplies lights and the environment. The demo parks and its style switch stay in the repository.
 
+The [Blender workflow](../scripts/panda/README.md) covers two separate edits. To reshape the head, edit the subdivision cages and bake them into the installed mesh format. The browser projects the smile and cheek markings onto that surface and squints the eyes on landing. To study the motion, generate a Blender scene or a GLB from the normal controller and rider. This clip uses rigid parts with keyed transforms. Editing the clip has no effect on the playable controller. For a character with its own skeleton, use the [rigging guide](characters.md) and drive the poses from `state.motion`.
+
 To swap an installed rider, keep the board running and pose the new rider before the next draw.
 
 ```ts
