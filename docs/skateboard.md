@@ -1,5 +1,7 @@
 # Skateboard reference and scope
 
+For the optional physics-driven fall, see [Active Ragdoll](active-ragdoll.md). Its demo binds Space to falling. The standard skateboard demo keeps Space for the ollie.
+
 The owner’s existing local project contains both a Rust / Bevy / Rapier controller and an Unreal prototype. Inspection was read-only. The street behavior in the Rust controller was selected because it has dedicated steering and push tests. The reference snapshot was `a7ecd05`, particularly `src/skate.rs` and `src/skate/carve.rs`.
 
 ## Behavior to retain
