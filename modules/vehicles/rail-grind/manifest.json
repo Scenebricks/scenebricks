@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "id": "rail-grind",
+  "name": "Rail Grinding",
+  "version": "0.1.0",
+  "status": "experimental",
+  "category": "vehicles",
+  "capability": "rail-grind",
+  "tags": ["skateboard", "50-50", "grind", "ollie", "balance", "tricks", "rail", "ragdoll"],
+  "description": "Land a 50-50 grind, balance on both trucks and pop off the rail. Lean too far and the rider takes a physical fall.",
+  "author": "Open Mechanics Contributors",
+  "contributors": [],
+  "license": "MIT",
+  "assets": [],
+  "dependencies": { "skateboard": "^0.1.0", "active-ragdoll": "^0.1.0" },
+  "peers": { "three": "^0.187.0", "@dimforge/rapier3d-compat": "^0.21.0" },
+  "runtime": false,
+  "visualProfiles": ["3d-stylized"],
+  "backends": ["webgl2"],
+  "devices": ["desktop", "mobile"],
+  "inputs": ["keyboard", "mouse", "gamepad", "touch"],
+  "api": [
+    "createRailGrind(board, fall, rider, rails, settings?)",
+    "Rail = { id: string, start: Vector3, end: Vector3 }",
+    "grind.advance(seconds, { push?, brake?, steer?, ollie?, tuck? }?) → state",
+    "grind.configure(settings)",
+    "grind.reset({ x, y, z, heading }?)",
+    "grind.dispose()"
+  ],
+  "parameters": {
+    "catchRadius": {
+      "type": "number",
+      "label": "Catch radius",
+      "unit": "m",
+      "min": 0.06,
+      "max": 0.5,
+      "step": 0.01,
+      "default": 0.24
+    },
+    "assist": {
+      "type": "number",
+      "label": "Balance assist",
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "step": 0.05,
+      "default": 0.65
+    },
+    "drag": {
+      "type": "number",
+      "label": "Rail friction",
+      "unit": "m/s²",
+      "min": 0,
+      "max": 4,
+      "step": 0.05,
+      "default": 0.55
+    }
+  },
+  "lifecycle": "Pass the same board and Stylized rider used by Active Ragdoll. Rail endpoints mark the top of each bar in world metres. Call only grind.advance each frame. Reset via grind.reset. Dispose grind, fall, rider, board and the host world in that order.",
+  "events": [],
+  "outputs": [
+    "state.phase (ride, grind or bail) and state.railId (active bar or null)",
+    "state.balance (−1 left to +1 right)",
+    "state.distance (metres on this or the last grind)",
+    "state.exit (end, pop, balance, stall, impact or null)"
+  ],
+  "controls": {
+    "Play grind": "Watch a full run. Steer or jump to take over.",
+    "W / S": "Push from the start or brake. On a phone, use the stick.",
+    "Space / Ollie": "Hold at the arrows, release at the yellow line. Tap again to pop off.",
+    "A / D": "Steer on land. On the rail, tap toward the middle of the balance meter.",
+    "Shift": "Tuck while rolling.",
+    "Drag": "Orbit the camera."
+  },
+  "limitations": [
+    "Straight, stationary rails at least 0.6 m long with a maximum grade of 50%. Supports 50-50 grinds in either direction.",
+    "Assisted truck alignment and balance. No wheel or truck contact solver. Visual rails and physical fall colliders belong to the host.",
+    "The loose rider needs a dedicated Rapier world. Self-collision and deck contact are simplified during the assisted recovery.",
+    "The preview uses the default approach. Low ollies, high friction or weak assistance can cause a miss or a fall. One advance call processes at most 250 ms."
+  ],
+  "compatibility": "Uses the Open Mechanics skateboard, its Stylized rider and Active Ragdoll. Requires Three.js and Rapier WebAssembly. The demo targets WebGL 2."
+}
