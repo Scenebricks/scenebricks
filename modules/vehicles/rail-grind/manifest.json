@@ -85,6 +85,7 @@
     "state.exit (end, pop, balance, stall, impact or null)"
   ],
   "controls": {
+    "Ride rail": "Start with an automatic ollie. You balance from the moment you land.",
     "Play grind": "Watch a run. Steer or jump to take over.",
     "A / D": "Balance with short taps or the left stick. Lean toward the nose to raise the tail.",
     "Space / Ollie": "Tap to jump off. Hold until the regrind cue, center the stick and release to jump back on.",

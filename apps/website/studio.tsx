@@ -27,10 +27,16 @@ import './studio.css'
 
 type Props = { catalog: Entry[]; m: Entry; playground: boolean; code: boolean }
 type Stats = Record<string, number | string | boolean | null>
-function fields(m: Entry, config: Configuration, update: (v: Configuration) => void) {
+function fields(
+  m: Entry,
+  config: Configuration,
+  update: (v: Configuration) => void,
+  group: 'all' | 'quick' | 'remaining' = 'all',
+) {
   return (
-    <div className="fields">
+    <div className={group === 'quick' ? 'fields quick' : 'fields'}>
       {Object.entries(m.parameters).map(([key, p]) => {
+        if (group !== 'all' && (group === 'quick') !== (p.type === 'select')) return null
         const value = config[m.id][key]
         const change = (v: typeof value) => update({ ...config, [m.id]: { ...config[m.id], [key]: v } })
         return (
@@ -55,7 +61,11 @@ function fields(m: Entry, config: Configuration, update: (v: Configuration) => v
             ) : p.type === 'boolean' ? (
               <input type="checkbox" checked={!!value} onChange={(e) => change(e.target.checked)} />
             ) : p.type === 'select' ? (
-              <select value={String(value)} onChange={(e) => change(e.target.value)}>
+              <select
+                aria-label={p.label}
+                value={String(value)}
+                onChange={(e) => change(e.target.value)}
+              >
                 {p.options.map((v) => (
                   <option key={v}>{v}</option>
                 ))}
@@ -211,6 +221,17 @@ export default function Studio(props: Props) {
     [nativeFull, setNativeFull] = useState(false),
     [expanded, setExpanded] = useState(false)
   const full = nativeFull || expanded
+  // Keep a small set of discrete choices within reach when the sidebar is
+  // offscreen. Move them rather than duplicating form controls.
+  const [stacked, setStacked] = useState(() => matchMedia('(max-width: 860px)').matches)
+  useEffect(() => {
+    const layout = matchMedia('(max-width: 860px)')
+    const sync = () => setStacked(layout.matches)
+    layout.addEventListener('change', sync)
+    return () => layout.removeEventListener('change', sync)
+  }, [])
+  const choices = Object.values(m.parameters).filter((p) => p.type === 'select').length
+  const quick = !playground && (stacked || full) && choices > 0 && choices <= 3
   const [preview, setPreview] = useState<Demo['replayPreview']>()
   const stopPreview = preview && stats.replay === 'running'
   const iframe = useRef<HTMLIFrameElement>(null),
@@ -474,6 +495,7 @@ export default function Studio(props: Props) {
                 {Number(stats.fps) || '–'} FPS{' '}
                 <span>{String((stopPreview && stats.phase) || stats.mode || stats.backend || '')}</span>
               </div>
+              {quick && fields(m, config, update, 'quick')}
               {(preview || playground) && (
                 <button
                   title={
@@ -627,7 +649,7 @@ export default function Studio(props: Props) {
                   )}
                 </details>
               ) : (
-                <div key={a.id}>{fields(a, config, update)}</div>
+                <div key={a.id}>{fields(a, config, update, quick ? 'remaining' : 'all')}</div>
               ),
             )}
           </div>

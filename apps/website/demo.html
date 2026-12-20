@@ -105,6 +105,9 @@
           grid-template-columns: repeat(2, var(--key));
           gap: var(--gap);
         }
+        #touch section:empty {
+          display: none;
+        }
         #touch div > section:not(:empty) {
           grid-template-columns: repeat(2, calc(var(--key) * 0.84));
           margin-bottom: var(--gap);

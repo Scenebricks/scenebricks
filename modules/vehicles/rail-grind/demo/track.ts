@@ -131,7 +131,8 @@ function sparks(scene: T.Scene, rail: Rail) {
   const axis = new T.Vector3(0, 0, 1)
   const velocity = new T.Vector3()
   return (dt: number, state: GrindState, board: Board) => {
-    mesh.visible = state.phase === 'grind' && state.railId === rail.id
+    // Only metal-on-metal contact sheds sparks. A noseslide rides on maple.
+    mesh.visible = state.phase === 'grind' && state.trick === '50-50' && state.railId === rail.id
     if (!mesh.visible) return
     mesh.position.set(board.position.x, rail.start.y, board.position.z)
     mesh.rotation.y = -board.heading

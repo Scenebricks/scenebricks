@@ -37,10 +37,14 @@ test('rides the rail to the end, then hands control to the player for a balance 
   await play.click()
   await onRail()
   const entry = await stats()
+  expect(entry).toMatchObject({ trick: 'Noseslide', difficulty: 'Normal', noseSide: 'Right' })
   expect(entry.y).toBeGreaterThan(initial.y)
   expect(entry.speed).toBeGreaterThan(0)
   await expect(meter).toBeVisible()
   await expect(meter).toHaveAttribute('aria-valuenow', /^-?\d+$/)
+  const box = (await meter.boundingBox())!
+  expect(box.height).toBeGreaterThan(box.width)
+  await expect(demo.getByText('Too high')).toBeVisible()
   await expect.poll(stats, { timeout: 30_000 }).toMatchObject({
     replay: 'done',
     phase: 'ride',
@@ -75,10 +79,87 @@ test('rides the rail to the end, then hands control to the player for a balance 
   expect(errors).toEqual([])
 })
 
+test('practice hands over on contact, accepts a neutral hop and keeps Easy on the rail', async ({
+  page,
+}) => {
+  // A software renderer may spend much of the short second slide resolving
+  // locators. Step the game clock between inputs, independent of host load.
+  await page.setViewportSize({ width: 968, height: 780 })
+  await page.clock.install()
+  const { demo, stats, errors } = await openGrind(page)
+  await page.getByLabel('Nose points').selectOption('Left')
+  await page.getByLabel('Difficulty', { exact: true }).selectOption('Easy')
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 2000)))
+  async function frames(n: number) {
+    for (let i = 0; i < n; i++) await page.clock.fastForward(100)
+  }
+  await demo.getByRole('button', { name: 'Ride rail' }).click()
+  const attached = {
+    phase: 'grind',
+    railId: 'pier',
+    replay: 'idle',
+    difficulty: 'Easy',
+    noseSide: 'Left',
+    bodyCount: 0,
+  }
+  await frames(26)
+  expect(await stats()).toMatchObject(attached)
+  await page.keyboard.down('Space')
+  await frames(3)
+  await expect(demo.getByText('Release to regrind')).toBeVisible()
+  await page.keyboard.up('Space')
+  await frames(1)
+  expect(await stats()).toMatchObject({ phase: 'ride', exit: 'pop' })
+  await frames(7)
+  expect(await stats()).toMatchObject(attached)
+  const meter = demo.getByRole('meter', { name: 'Balance' })
+  const view = (await page.locator('iframe').boundingBox())!
+  expect((await meter.boundingBox())!.x).toBeGreaterThan(view.x + view.width / 2)
+  await page.keyboard.down('a')
+  try {
+    // The nose points left. Left steering raises the tail.
+    await frames(5)
+    expect(Number(await meter.getAttribute('aria-valuenow'))).toBeGreaterThan(15)
+    await page.clock.resume()
+    await expect.poll(stats).toMatchObject({ phase: 'ride', exit: 'end', bodyCount: 0 })
+  } finally {
+    await page.keyboard.up('a')
+  }
+  expect(errors).toEqual([])
+})
+
+test('Ridiculous hides balance during play and 50-50 restores a horizontal meter on Expert', async ({
+  page,
+}) => {
+  const { demo, play, onRail, stats, errors } = await openGrind(page)
+  const level = page.getByLabel('Difficulty', { exact: true })
+  const meter = demo.getByRole('meter', { name: 'Balance' })
+  await level.selectOption('Ridiculous')
+  await play.click()
+  await onRail()
+  expect(await stats()).toMatchObject({ difficulty: 'Ridiculous', balance: null })
+  await expect(meter).toBeHidden()
+  await expect(demo.getByText('Too low')).toBeHidden()
+  await page.getByLabel('Reset simulation').click()
+  await level.selectOption('Expert')
+  await page.getByLabel('Trick', { exact: true }).selectOption('50-50')
+  await play.click()
+  await onRail()
+  expect(await stats()).toMatchObject({ difficulty: 'Expert', trick: '50-50' })
+  await expect(meter).toBeVisible()
+  const box = (await meter.boundingBox())!
+  expect(box.width).toBeGreaterThan(box.height)
+  await level.selectOption('Ridiculous')
+  await expect(meter).toBeHidden()
+  await expect.poll(stats).toMatchObject({ difficulty: 'Ridiculous', balance: null })
+  expect(errors).toEqual([])
+})
+
 test.describe('grinding on a phone', () => {
   test.use({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } })
   test('Ollie takes over mid-grind and pops off the rail without a fall', async ({ page }) => {
     const { demo, play, stats, onRail, initial, errors } = await openGrind(page)
+    await expect(page.locator('.stage').getByLabel('Difficulty')).toBeVisible()
     const ollie = demo.getByRole('button', { name: 'Ollie', exact: true })
     await expect(ollie).toHaveCSS('user-select', 'none')
     await expect(ollie).toHaveCSS('touch-action', 'none')
@@ -86,6 +167,9 @@ test.describe('grinding on a phone', () => {
     expect(Math.min(width, height)).toBeGreaterThanOrEqual(44)
     await play.tap()
     await onRail()
+    const meter = (await demo.getByRole('meter').boundingBox())!
+    const stick = (await demo.locator('#stick').boundingBox())!
+    expect(meter.y + meter.height).toBeLessThan(stick.y)
     await ollie.tap()
     await expect.poll(stats).toMatchObject({
       phase: 'ride',

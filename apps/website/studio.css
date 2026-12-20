@@ -262,6 +262,58 @@ aside {
   gap: 11px;
   color: #c7cfd9;
 }
+.param select {
+  appearance: auto;
+  padding: 0 8px;
+  width: 54%;
+  min-height: 44px;
+}
+.bar:has(.quick) {
+  height: auto;
+  flex-wrap: wrap;
+  padding-block: 4px;
+  row-gap: 4px;
+}
+.bar .quick {
+  display: flex;
+  flex: 1;
+  padding: 0;
+  gap: 5px;
+  min-width: 0;
+  justify-content: center;
+}
+.quick .param {
+  flex: 1;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--sub);
+  min-width: 0;
+  max-width: 150px;
+}
+.quick select {
+  font-size: 12px;
+  width: 100%;
+  padding: 0 3px;
+  text-overflow: ellipsis;
+}
+@container (max-width: 639px) {
+  .bar .quick {
+    order: 1;
+    flex-basis: 100%;
+    padding: 5px 0 3px;
+    border-top: 1px solid var(--border);
+  }
+}
+@container (min-width: 640px) {
+  .quick .param span {
+    display: none;
+  }
+}
+@container (min-width: 640px) and (max-width: 939px) {
+  .bar:has(.quick) .readout {
+    display: none;
+  }
+}
 output {
   font: 12px var(--mono);
   color: var(--accent);

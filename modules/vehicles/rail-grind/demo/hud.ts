@@ -1,37 +1,105 @@
 import type { createSkateboard } from '../../skateboard'
-import type { GrindState } from '../index'
+import { hopCharge, type GrindState } from '../index'
 import { takeoff } from './replay'
 
 /** Keep the central drag surface, the stick and the trick button unobstructed. */
-export function grindHud(overlay: HTMLElement) {
+export function grindHud(overlay: HTMLElement, practice: () => void) {
+  const touch = matchMedia('(any-pointer: coarse)')
   const panel = document.createElement('div')
-  panel.style.cssText = `
-    position:absolute;top:max(12px,env(safe-area-inset-top));left:50%;translate:-50% 0;
-    background:rgba(9,25,40,.91);border:1px solid #fff3;box-shadow:0 3px 12px #13233b30;
-    padding:7px 13px;border-radius:12px;color:white;white-space:nowrap;pointer-events:none;
+  const card = `
+    position:absolute;background:rgba(9,25,40,.91);border:1px solid #fff3;box-shadow:0 3px 12px #13233b30;
+    border-radius:12px;color:white;white-space:nowrap;pointer-events:none;-webkit-touch-callout:none;
     user-select:none;-webkit-user-select:none;font:650 12px/1.4 system-ui;letter-spacing:.02em`
+  panel.style.cssText = `${card};padding:7px clamp(8px,3vw,13px);font-size:clamp(11px,4vw,12px);
+    top:max(12px,env(safe-area-inset-top));left:50%;translate:-50% 0`
   const row = document.createElement('div')
   row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:14px'
   const title = document.createElement('span')
   const value = document.createElement('span')
   value.style.cssText = 'color:#85ffda;font-variant-numeric:tabular-nums'
-  row.append(title, value)
+  const ride = document.createElement('button')
+  ride.type = 'button'
+  ride.title = 'Automatic approach and ollie. You balance from the moment you land.'
+  ride.style.cssText = `
+    min-height:44px;background:#80f3d6;border:none;border-radius:8px;pointer-events:auto;
+    padding:0 14px;color:#072e31;font:700 13px system-ui`
+  ride.onclick = practice
+  row.append(ride, title, value)
+  panel.append(row)
+  const gauge = document.createElement('div')
+  gauge.style.cssText = `${card};display:none;flex-direction:column;align-items:center;gap:clamp(5px,2vh,7px);
+    padding:clamp(6px,2.5vh,9px) clamp(4px,1.1vw,7px);font-size:clamp(11px,1.75vw,12px);
+    top:max(10vh,env(safe-area-inset-top))`
+  const high = document.createElement('span')
+  const low = document.createElement('span')
+  high.textContent = 'Too high'
+  low.textContent = 'Too low'
+  gauge.append(high, low)
+  overlay.append(panel, gauge)
+
+  // One accessible gauge. A lateral lean moves the two-truck indicator
+  // sideways. On the nose it raises or lowers the tail of the board.
   const meter = document.createElement('div')
   meter.setAttribute('role', 'meter')
   meter.setAttribute('aria-label', 'Balance')
   meter.setAttribute('aria-valuemin', '-100')
   meter.setAttribute('aria-valuemax', '100')
-  meter.style.cssText = `
-    width:clamp(148px,24vw,230px);height:6px;position:relative;margin:8px 0 5px;border-radius:4px;
-    background:linear-gradient(90deg,#ff7445 0 9%,#ffcc67 18%,#32d6b0 38% 49.4%,#083f4f 49.4% 50.6%,#32d6b0 50.6% 62%,#ffcc67 82%,#ff7445 91%)`
   const needle = document.createElement('div')
   needle.style.cssText = `
-    position:absolute;top:50%;translate:-50% -50%;width:5px;height:14px;
+    position:absolute;translate:-50% -50%;
     background:white;border-radius:4px;border:2px solid #0e2333;box-shadow:0 1px 4px #0008`
   meter.append(needle)
-  panel.append(row, meter)
-  overlay.append(panel)
-  const touch = matchMedia('(any-pointer: coarse)')
+  let layout = ''
+  function arrange({ trick, noseSide, difficulty }: GrindState, visible: boolean) {
+    const next = visible ? trick + noseSide + difficulty + touch.matches : ''
+    if (next === layout) return
+    layout = next
+    const vertical = trick === 'Noseslide'
+    meter.hidden = !visible
+    gauge.style.display = visible && vertical ? 'flex' : 'none'
+    if (!visible) {
+      meter.removeAttribute('aria-valuenow')
+      return
+    }
+    if (vertical) {
+      if (meter.parentElement !== gauge) {
+        gauge.insertBefore(meter, low)
+        meter.style.cssText = `
+          position:relative;width:9px;flex:1;border-radius:5px;
+          background:linear-gradient(#fa6040,#ffa43f 20% var(--green-start),#32d6b0 var(--green-start)
+            var(--green-end),#ffa43f var(--green-end) 80%,#fa6040)`
+        needle.style.width = '28px'
+        needle.style.height = '8px'
+        needle.style.left = '50%'
+      }
+      gauge.style.left = noseSide === 'Right' ? 'max(3vw,env(safe-area-inset-left))' : ''
+      gauge.style.right = noseSide === 'Left' ? 'max(3vw,env(safe-area-inset-right))' : ''
+      gauge.style.bottom = touch.matches
+        ? 'max(10vh,calc(clamp(88px,25vw,108px) + 10px + max(14px,env(safe-area-inset-bottom))))'
+        : 'max(10vh,env(safe-area-inset-bottom))'
+      const zone = difficulty === 'Easy' ? 27 : difficulty === 'Normal' ? 18 : 10.5
+      meter.style.setProperty('--green-start', 50 - zone + '%')
+      meter.style.setProperty('--green-end', 50 + zone + '%')
+    } else if (meter.parentElement !== panel) {
+      panel.append(meter)
+      meter.style.cssText = `
+        width:clamp(148px,24vw,230px);height:6px;position:relative;margin:8px 0 5px;border-radius:4px;
+        background:linear-gradient(90deg,#ff7445 0 9%,#ffcc67 18%,#32d6b0 38% 49.4%,#083f4f 49.4% 50.6%,#32d6b0 50.6% 62%,#ffcc67 82%,#ff7445 91%)`
+      needle.style.width = '5px'
+      needle.style.height = '14px'
+      needle.style.top = '50%'
+    }
+  }
+  function balance(state: GrindState) {
+    const visible = state.phase === 'grind' && state.difficulty !== 'Ridiculous'
+    arrange(state, visible)
+    if (!visible) return
+    const vertical = state.trick === 'Noseslide'
+    const amount = vertical && state.noseSide === 'Left' ? -state.balance : state.balance
+    if (vertical) needle.style.top = (1 - amount) * 50 + '%'
+    else needle.style.left = (1 + amount) * 50 + '%'
+    meter.setAttribute('aria-valuenow', String(Math.round(amount * 100)))
+  }
   let last = '',
     resultTime = 0
   function show(text: string, detail = '') {
@@ -47,21 +115,57 @@ export function grindHud(overlay: HTMLElement) {
     board: ReturnType<typeof createSkateboard>['state'],
     preview: boolean,
     dt: number,
+    practicing: boolean,
   ) => {
     const z = board.position.z
     if (!state.exit) resultTime = 0
-    meter.hidden = state.phase !== 'grind'
+    balance(state)
+    const retry = !!state.exit && board.grounded && state.phase === 'ride'
+    const offer =
+      !preview &&
+      board.grounded &&
+      board.speed < 0.05 &&
+      !board.charge &&
+      state.phase === 'ride' &&
+      (retry || z > 16)
+    ride.hidden = !offer
+    if (offer) {
+      const caption = retry ? 'Try again' : 'Ride rail'
+      if (ride.textContent !== caption) ride.textContent = caption
+      show(
+        retry
+          ? state.exit === 'end'
+            ? 'Rail cleared'
+            : 'New run'
+          : touch.matches
+            ? 'or push stick up'
+            : 'or hold W to push',
+      )
+      return
+    }
     if (state.phase === 'grind') {
-      needle.style.left = (state.balance + 1) * 50 + '%'
-      meter.setAttribute('aria-valuenow', String(Math.round(state.balance * 100)))
-      show('50-50', state.distance.toFixed(2) + ' m')
+      if (board.charge)
+        show(
+          state.hopReady
+            ? 'Release to regrind'
+            : board.charge >= hopCharge
+              ? 'Center to regrind'
+              : 'Hold to regrind',
+        )
+      else show(state.trick, state.distance.toFixed(2) + ' m')
     } else if (state.phase === 'bail') {
       show(state.exit === 'balance' ? 'Lost balance' : state.exit === 'stall' ? 'Stalled' : 'Bail')
     } else if ((state.exit === 'pop' || state.exit === 'end') && resultTime < 2.5) {
       resultTime += dt
-      show(state.exit === 'pop' ? 'Pop out' : 'Rail cleared', state.distance.toFixed(2) + ' m')
+      show(
+        state.exit === 'pop' ? (board.grounded ? 'Pop out' : 'Ollie') : 'Rail cleared',
+        state.distance.toFixed(2) + ' m',
+      )
     } else if (preview) {
-      show(board.grounded ? (board.charge ? 'Load' : 'Approach') : 'Ollie', '0.85×')
+      show(
+        board.grounded ? (board.charge ? 'Load' : 'Approach') : 'Ollie',
+        practicing ? 'Get ready' : '0.85×',
+      )
     } else if (Math.abs(board.position.x) < 0.7 && z > 11.2 && board.grounded && board.velocity.z <= 0) {
       const action = touch.matches ? 'Ollie' : 'Space'
       if (board.charge) show(z < takeoff + 0.27 ? 'Release now' : 'Release at yellow', action)

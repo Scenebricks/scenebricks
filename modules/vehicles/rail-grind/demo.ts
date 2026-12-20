@@ -55,7 +55,13 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
   const unobserve = fit(canvas, renderer, camera, capture, 2)
   const input = createInput(canvas)
   const untouch = !capture ? touch(overlay, input, config, { jump: 'Ollie', sprint: 'Tuck' }) : undefined
-  const hud = !capture ? grindHud(overlay) : undefined
+  const hud = capture
+    ? undefined
+    : grindHud(overlay, () => {
+        recenter()
+        canvas.focus({ preventScroll: true })
+        replay.start(true)
+      })
   const view = grindCamera(camera, world, input, board.state, state, fall.state)
   let skeleton: T.SkeletonHelper | undefined
   let changed = true,
@@ -74,7 +80,7 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
   }
   function advance(dt: number) {
     const { x, z, jump, sprint } = input.sample(dt)
-    if (x || z || jump || sprint) replay.stop()
+    if (!replay.practicing && (x || z || jump || sprint)) replay.stop()
     if (replay.status === 'running') replay.advance(dt)
     else grind.advance(dt, { push: -z, brake: z, steer: x, tuck: sprint, ollie: jump })
     if (p.y < -4 || Math.abs(p.x) > 18 || Math.abs(p.z) > 24) reset()
@@ -84,16 +90,21 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
     last = now
     const phase = state.phase,
       fallPhase = fall.state.phase,
-      preview = replay.status
+      preview = replay.status,
+      ready = state.hopReady
     if (!capture) advance(dt)
     elapsed += dt
     animate?.(capture ? 0 : elapsed)
     view.follow(dt, replay.status !== 'idle' ? replay.time : undefined, capture)
     sparks(dt, state, board.state)
-    hud?.(state, board.state, replay.status === 'running', dt)
+    hud?.(state, board.state, replay.status === 'running', dt, replay.practicing)
     renderer.render(scene, camera)
     frame(
-      changed || phase !== state.phase || fallPhase !== fall.state.phase || preview !== replay.status,
+      changed ||
+        phase !== state.phase ||
+        fallPhase !== fall.state.phase ||
+        preview !== replay.status ||
+        ready !== state.hopReady,
     )
     changed = false
     if (!capture) raf = requestAnimationFrame(render)
@@ -106,7 +117,7 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
     reset,
     replayPreview: {
       label: 'Play grind',
-      title: 'Watch a full 50-50 at 0.85× speed. Steer to balance or tap Ollie to pop out.',
+      title: 'Watch the selected trick at 0.85×. Take over with the stick or Ollie.',
     },
     replay() {
       recenter()
@@ -116,6 +127,7 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
       board.configure(c.skateboard)
       fall.configure(c['active-ragdoll'])
       grind.configure(c['rail-grind'])
+      changed = true
     },
     debug(visible) {
       if (visible && !skeleton) {
@@ -134,8 +146,12 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
         phase: state.phase,
         replay: replay.status,
         railId: state.railId,
+        trick: state.trick,
+        noseSide: state.noseSide,
+        difficulty: state.difficulty,
+        hopReady: state.hopReady,
         distance: +state.distance.toFixed(2),
-        balance: +state.balance.toFixed(3),
+        balance: state.difficulty === 'Ridiculous' ? null : +state.balance.toFixed(3),
         exit: state.exit,
         speed: +board.state.speed.toFixed(2),
         fallPhase: fall.state.phase,

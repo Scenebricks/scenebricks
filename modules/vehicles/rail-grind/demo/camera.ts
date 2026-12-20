@@ -25,6 +25,8 @@ export function grindCamera(
     init = true,
     arc = 0,
     approach = 0,
+    nose = 0,
+    side = 0,
     lift = 0
   function reset() {
     heading = input.yaw = input.pitch = shot = arc = approach = lift = 0
@@ -39,26 +41,37 @@ export function grindCamera(
     const close = state.phase === 'grind' || state.phase === 'bail'
     shot = lerp(shot, preview !== undefined || capture ? 1 : 0, blend)
     approach = lerp(approach, close ? 1 : 0, blend)
+    nose = lerp(nose, state.trick === 'Noseslide' ? 1 : 0, blend)
+    side = lerp(side, state.noseSide === 'Right' ? 1 : -1, blend)
     lift = lerp(lift, state.phase === 'bail' ? 0.32 : 0, blend)
     if (preview !== undefined) arc = reduced.matches ? 0.78 : smoothstep(preview, 0.25, 4.75)
     const orbit = capture ? 2.21 : 1.21 + 1.33 * arc
     const manual = 0.33 + 0.32 * (1 - smoothstep(board.speed, 0, 4)) + 0.53 * approach
-    const yaw = heading - input.yaw + lerp(manual, orbit, shot)
+    // Keep the entire noseslide in a trailing shot, including replay takeover.
+    // Look just past the raised tail so the contact and deck angle stay readable.
+    // Start above the quarter pipe behind the rider and ease down to rail height.
+    const bank = smoothstep(p.z, 13.5, 17.5)
+    const yaw = heading - input.yaw + lerp(lerp(manual, orbit, shot), (0.165 + 0.14 * bank) * side, nose)
+    const orbitPitch = lerp(0.41 - approach * 0.2, 0.18 - arc * 0.12, shot)
     const pitch = clamp(
-      input.pitch + lerp(0.41 - approach * 0.2, 0.18 - arc * 0.12, shot) + lift,
+      input.pitch + lerp(orbitPitch, 0.38 + 0.19 * bank - 0.24 * approach, nose) + lift,
       0.035,
       1.22,
     )
+    const orbitRadius = lerp(4.4 - approach * 0.65, capture ? 3.3 : 3.55, shot)
     const distance = Math.max(
-      lerp(4.4 - approach * 0.65, capture ? 3.3 : 3.55, shot) + (small ? 0.58 : 0),
-      2.85 / camera.aspect,
+      lerp(orbitRadius, 4.4 - approach * (capture ? 1.04 : 1.37), nose) + (small ? 0.58 : 0),
+      (2.85 + nose * 0.36) / camera.aspect,
     )
     desired.copy(p)
-    desired.y += 0.87 - shot * 0.1
-    if (capture) desired.y = p.y + 0.805
+    const framing = nose * approach * side * (small ? 0.235 : 0.17)
+    desired.x -= Math.cos(heading) * framing
+    desired.z -= Math.sin(heading) * framing
+    desired.y += lerp(0.87 - shot * 0.1, 0.87, nose)
+    if (capture) desired.y = p.y + lerp(0.805, 0.76, nose)
     if (state.phase === 'bail') desired.copy(fall.focus)
     // Leave room for the meter above and touch controls below.
-    if (!capture && (preview !== undefined || close)) desired.y += 0.135
+    if (!capture && (preview !== undefined || close)) desired.y += 0.135 * (1 - nose)
     if (small) desired.y -= 0.035
     target.lerp(desired, init ? 1 : 1 - Math.exp(-dt * 14))
     offset.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch))
