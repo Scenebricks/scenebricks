@@ -1,3 +1,5 @@
+import type { Aerial } from './aerial'
+
 /** Visual cues driven by the board's fixed clock. All distances in metres, angles in radians. */
 export type SkatePhase = 'ride' | 'push' | 'load' | 'pop' | 'float' | 'descend' | 'land'
 
@@ -15,6 +17,9 @@ const rest = {
   nose: 0,
   // Signed fraction of a quarter turn. Positive points the nose right.
   noseSlide: 0,
+  // Remaining rider yaw in radians during a rolling 180 on flat ground.
+  revert: 0,
+  deckReversed: false,
   tuck: 0,
   spread: 0,
   impact: 0,
@@ -24,6 +29,10 @@ const rest = {
 // Optional contacts let an external support pose the rider without importing
 // a particular trick library. Omitting both preserves the front-kick pivot.
 type SkateMotion = typeof rest & {
+  /** The deck can spin independently of the rider during an ollie. */
+  aerial?: Aerial
+  /** Normalized time from takeoff (0) to catching the deck with both feet (1). */
+  aerialProgress?: number
   /** Deck-local Z in metres. Negative is the nose, positive the tail. */
   railPivot?: number
   /** Blend into the contact pose, from zero in free flight to one on the bar. */
@@ -50,14 +59,22 @@ export function createMotion(dt: number, duration: number, gravity: number) {
   let takeoff = 0
   let landing = Infinity
   let load = 0
-  function clearSupport() {
+  let turn = 0,
+    turnTime = 0
+  const turnDuration = 0.275
+  function revert(angle: number) {
+    turn = pose.revert = angle
+    turnTime = turnDuration
+  }
+  function clearTricks() {
+    pose.aerial = pose.aerialProgress = undefined
     pose.noseSlide = 0
     pose.railPivot = pose.railWeight = undefined
   }
   function reset() {
     Object.assign(pose, rest)
-    clearSupport()
-    distance = takeoff = load = 0
+    clearTricks()
+    distance = takeoff = load = turnTime = 0
     landing = Infinity
   }
 
@@ -84,7 +101,7 @@ export function createMotion(dt: number, duration: number, gravity: number) {
   }
 
   function step(board: Frame, stroke: number, contact: number, pop: boolean, touchdown: number) {
-    clearSupport()
+    clearTricks()
     if (stroke >= 0 && board.grounded) push(stroke, contact, board.speed)
     else {
       pose.planted = false
@@ -128,13 +145,22 @@ export function createMotion(dt: number, duration: number, gravity: number) {
       : 0.21 + pose.tuck * 0.66
     const response = pop || (!board.grounded && air < 0.05) ? 20 : 32
     pose.bend += (Math.min(1, target) - pose.bend) * (1 - Math.exp(-dt * response))
+    if (turnTime > 0) {
+      turnTime = Math.max(0, turnTime - dt)
+      const t = turnTime / turnDuration
+      pose.revert = turn * ease(t)
+      const slide = Math.sin(Math.PI * t)
+      pose.bend = Math.max(pose.bend, 0.42 * slide)
+      pose.spread = Math.max(pose.spread, 0.65 * slide)
+    }
   }
   function release(popSpeed: number) {
+    pose.revert = turnTime = 0
     takeoff = popSpeed
     landing = Infinity
-    clearSupport()
+    clearTricks()
     pose.nose = pose.tuck = pose.impact = 0
     pose.phase = popSpeed > 0 ? 'pop' : 'float'
   }
-  return { pose, step, reset, release }
+  return { pose, step, reset, release, revert }
 }

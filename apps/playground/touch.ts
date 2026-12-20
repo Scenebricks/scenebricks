@@ -26,6 +26,7 @@ export function touch(
   if (config['wall-climb']) actions.push('climb')
   if (config['rope-swing']) actions.push('reelOut', 'reelIn', 'grapple')
   if (config['rail-grind']) actions.push('exitRail', 'grind')
+  if (labels.flip) actions.push('flip')
   actions.push('sprint', 'jump')
   for (const action of actions) {
     const button = document.createElement('button')

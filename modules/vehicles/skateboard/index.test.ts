@@ -1,7 +1,8 @@
 import { beforeAll, afterEach, describe, expect, it } from 'vitest'
 import RAPIER from '@dimforge/rapier3d-compat'
 import { Scene, Vector3 } from 'three'
-import { createSkateboard, type SkateInput } from './index'
+import { createSkateboard, defaults, type SkateInput } from './index'
+import { createSkateChase } from './chase'
 import { createRider } from './rider'
 
 const worlds: RAPIER.World[] = []
@@ -151,9 +152,40 @@ describe('Skateboard', () => {
     expect(run(skater, 0.4, { push: 1 }).speed).toBeCloseTo(2.2, 1)
     const peak = run(skater, 3, { push: 1 }).speed
     expect(peak).toBeGreaterThan(7)
-    expect(peak).toBeLessThanOrEqual(8.25)
+    expect(peak).toBeLessThanOrEqual(defaults.pushSpeed)
     expect(run(skater, 1).speed).toBeCloseTo(peak - 0.72)
     expect(run(skater, 1, { brake: 1 }).speed).toBe(0)
+  })
+  it('builds speed through a full carve, diagonal stick input and a tuck', () => {
+    const board = setup()
+    for (const input of [
+      { push: 1, steer: 1 },
+      { push: Math.SQRT1_2, steer: -Math.SQRT1_2 },
+      { push: 1, tuck: true },
+    ]) {
+      board.reset()
+      let top = 0
+      for (let i = 0; i < 360; i++) top = Math.max(top, board.advance(1 / 120, input).speed)
+      expect(top).toBeLessThanOrEqual(defaults.pushSpeed)
+      expect(board.state.speed).toBeGreaterThan(8)
+      if (input.steer) expect(board.state.heading * Math.sign(input.steer)).toBeGreaterThan(Math.PI)
+    }
+    board.configure({ pushSpeed: 8.25 })
+    board.reset()
+    for (let i = 0; i < 360; i++)
+      expect(board.advance(1 / 120, { push: 1 }).speed).toBeLessThanOrEqual(8.25)
+  })
+  it('can steer at speed and tighten the turn with grip', () => {
+    const board = setup()
+    function carve(grip: number) {
+      board.configure({ grip })
+      board.reset()
+      run(board, 3, { push: 1 })
+      return run(board, 0.5, { push: 1, steer: 1 }).heading
+    }
+    const angle = carve(defaults.grip)
+    expect(angle).toBeGreaterThan(0.7)
+    expect(carve(10.6)).toBeLessThan(angle * 0.8)
   })
   it('mirrors left and right turns, then releases steering pressure', () => {
     const left = setup(),
@@ -197,6 +229,38 @@ describe('Skateboard', () => {
     expect(skater.state.position.z).toBeLessThan(-15)
     expect(skater.state.grounded).toBe(true)
     expect(skater.state.position.y).toBeCloseTo(0)
+  })
+  it('follows a rollback down a bank, then keeps looking downhill on the next push', () => {
+    const board = setup(true)
+    const chase = createSkateChase()
+    let uphill = 0,
+      downhill = 0
+    for (let i = 0; i < 240; i++) {
+      const state = board.advance(1 / 60, { push: i < 60 ? 1 : 0 })
+      const previous = chase.heading
+      const heading = chase.follow(1 / 60, state)
+      expect(Math.abs(heading - previous)).toBeLessThan(0.12)
+      if (state.velocity.z < 0) {
+        uphill = Math.max(uphill, state.position.y)
+        expect(heading).toBeCloseTo(0)
+      }
+      if (state.velocity.z > 0) downhill = Math.max(downhill, Math.abs(heading))
+    }
+    expect(uphill).toBeGreaterThan(0.25)
+    expect(downhill).toBeCloseTo(Math.PI, 2)
+    expect(board.state.heading).toBeCloseTo(0)
+    let facing = 0
+    for (let i = 0; i < 60; i++) {
+      const state = board.advance(1 / 60, { push: 1 })
+      expect(Math.abs(chase.follow(1 / 60, state))).toBeCloseTo(Math.PI, 2)
+      const next = state.heading - state.motion.revert
+      expect(Math.abs(next - facing)).toBeLessThan(0.3)
+      if (state.motion.revert) expect(state.motion.planted).toBe(false)
+      facing = next
+    }
+    expect(facing).toBeCloseTo(Math.PI)
+    expect(board.state.heading).toBeCloseTo(Math.PI)
+    expect(board.state.velocity.z).toBeGreaterThan(4)
   })
   it('turns away from a solid ramp back without passing through', () => {
     const skater = setup()

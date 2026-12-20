@@ -136,6 +136,69 @@ it('plants a kick, the middle or a single truck on the rail and keeps both boots
   }
 })
 
+it.each(['simple', 'stylized'] as const)('spins only the %s deck between two rail poses', (profile) => {
+  const world = new RAPIER.World({ x: 0, y: -14, z: 0 })
+  const board = createSkateboard(world)
+  const rider = createRider(profile)
+  const deck = rider.root.getObjectByName('Board')!
+  const stance = rider.root.getObjectByName('Stance')!
+  const { motion } = board.state
+  const foot = (label: string) =>
+    rider.skeleton?.getBoneByName('foot_' + label.toLowerCase()) ??
+    rider.root.getObjectByName(label + ' foot')!
+  const local = (label: string) => stance.worldToLocal(foot(label).getWorldPosition(new Vector3()))
+  try {
+    board.state.normal.set(0.13, 1, 0).normalize()
+    board.state.heading = 2.4
+    motion.railPivot = -0.4
+    motion.bend = 0.75
+    for (const aerial of ['Kickflip', 'Heelflip', 'Shove-it'] as const) {
+      motion.aerial = aerial
+      const shove = aerial === 'Shove-it'
+      const axis = shove ? new Vector3(0, 1, 0) : new Vector3(0, 0, 1)
+      let turn = 0
+      const last = new Vector3(1, 0, 0)
+      for (let i = 0; i <= 40; i++) {
+        const t = (motion.aerialProgress = i / 40)
+        motion.noseSlide = Math.max(0, 1 - 4 * t) - Math.max(0, 4 * t - 3)
+        motion.railWeight = Math.abs(motion.noseSlide)
+        motion.nose = 0.38 * Math.sin(2 * Math.PI * t) - 0.206 * motion.railWeight
+        rider.pose(board.state)
+        const relative = stance.quaternion.clone().invert().multiply(deck.quaternion)
+        const across = new Vector3(1, 0, 0).applyQuaternion(relative)
+        turn += Math.atan2(axis.dot(last.clone().cross(across)), last.dot(across))
+        last.copy(across)
+        const center = stance.worldToLocal(deck.localToWorld(new Vector3(0, 0.085, 0)))
+        expect(center.distanceTo(new Vector3(0, 0.085, 0))).toBeLessThan(1e-7)
+        for (const label of ['Rear', 'Front']) {
+          if (rider.skeleton) expect(foot(label).position.length()).toBeCloseTo(0.416, 7)
+          if (t >= 0.25 && t <= 0.75) expect(local(label).y).toBeGreaterThan(0.39)
+        }
+        if (i === 10) {
+          const direction = aerial === 'Kickflip' ? -1 : 1
+          expect(local(shove ? 'Rear' : 'Front').x * direction).toBeGreaterThan(0.14)
+        }
+        if (i === 0 || i === 40) {
+          expect(local('Front').y).toBeCloseTo(0.207, 6)
+          expect(local('Rear').y).toBeCloseTo(0.186, 6)
+        }
+      }
+      expect(turn / Math.PI).toBeCloseTo(shove ? 1 : aerial === 'Kickflip' ? 2 : -2, 6)
+    }
+    motion.aerialProgress = NaN
+    expect(() => rider.pose(board.state)).toThrow(/aerial progress/)
+    board.reset()
+    rider.pose(board.state)
+    expect(motion.aerial).toBeUndefined()
+    expect(motion.aerialProgress).toBeUndefined()
+    expect(deck.position.length()).toBe(0)
+  } finally {
+    rider.dispose()
+    board.dispose()
+    world.free()
+  }
+})
+
 it('keeps the original front pivot by default and drops external contacts when skating resumes', () => {
   const world = new RAPIER.World({ x: 0, y: -14, z: 0 })
   const board = createSkateboard(world)

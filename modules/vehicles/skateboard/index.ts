@@ -1,6 +1,9 @@
 import RAPIER from '@dimforge/rapier3d-compat'
 import { Vector3 } from 'three'
 import { createMotion, plantStart } from './motion'
+import { createAerials, type Aerial } from './aerial'
+
+export { flipFor, type Aerial } from './aerial'
 
 /** SI units. Heading is right-positive in radians, with zero facing -Z. */
 export interface SkateInput {
@@ -10,13 +13,15 @@ export interface SkateInput {
   tuck?: boolean
   /** Hold to charge. Release on the ground to pop. */
   ollie?: boolean
+  /** Send on press to select the next pop or flick during early flight. */
+  flip?: Aerial
 }
 
 export const defaults = {
-  pushSpeed: 8.25,
+  pushSpeed: 9,
   pushImpulse: 2.48,
   braking: 10,
-  grip: 10.6,
+  grip: 13.8,
   ollieSpeed: 5.32,
 }
 
@@ -58,8 +63,11 @@ export function createSkateboard(world: RAPIER.World, options: Partial<SkateSett
   let strokeTime = 0
   let ready = true
   let held = false
+  let bufferedOllie = false
   const motion = createMotion(dt, tickDuration, gravity)
+  const air = createAerials(motion.pose, dt)
   const state = {
+    air: air.state,
     motion: motion.pose,
     position,
     velocity,
@@ -116,7 +124,8 @@ export function createSkateboard(world: RAPIER.World, options: Partial<SkateSett
     })
     pressure = strokeTime = remainder = 0
     motion.reset()
-    held = false
+    air.reset()
+    held = bufferedOllie = false
     ready = true
     stroke = -1
   }
@@ -124,7 +133,7 @@ export function createSkateboard(world: RAPIER.World, options: Partial<SkateSett
   // Integrate the part of a single foot stroke that intersects this tick.
   // At higher speeds the same kick is delivered in less ground contact time.
   function kick(speed: number, push: number, braking: boolean) {
-    if (speed < config.pushSpeed * (7.3 / 8.25)) ready = true
+    if (speed < config.pushSpeed * (8 / 9)) ready = true
     if (braking || speed >= config.pushSpeed || !state.grounded) {
       stroke = -1
       if (speed >= config.pushSpeed) ready = false
@@ -152,32 +161,39 @@ export function createSkateboard(world: RAPIER.World, options: Partial<SkateSett
     held = ollie
     if (state.grounded) {
       if (ollie) state.charge = clamp(state.charge + dt / 0.46)
-      const low = ollie ? 0.48 + state.charge * 0.52 : tuck ? 0.84 : 0
+      // Rise slightly to kick while tucked, then settle back over the trucks.
+      const tuckLevel = stroke < 0 ? 0.84 : 0.55
+      const low = ollie ? 0.48 + state.charge * 0.52 : tuck ? tuckLevel : 0
       state.crouch = approach(state.crouch, low, 14)
       const fast = smooth((state.speed - 2) / 6)
       const stick = clamp((Math.abs(steer) - 0.06) / 0.94)
-      const target = Math.sign(steer) * stick * (0.66 + 0.34 * stick * stick)
-      pressure = approach(pressure, target, Math.abs(target) < Math.abs(pressure) ? 24 : 17 - 7.5 * fast)
+      const target = Math.sign(steer) * stick * (0.78 + 0.22 * stick * stick)
+      pressure = approach(pressure, target, Math.abs(target) < Math.abs(pressure) ? 26 : 20 - 5 * fast)
       const grip = config.grip + 2.8 * state.crouch
-      const turn = pressure * Math.min(0.57 * state.speed, 2.5, grip / Math.max(0.1, state.speed))
+      const turn = pressure * Math.min(0.68 * state.speed, 2.75, grip / Math.max(0.1, state.speed))
       state.heading += turn * dt
       state.lean = approach(state.lean, clamp((turn * state.speed) / 11.8, -1, 1), 17)
       travel.set(Math.sin(state.heading), 0, -Math.cos(state.heading)).projectOnPlane(normal).normalize()
       let speed = velocity.dot(travel)
       if (push && speed < -0.5 && normal.y > 0.975) {
-        state.heading += Math.PI
+        // Keep coasting downhill through a short sliding turn. Reorient
+        // steering immediately, with both feet on the deck until it settles.
+        const angle = steer < 0 ? -Math.PI : Math.PI
+        state.heading += angle
+        motion.revert(angle)
         travel.negate()
         speed = -speed
       }
-      const carving = state.speed > 3.7 && Math.abs(state.lean) > 0.42
-      const drive = carving || (tuck && state.speed > 2) ? 0 : push
-      const impulse = kick(speed, drive, brake > 0 || ollie || pop)
+      // A diagonal stick should still build speed through a sustained carve.
+      const impulse = kick(speed, push, brake > 0 || ollie || pop || !!motion.pose.revert)
       speed += impulse - gravity * travel.y * dt
-      const drag = 0.72 - 0.3 * state.crouch * fast + 0.31 * state.lean ** 2
+      const drag = 0.72 - 0.3 * state.crouch * fast + 0.14 * state.lean ** 2
       speed -= Math.sign(speed) * Math.min(Math.abs(speed), (brake * config.braking + drag) * dt)
       velocity.copy(travel).multiplyScalar(clamp(speed, -10, 17))
       if (pop) {
-        velocity.addScaledVector(normal, 3.1 + state.charge * (config.ollieSpeed - 3.1))
+        const lift = 3.1 + state.charge * (config.ollieSpeed - 3.1)
+        velocity.addScaledVector(normal, lift)
+        air.launch((2 * lift) / (gravity * normal.y))
         state.grounded = false
         state.charge = 0
       }
@@ -237,6 +253,8 @@ export function createSkateboard(world: RAPIER.World, options: Partial<SkateSett
     }
     state.speed = Math.hypot(velocity.x, velocity.z)
     motion.step(state, stroke, strokeTime, pop, touchdown)
+    if (touchdown >= 0) air.land()
+    else if (!state.grounded) air.step()
   }
 
   function advance(elapsed: number, input: SkateInput = {}) {
@@ -249,10 +267,13 @@ export function createSkateboard(world: RAPIER.World, options: Partial<SkateSett
       typeof tuck !== 'boolean'
     )
       throw new TypeError('Invalid skate input')
+    if (input.flip !== undefined) air.select(input.flip)
+    bufferedOllie ||= ollie
     const controls = { push: clamp(push), brake: clamp(brake), steer: clamp(steer, -1, 1), ollie, tuck }
     remainder += Math.min(elapsed, 0.25)
     while (remainder + 1e-12 >= dt) {
-      step(controls)
+      step(bufferedOllie && !ollie ? { ...controls, ollie: true } : controls)
+      bufferedOllie = false
       remainder -= dt
     }
     return state
@@ -262,12 +283,15 @@ export function createSkateboard(world: RAPIER.World, options: Partial<SkateSett
   function releaseSupport(pop = false) {
     checkActive()
     if (typeof pop !== 'boolean') throw new TypeError('Expected a pop flag')
-    held = false
+    held = bufferedOllie = false
     stroke = -1
     pressure = state.pushPhase = state.charge = state.airTime = 0
     state.grounded = false
     state.speed = Math.hypot(velocity.x, velocity.z)
-    motion.release(pop ? Math.max(0, velocity.dot(normal)) : 0)
+    const lift = pop ? Math.max(0, velocity.dot(normal)) : 0
+    motion.release(lift)
+    if (pop) air.launch((2 * lift) / (gravity * normal.y))
+    else air.land()
   }
   configure(options)
   reset()
@@ -276,6 +300,7 @@ export function createSkateboard(world: RAPIER.World, options: Partial<SkateSett
     reset,
     configure,
     releaseSupport,
+    air,
     advance,
     dispose() {
       disposed = true

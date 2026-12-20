@@ -2,12 +2,23 @@
   "schemaVersion": 1,
   "id": "skateboard",
   "name": "Skateboard",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "category": "vehicles",
   "capability": "skateboard",
   "visualProfiles": ["3d-stylized", "3d-simple"],
-  "tags": ["skating", "rapier", "ollie", "ramps", "procedural animation", "inverse kinematics", "skinning"],
-  "description": "Push, carve and pop ollies. Switch between a red panda on the coast and a city skater mid-ride.",
+  "tags": [
+    "skating",
+    "rapier",
+    "ollie",
+    "kickflip",
+    "heelflip",
+    "shove-it",
+    "ramps",
+    "procedural animation",
+    "inverse kinematics",
+    "skinning"
+  ],
+  "description": "Carve up a bank and pop a kickflip, heelflip or shove-it. Switch between a red panda and a city skater mid-ride.",
   "author": "Open Mechanics Contributors",
   "contributors": [],
   "license": "MIT",
@@ -23,7 +34,9 @@
   "inputs": ["keyboard", "mouse", "gamepad", "touch"],
   "api": [
     "createSkateboard(world, settings?)",
-    "board.advance(seconds, { push, brake, steer, tuck, ollie })",
+    "board.advance(seconds, { push, brake, steer, tuck, ollie, flip })",
+    "flipFor(x) maps left, neutral and right to Heelflip, Kickflip and Shove-it. Pass flip once on press.",
+    "createSkateChase() from ./chase provides follow(seconds, board.state, orbit?) and reset()",
     "board.configure(settings)",
     "board.releaseSupport(pop = false) starts free flight from the current position and velocity after an external constraint",
     "board.reset({ x, y, z, heading }?)",
@@ -42,7 +55,7 @@
       "min": 4,
       "max": 12,
       "step": 0.05,
-      "default": 8.25
+      "default": 9
     },
     "pushImpulse": {
       "type": "number",
@@ -69,7 +82,7 @@
       "min": 6,
       "max": 15,
       "step": 0.1,
-      "default": 10.6
+      "default": 13.8
     },
     "ollieSpeed": {
       "type": "number",
@@ -95,6 +108,7 @@
     "state.crouch",
     "state.pushPhase",
     "state.airTime",
+    "state.air (queued, active, landed, count) and state.motion.aerial with aerialProgress from 0 to 1",
     "state.motion (phase, planted, weight, reach, sweep, heel, nose, tuck, spread, impact, bend)",
     "rider.root (Three.js Group)",
     "rider.skeleton (Three.js Skeleton for Stylized, undefined for Simple)",
@@ -106,13 +120,14 @@
     "A / D": "Carve",
     "S": "Brake",
     "Space": "Hold and release to ollie",
+    "F / Flip": "Tap before releasing Ollie or just after takeoff. Neutral does a kickflip. Hold left for a heelflip or right for a shove-it. On a gamepad use □ / X.",
     "Shift": "Tuck",
-    "Drag": "Orbit camera",
+    "Drag": "Orbit the camera. Follow turns with sustained backward travel.",
     "Debug": "In 3D Stylized, drag either paw ring or focus it and use the arrow keys. Release to return to the riding pose."
   },
   "limitations": [
     "Static skateable surfaces only. Ray probes approximate board clearance and can miss narrow or overhanging geometry.",
-    "Street skating only. No grinds, full vert, tricks or ragdoll crashes. A blocked approach redirects the rider.",
+    "One procedural trick per ollie. Board spins do not simulate individual wheel or foot collisions. For grinds and falls use Rail Grinding.",
     "The internal 120 Hz clock drops frame time above 250 ms.",
     "The optional rider has fixed proportions. Foot contact is approximate on curves and uneven terrain.",
     "Hand targets respect arm length. They do not resolve body collisions, finger poses or grip orientation."

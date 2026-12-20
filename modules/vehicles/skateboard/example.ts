@@ -13,10 +13,14 @@ const rider = createRider('stylized')
 scene.add(rider.root)
 // Optional reach target in metres relative to rider.root. Omit it to resume arm swing.
 const reach = { frontHand: new Vector3(-0.35, 1.29, -0.42) }
-for (let frame = 0; frame < 120; frame++) {
-  const state = board.advance(1 / 60, { push: frame < 80 ? 1 : 0, ollie: frame >= 80 && frame < 110 })
+for (let frame = 0; frame < 160; frame++) {
+  const state = board.advance(1 / 60, {
+    push: frame < 80 ? 1 : 0,
+    ollie: frame >= 80 && frame < 110,
+    flip: frame === 100 ? 'Kickflip' : undefined,
+  })
   rider.pose(state, frame < 18 ? reach : undefined) // Render after posing.
-  if (frame === 119) console.log(state.position, state.motion.phase)
+  if (frame === 159) console.log(state.position, state.air.landed)
 }
 rider.dispose()
 board.dispose()

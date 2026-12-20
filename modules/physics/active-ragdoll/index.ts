@@ -33,8 +33,7 @@ export function createActiveRagdoll(
   if (!skeleton || !deck || !skeleton.getBoneByName('hand_front'))
     throw new Error("Active Ragdoll requires createRider('stylized')")
   const character = skeleton.bones
-  // The riding rig writes pitch and roll but assumes a fixed local deck origin.
-  // Only the ragdoll gives the board independent translation.
+  // Save the resting deck origin before either a spin or a fall offsets it.
   const deckOrigin = deck.position.clone()
   const deckFrom = new Vector3()
   const footing = createFooting(skeleton)

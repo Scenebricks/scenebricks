@@ -4,11 +4,12 @@ import { createInput } from '../../../packages/core/input'
 import { disposeScene, fit } from '../../../apps/playground/art'
 import { touch } from '../../../apps/playground/touch'
 import type { Mount, VisualProfile } from '../../../apps/playground/types'
-import { createSkateboard } from './index'
+import { createSkateboard, flipFor } from './index'
 import { park } from './demo/park'
 import { createRider } from './rider'
 import { createOllieReplay } from './demo/replay'
 import { inspectRig } from './demo/rigView'
+import { createSkateChase } from './chase'
 
 const mount: Mount = async ({ canvas, overlay, config, capture, frame, visualProfile }) => {
   await RAPIER.init()
@@ -28,8 +29,17 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame, visualPro
   const board = createSkateboard(world, config.skateboard)
   const replay = createOllieReplay(board)
   const { state } = board
-  const input = createInput(canvas)
-  if (!capture) touch(overlay, input, config, { jump: 'Ollie', sprint: 'Tuck' })
+  const input = createInput(canvas, { flip: ['KeyF'] })
+  const badge = document.createElement('div')
+  if (!capture) {
+    touch(overlay, input, config, { jump: 'Ollie', sprint: 'Tuck', flip: 'Flip' })
+    badge.style.cssText = `position:absolute;top:max(12px,env(safe-area-inset-top));left:50%;
+      translate:-50% 0;padding:8px 13px;border:1px solid #fff3;border-radius:12px;
+      background:rgba(9,25,40,.91);color:#85ffda;font:650 12px system-ui;
+      white-space:nowrap;pointer-events:none;user-select:none;-webkit-user-select:none`
+    badge.hidden = true
+    overlay.append(badge)
+  }
   const camera = new T.PerspectiveCamera(49, 1, 0.045, 245)
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: capture })
   renderer.shadowMap.enabled = true
@@ -59,16 +69,18 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame, visualPro
     offset = new T.Vector3()
   const ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 })
   const touchScreen = matchMedia('(any-pointer: coarse)')
-  let heading = 0,
-    tracking = 0
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  const chase = createSkateChase()
+  let tracking = 0
   function follow(dt: number) {
-    const delta = state.heading - heading
-    heading += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-dt * 7))
+    const heading = chase.follow(dt, state, debug || replay.status !== 'idle' ? undefined : input)
     // Ease back to chase view after the shot or when the player takes over.
     if (replay.status !== 'running') tracking = Math.max(0, tracking - dt)
     const shot = T.MathUtils.smoothstep(tracking, 0, 1)
-    const yaw = heading - input.yaw + T.MathUtils.lerp(-0.53 / (1 + state.speed * 0.39), 2.02, shot)
-    const pitch = T.MathUtils.clamp(input.pitch - shot * 0.18, 0.035, 1.22)
+    const aerial = reduced.matches ? 0 : chase.aerial
+    const trail = -0.53 / (1 + state.speed * 0.45) + state.lean * 0.1 - aerial * 0.23
+    const yaw = heading - input.yaw + T.MathUtils.lerp(trail, 2.02, shot)
+    const pitch = T.MathUtils.clamp(input.pitch - shot * 0.18 + aerial * 0.08, 0.035, 1.22)
     // Leave room below the deck for thumb controls and either arm in portrait.
     const compact = touchScreen.matches && canvas.clientHeight < 500
     const close = Math.max((compact ? 3.25 : 2.72) + p.y * 0.23, 2.16 / camera.aspect)
@@ -87,7 +99,8 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame, visualPro
   function recenter() {
     inspector?.clear()
     input.clear()
-    input.yaw = heading = 0
+    chase.reset()
+    input.yaw = 0
     input.pitch = 0.26
   }
   function reset() {
@@ -111,11 +124,15 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame, visualPro
     last = performance.now(),
     lastPhase = state.motion.phase,
     lastReplay = replay.status
+  let showLanding = 0
   function render(now: number) {
     const dt = T.MathUtils.clamp((now - last) / 1000, 0, 0.1)
     last = now
     if (!capture) {
       const inputFrame = input.sample(dt)
+      const { air } = state
+      const before = air.active ?? air.queued
+      const landed = air.count
       if (
         inputFrame.z ||
         inputFrame.x ||
@@ -126,6 +143,7 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame, visualPro
       ) {
         replay.stop()
       }
+      if (inputFrame.flip) board.air.select(flipFor(inputFrame.flipX))
       if (replay.status === 'running') replay.advance(dt)
       else {
         board.advance(dt, {
@@ -137,6 +155,24 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame, visualPro
         })
       }
       if (p.y < -4 || Math.abs(p.x) > 18 || Math.abs(p.z) > 24) reset()
+      if (before !== (air.active ?? air.queued) || landed !== air.count) changed = true
+      showLanding = landed !== air.count ? 1.4 : Math.max(0, showLanding - dt)
+      const action = touchScreen.matches ? 'Ollie' : 'Space'
+      const message =
+        air.active ??
+        (air.queued
+          ? air.queued +
+            ' · ' +
+            (replay.status === 'running' ? 'Ready' : state.charge ? 'Release' : action)
+          : air.landed && showLanding
+            ? air.landed + ' · Landed'
+            : state.charge
+              ? (touchScreen.matches ? 'Flip' : 'F') + ' · ← Heel  /  Kick  /  Shove →'
+              : '')
+      if (badge.textContent !== message) {
+        badge.hidden = !message
+        badge.textContent = message
+      }
       follow(dt)
     }
     elapsed += dt
@@ -161,12 +197,14 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame, visualPro
     },
     replayPreview: {
       label: 'Play ollie',
-      title: 'Watch a slow-motion ollie at 0.6× speed. Move or drag to take over.',
+      title: 'Watch an ollie at 0.6× speed. Press Flip during the approach to add a trick.',
     },
     replay() {
       recenter()
       tracking = 1
+      const opening = state.air.queued
       replay.start()
+      if (opening) board.air.select(opening)
     },
     configure(c) {
       board.configure(c.skateboard)
@@ -183,8 +221,13 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame, visualPro
         colliders: world.colliders.len(),
         replay: replay.status,
         phase: state.motion.phase,
+        flip: state.air.active,
+        queuedFlip: state.air.queued,
+        landedFlip: state.air.landed,
+        flips: state.air.count,
         mode: !state.grounded ? 'air' : state.charge ? 'charge' : state.speed > 0.1 ? 'rolling' : 'idle',
         speed: +state.speed.toFixed(2),
+        cameraHeading: +Math.atan2(-offset.x, offset.z).toFixed(3),
         x: +p.x.toFixed(2),
         y: +p.y.toFixed(2),
         z: +p.z.toFixed(2),

@@ -25,13 +25,15 @@ const indigo = '#354570',
 export function createRider(profile: 'simple' | 'stylized' = 'simple') {
   const root = new T.Group(),
     deck = new T.Group(),
+    stance = new T.Group(),
     hips = new T.Group(),
     head = new T.Group()
   root.name = 'Skater'
   deck.name = 'Board'
+  stance.name = 'Stance'
   hips.name = 'Hips'
   head.name = 'Helmet'
-  root.add(deck, hips)
+  root.add(deck, stance, hips)
   hips.add(head)
 
   function mesh(
@@ -124,6 +126,34 @@ export function createRider(profile: 'simple' | 'stylized' = 'simple') {
     support.truck = z !== 0 && !support.kick ? weight : 0
     support.center = z === 0 && m.noseSlide ? weight : 0
   }
+  // The soles follow the unspun ollie frame. Only the deck rotates around
+  // its center, leaving a short window on either end to pop and catch it.
+  const { smoothstep } = T.MathUtils
+  let lift = 0,
+    flick = 0
+  function poseDeck(m: Controls['motion'], lean: number) {
+    const t = m.aerial ? (m.aerialProgress ?? 0) : 0
+    if (!Number.isFinite(t) || t < 0 || t > 1) throw RangeError('Expected aerial progress from 0 to 1')
+    lift = smoothstep(t, 0, 0.26) * (1 - smoothstep(t, 0.73, 0.96))
+    flick = smoothstep(t, 0, 0.23) * (1 - smoothstep(t, 0.23, 0.73))
+    stance.rotation.set(m.nose * (1 - 0.62 * lift), 0, -0.042 * lean)
+    deck.quaternion.copy(stance.quaternion)
+    deck.position.set(0, 0, 0)
+    const turn = Math.PI * smoothstep(t, 0.12, 0.88)
+    if (m.aerial === 'Shove-it') deck.rotateY(turn)
+    else if (m.aerial) {
+      deck.rotateZ(m.aerial === 'Kickflip' ? 2 * turn : -2 * turn)
+      // Roll around the maple, 85 mm above the wheel contact plane.
+      deck.position
+        .copy(up)
+        .applyQuaternion(stance.quaternion)
+        .sub(dir.copy(up).applyQuaternion(deck.quaternion))
+        .multiplyScalar(0.085)
+    }
+    // Keep the same end leading on the next frame, including custom decks
+    // with asymmetric graphics. Flick direction stays relative to the feet.
+    if (m.deckReversed) deck.rotateY(Math.PI)
+  }
   // The groups are construction frames for the panda and rigid pieces for Simple.
   function segment(color: string, width: number, depth: number, model?: T.Group) {
     const piece = model ?? box(root, color, 0, 0, 0, width, 0.34, depth, 0.069)
@@ -137,7 +167,7 @@ export function createRider(profile: 'simple' | 'stylized' = 'simple') {
   }
   const limbs = [-1, 1].map((s) => {
     const foot = new T.Group()
-    deck.add(foot)
+    stance.add(foot)
     const parts = panda?.limb(foot, s)
     if (!parts) {
       box(head, orange, s * 0.19, -0.03, 0, 0.059, 0.146, 0.137)
@@ -192,7 +222,7 @@ export function createRider(profile: 'simple' | 'stylized' = 'simple') {
         // 65 mm of lift. Even a slight carve can sink the toe at this point.
         const level = m.planted ? 1 : reach * (1 - T.MathUtils.smoothstep(heel, 0, 0.065))
         if (level > 0 && state.lean !== 0) {
-          dirRotation.setFromAxisAngle(forward, deck.rotation.z * level)
+          dirRotation.setFromAxisAngle(forward, stance.rotation.z * level)
           foot.position.applyQuaternion(dirRotation)
           foot.quaternion.premultiply(dirRotation)
         }
@@ -202,7 +232,22 @@ export function createRider(profile: 'simple' | 'stylized' = 'simple') {
           T.MathUtils.smoothstep(state.speed, 4.6, 8) * T.MathUtils.smoothstep(slide, 0.025, 0.3)
         if (!m.planted) foot.rotateX(-(1.36 + 1.3 * trailing) * heel)
       }
-      ankle.copy(foot.position).applyQuaternion(deck.quaternion)
+      if (m.aerial) {
+        // Front toe or heel flicks off the edge. For a shove, scoop the tail
+        // sideways with the rear foot while the leading boot lifts clear.
+        const shove = m.aerial === 'Shove-it'
+        foot.position.y += (rear ? 0.235 : 0.25) * lift
+        foot.position.z += s * (rear ? 0.03 : 0.12) * flick
+        if (rear) {
+          foot.position.x += (shove ? 0.18 : 0.025) * flick
+          foot.rotateX((shove ? -0.31 : -0.08) * flick)
+        } else {
+          const side = m.aerial === 'Heelflip' ? 1 : -1
+          foot.position.x += (shove ? -0.05 : 0.18 * side) * flick
+          foot.rotateX((shove ? 0.05 : 0.28 * side) * flick)
+        }
+      }
+      ankle.copy(foot.position).applyQuaternion(stance.quaternion)
       hip.set(-s * 0.125, 0, 0).applyQuaternion(hips.quaternion)
       // At the fastest push settings the returning leg can out-reach a
       // stationary pelvis, even at ankle height. Follow it in the surface plane
@@ -271,7 +316,7 @@ export function createRider(profile: 'simple' | 'stylized' = 'simple') {
   function controls(state: Controls, targets?: RiderTargets) {
     const { motion: m, lean } = state
     supportAt(m)
-    deck.rotation.set(m.nose, 0, -0.042 * lean)
+    poseDeck(m, lean)
     // Settle over the loaded end. On a boardslide, stay low with weight
     // between the trucks and open the shoulders toward the line of travel.
     const low = m.bend
@@ -280,7 +325,7 @@ export function createRider(profile: 'simple' | 'stylized' = 'simple') {
     const free = 1 - kick - truck - center
     hips.position.set(
       0.042 + lean * 0.214 + 0.063 * low - 0.09 * m.weight,
-      0.964 - low * 0.344 - 0.045 * center,
+      0.964 - low * 0.344 - 0.045 * center + 0.13 * lift,
       free * (-0.144 * m.weight - m.nose * 0.172) +
         kick * (side * 0.277 + m.nose * 0.32) +
         truck * (side * 0.17 + m.nose * 0.22) +
@@ -291,12 +336,16 @@ export function createRider(profile: 'simple' | 'stylized' = 'simple') {
         kick * (side * 0.12 + m.nose * 0.56) +
         truck * (side * 0.053 + m.nose * 0.44) +
         center * m.nose * 0.37,
-      1.22 - 0.22 * low - 0.35 * m.weight + 0.13 * center * m.noseSlide,
+      1.22 -
+        0.22 * low -
+        0.35 * m.weight +
+        0.13 * center * m.noseSlide -
+        (m.aerial === 'Shove-it' ? 0.16 * flick : 0),
       -lean * 0.32 + 0.38 * low + 0.025,
       'ZXY',
     )
     head.rotation.set(
-      0.025 - low * 0.22 + 0.21 * m.weight,
+      0.025 - low * 0.22 + 0.21 * m.weight - 0.22 * lift,
       -1.04 + 0.39 * low + m.weight * 0.31 + 0.47 * m.noseSlide,
       lean * 0.1,
     )
@@ -309,7 +358,7 @@ export function createRider(profile: 'simple' | 'stylized' = 'simple') {
   // Always bind in the same local rest stance, even when switching looks in midair.
   const rest = { lean: 0, speed: 0, airTime: 0, motion: restMotion() }
   controls(rest)
-  const rig = panda ? bindPanda(root, hips, head, deck, panda, limbs) : undefined
+  const rig = panda ? bindPanda(root, hips, head, stance, panda, limbs) : undefined
   const contact = new T.Vector3()
   function pose(state: State, targets?: RiderTargets) {
     if (disposed) throw new Error('Rider disposed')
@@ -317,13 +366,13 @@ export function createRider(profile: 'simple' | 'stylized' = 'simple') {
     root.position.copy(state.position)
     root.quaternion
       .copy(pitch.setFromUnitVectors(up, state.normal))
-      .multiply(spin.setFromAxisAngle(up, -state.heading - turn * Math.PI * 0.5))
+      .multiply(spin.setFromAxisAngle(up, state.motion.revert - state.heading - turn * Math.PI * 0.5))
     controls(state, targets)
     if (support.weight) {
       // Local underside of each deck feature. Keep that point on the bar
       // while the board tilts. The simulation origin follows the hanger plane.
       const height = support.kick ? 0.1 : support.center ? 0.075 : 0.0335
-      contact.set(0, height, support.z).applyQuaternion(deck.quaternion)
+      contact.set(0, height, support.z).applyQuaternion(stance.quaternion)
       contact.y -= 0.0335
       root.position.addScaledVector(contact.applyQuaternion(root.quaternion), -support.weight)
     }

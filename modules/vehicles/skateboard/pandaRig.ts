@@ -25,7 +25,7 @@ export function bindPanda(
   root: T.Group,
   hips: T.Group,
   head: T.Group,
-  board: T.Group,
+  stance: T.Group,
   panda: Panda,
   limbs: Limb[],
 ) {
@@ -121,8 +121,8 @@ export function bindPanda(
       thigh.set(limb.hip, parts.thigh.quaternion)
       shin.set(limb.knee, parts.shin.quaternion)
       foot.set(
-        p.copy(limb.foot.position).applyQuaternion(board.quaternion),
-        q.multiplyQuaternions(board.quaternion, limb.foot.quaternion),
+        p.copy(limb.foot.position).applyQuaternion(stance.quaternion),
+        q.multiplyQuaternions(stance.quaternion, limb.foot.quaternion),
       )
       pad.set(parts.kneePad.position, parts.kneePad.quaternion)
     }
