@@ -93,9 +93,9 @@ export function createRailGrind(
   rails: readonly Rail[],
   options: Partial<GrindSettings> = {},
 ) {
-  if (typeof board.releaseSupport !== 'function' || !('railPivot' in board.state.motion))
+  if (!board.air || typeof board.releaseSupport !== 'function' || !('railPivot' in board.state.motion))
     throw Error(
-      'Rail Grinding needs Skateboard with railPivot support. Install all three modules from the same Git revision.',
+      'Rail Grinding needs Skateboard with railPivot and aerial support. Install all three modules from the same Git revision.',
     )
   const tracks = prepareRails(rails)
   const probe = createProbe(tracks)
@@ -243,22 +243,22 @@ export function createRailGrind(
     if (!moves[state.trick].across) return 0
     return state.noseSide === 'Right' ? 1 : -1
   }
+  function contactTime() {
+    return state.targetRailId
+      ? magnet.remaining
+      : probe.approach(position, velocity, settings.catchRadius, skipped, dt, linking)
+  }
   function poseFlight() {
     if (state.phase !== 'ride' || sample.grounded || !sample.airTime) return
     // Unwind a pop, then set up the selected side again only when a catch
     // is predicted. Air styling never rotates the simulation trajectory.
-    const from = releaseTurn || releasePivot ? 1 - MathUtils.smoothstep(sample.airTime, 0, 0.18) : 0
+    const spin = sample.air.active
+    const from =
+      releaseTurn || releasePivot ? 1 - MathUtils.smoothstep(sample.airTime, 0, spin ? 0.115 : 0.18) : 0
     const next = moves[state.trick]
     const to =
       (state.armed || state.autoCatch) && (next.across || next.pivot)
-        ? 1 -
-          MathUtils.smoothstep(
-            state.targetRailId
-              ? magnet.remaining
-              : probe.approach(position, velocity, settings.catchRadius, skipped, dt, linking),
-            0,
-            0.24,
-          )
+        ? 1 - MathUtils.smoothstep(contactTime(), 0, spin ? 0.14 : 0.24)
         : 0
     if (!from && !to) return
     const delta = releaseHeading - sample.heading
@@ -431,6 +431,7 @@ export function createRailGrind(
           state.armed,
           ollieFlight,
         )
+      if (sample.air.active) board.air.anticipate(contactTime())
       return
     }
     const guided = state.targetRailId === hit.rail.id
@@ -456,12 +457,13 @@ export function createRailGrind(
     state.phase = 'grind'
     state.armed = selecting = false
     state.exit = null
+    board.air.land()
     sample.crouch = motion.bend
     motion.phase = 'ride'
     motion.nose = motion.tuck = motion.impact = 0
     place(track)
   }
-  function advance(seconds: number, input: GrindInput = {}) {
+  function advance(seconds: number, { flip, ...input }: GrindInput = {}) {
     check()
     if (!Number.isFinite(seconds) || seconds < 0)
       throw RangeError('Expected nonnegative elapsed seconds')
@@ -473,6 +475,9 @@ export function createRailGrind(
       )
     )
       throw TypeError('Invalid rail input')
+    // The board clock pauses on the rail. Sample Flip here once so a
+    // quick tap survives until the next Ollie or Exit, even between ticks.
+    if (flip !== undefined && state.phase !== 'bail') board.air.select(flip)
     // Keep a tap that starts and ends between two 120 Hz steps.
     buffered ||= !!input.ollie
     bufferedExit ||= !!input.exitRail

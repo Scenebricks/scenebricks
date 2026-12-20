@@ -5,6 +5,7 @@ import { disposeScene, fit } from '../../../apps/playground/art'
 import { touch } from '../../../apps/playground/touch'
 import type { Mount } from '../../../apps/playground/types'
 import { park } from '../skateboard/demo/park'
+import { flipFor } from '../skateboard'
 import { createSkatePack } from './pack'
 import { addTrack } from './demo/track'
 import { grindCamera } from './demo/camera'
@@ -51,16 +52,24 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
   const unobserve = fit(canvas, renderer, camera, capture, 2)
-  const input = createInput(canvas, { grind: ['KeyG'], exitRail: ['KeyE'] })
+  const input = createInput(canvas, { grind: ['KeyG'], exitRail: ['KeyE'], flip: ['KeyF'] })
   const untouch = !capture
-    ? touch(overlay, input, config, { jump: 'Ollie', sprint: 'Tuck', grind: 'Grind', exitRail: 'Exit' })
+    ? touch(overlay, input, config, {
+        jump: 'Ollie',
+        sprint: 'Tuck',
+        grind: 'Grind',
+        exitRail: 'Exit',
+        flip: 'Flip',
+      })
     : undefined
   const hud = capture
     ? undefined
-    : grindHud(overlay, (approach, choice) => {
+    : grindHud(overlay, (approach, choice, flip) => {
         recenter()
         canvas.focus({ preventScroll: true })
+        const opening = flip ?? board.state.air.queued
         replay.start(approach, choice)
+        if (opening) board.air.select(opening)
       })
   const view = grindCamera(camera, world, input, board.state, state, fall.state)
   let skeleton: T.SkeletonHelper | undefined
@@ -79,11 +88,12 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
     replay.reset()
   }
   function advance(dt: number) {
-    const { x, z, jump, sprint, grind: select, grindX, grindZ, exitRail } = input.sample(dt)
-    if (!replay.practicing && (x || z || jump || sprint || select || exitRail)) replay.stop()
-    if (replay.status === 'running')
+    const { x, z, jump, sprint, grind: select, grindX, grindZ, exitRail, flip, flipX } = input.sample(dt)
+    if (!replay.practicing && (x || z || jump || sprint || select || exitRail || flip)) replay.stop()
+    if (replay.status === 'running') {
+      if (flip) board.air.select(flipFor(flipX))
       replay.advance(dt, select ? { x: grindX ?? x, z: grindZ ?? z } : undefined)
-    else
+    } else
       pack.advance(dt, {
         push: -z,
         brake: z,
@@ -94,6 +104,7 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
         grindX,
         grindZ,
         exitRail,
+        flip: flip ? flipFor(flipX) : undefined,
       })
     if (p.y < -4 || Math.abs(p.x) > 18 || Math.abs(p.z) > 24) reset()
   }
@@ -106,6 +117,8 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
       target = state.targetRailId,
       armed = state.armed,
       queued = state.queued,
+      aerial = board.state.air.active,
+      nextFlip = board.state.air.queued,
       ready = state.hopReady
     if (!capture) advance(dt)
     elapsed += dt
@@ -122,6 +135,8 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
         target !== state.targetRailId ||
         armed !== state.armed ||
         queued !== state.queued ||
+        aerial !== board.state.air.active ||
+        nextFlip !== board.state.air.queued ||
         ready !== state.hopReady,
     )
     changed = false
@@ -170,6 +185,10 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
         autoCatch: state.autoCatch,
         armed: state.armed,
         queued: state.queued?.trick ?? null,
+        flip: board.state.air.active,
+        queuedFlip: board.state.air.queued,
+        landedFlip: board.state.air.landed,
+        flips: board.state.air.count,
         combo: state.combo,
         comboDistance: +state.comboDistance.toFixed(2),
         grounded: board.state.grounded,
@@ -179,6 +198,7 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
         balance: state.difficulty === 'Ridiculous' ? null : +state.balance.toFixed(3),
         exit: state.exit,
         speed: +board.state.speed.toFixed(2),
+        cameraHeading: +view.heading.toFixed(3),
         fallPhase: fall.state.phase,
         bodyCount: fall.state.bodyCount,
         colliders: world.colliders.len(),

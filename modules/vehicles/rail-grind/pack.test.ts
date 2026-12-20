@@ -40,6 +40,48 @@ it('drives the board, rider and rail through one pack update', () => {
   expect(pack.state).toMatchObject({ phase: 'ride', railId: null, distance: 0, exit: null })
 })
 
+it.each([30, 60, 120, 240])('flips into a slide, switches with a tap and flips out at %i Hz', (hz) => {
+  const { world } = park()
+  const pack = createSkatePack(world, [bar], { grind: { autoCatch: false, difficulty: 'Easy' } })
+  onTestFinished(pack.dispose)
+  pack.reset(start)
+  const { air, motion } = pack.board.state
+  const step = 1 / hz
+  for (let i = 0; i < 2.4 * hz; i++) {
+    pack.advance(step, {
+      push: i < hz ? 1 : 0,
+      ollie: i >= hz && i < hz * 1.5,
+      flip: i === hz ? 'Kickflip' : undefined,
+      grind: i === hz * 1.6,
+      grindX: -1,
+    })
+    if (i === hz * 1.8) expect(motion.aerial).toBe('Kickflip')
+  }
+  expect(pack.state).toMatchObject({ phase: 'grind', trick: 'Noseslide', noseSide: 'Left', combo: 1 })
+  expect(air).toMatchObject({ landed: 'Kickflip', count: 1 })
+  pack.advance(step, { flip: 'Heelflip', grind: true, grindX: 1, grindZ: -1 })
+  pack.advance(step, { ollie: true })
+  for (let i = 0; i < hz * 0.2; i++) pack.advance(step)
+  expect(motion.aerial).toBe('Heelflip')
+  expect(motion.aerialProgress).toBeGreaterThan(0.3)
+  for (let i = 0; i < hz * 0.4; i++) pack.advance(step)
+  expect(pack.state).toMatchObject({ phase: 'grind', trick: 'Boardslide', combo: 2 })
+  expect(air).toMatchObject({ landed: 'Heelflip', count: 2 })
+  pack.advance(step, { exitRail: true, flip: 'Shove-it' })
+  for (let i = 0; i < hz * 0.2; i++) pack.advance(step)
+  expect(motion.aerial).toBe('Shove-it')
+  for (let i = 0; i < hz * 0.6; i++) pack.advance(step)
+  expect(air).toMatchObject({ active: null, landed: 'Shove-it', count: 3 })
+  expect(motion.deckReversed).toBe(true)
+  const nose = new Vector3(0, 0, -1).applyQuaternion(pack.root.getObjectByName('Board')!.quaternion)
+  expect(nose.z).toBeCloseTo(1)
+  expect(pack.state).toMatchObject({ phase: 'ride', railId: null, exit: 'pop' })
+  expect(pack.board.state.grounded).toBe(true)
+  expect(Math.abs(pack.board.state.position.x)).toBeGreaterThan(0.5)
+  pack.reset(start)
+  expect(motion.deckReversed).toBe(false)
+})
+
 it('can skate away after recovery and release an active fall without freeing host resources', () => {
   const { world, floor } = park()
   const scene = new Scene()

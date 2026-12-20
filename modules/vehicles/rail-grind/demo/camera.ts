@@ -2,6 +2,7 @@ import * as T from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
 import type { createInput } from '../../../../packages/core/input'
 import type { createSkateboard } from '../../skateboard'
+import { createSkateChase } from '../../skateboard/chase'
 import type { FallState } from '../../../physics/active-ragdoll'
 import type { GrindState } from '../index'
 import { liftSign, moves } from '../tricks'
@@ -21,8 +22,8 @@ export function grindCamera(
     offset = new T.Vector3()
   const ray = new RAPIER.Ray(target, offset)
   const { smoothstep, lerp, clamp } = T.MathUtils
-  let heading = 0,
-    shot = 0,
+  const chase = createSkateChase()
+  let shot = 0,
     init = true,
     arc = 0,
     approach = 0,
@@ -30,15 +31,14 @@ export function grindCamera(
     side = 0,
     lift = 0
   function reset() {
-    heading = input.yaw = input.pitch = shot = arc = approach = lift = 0
+    chase.reset()
+    input.yaw = input.pitch = shot = arc = approach = lift = 0
     init = true
   }
   function follow(dt: number, preview: number | undefined, capture: boolean) {
     const small = compact.matches && camera.aspect < 1.5
-    // Start behind the chosen approach. Smooth only turns made during the run.
-    if (init) heading = board.heading
-    const delta = board.heading - heading
-    heading += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-dt * 9))
+    const free = preview === undefined && !capture && state.phase === 'ride'
+    const heading = chase.follow(dt, board, free ? input : undefined)
     const blend = init ? 1 : 1 - Math.exp(-dt * 4.5)
     const p = board.position
     const hop = state.exit === 'pop' && !board.grounded
@@ -59,10 +59,14 @@ export function grindCamera(
     // Look just past the raised tail so the contact and deck angle stay readable.
     // Start above the quarter pipe behind the rider and ease down to rail height.
     const bank = smoothstep(p.z, 13.5, 17.5)
-    const yaw = heading - input.yaw + lerp(lerp(manual, orbit, shot), (0.165 + 0.14 * bank) * side, nose)
+    const trail = lerp(lerp(manual, orbit, shot), (0.165 + 0.14 * bank) * side, nose)
+    const carve = smoothstep(board.speed, 0, 5) * (1 - approach) * (1 - shot)
+    const aerial = reduced.matches ? 0 : chase.aerial
+    const reveal = aerial * 0.23 * lerp(1, -1, Math.max(0, -side) * nose)
+    const yaw = heading - input.yaw + lerp(trail, board.lean * 0.1, carve * 0.75) + reveal
     const orbitPitch = lerp(0.41 - approach * 0.2, 0.18 - arc * 0.12, shot)
     const pitch = clamp(
-      input.pitch + lerp(orbitPitch, 0.38 + 0.19 * bank - 0.24 * approach, nose) + lift,
+      input.pitch + lerp(orbitPitch, 0.38 + 0.19 * bank - 0.24 * approach, nose) + lift + aerial * 0.08,
       0.035,
       1.22,
     )
@@ -90,5 +94,11 @@ export function grindCamera(
     camera.lookAt(target)
     init = false
   }
-  return { reset, follow }
+  return {
+    reset,
+    follow,
+    get heading() {
+      return Math.atan2(-offset.x, offset.z)
+    },
+  }
 }

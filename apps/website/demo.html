@@ -115,13 +115,19 @@
         #touch div > #stick {
           margin-inline: auto;
         }
-        #touch > section button:first-child:nth-last-child(odd) {
+        #touch[inert] {
+          visibility: hidden;
+        }
+        #touch > section button:first-child:nth-last-child(odd):not([data-action='exitRail']) {
           grid-column: 2;
         }
         /* Tuck and Exit share the lower left slot. The hop and
            grind targets stay put through takeoff and landing. */
         #touch button[data-action='grind'] {
           grid-area: 1 / 2;
+        }
+        #touch button[data-action='exitRail'] ~ button[data-action='flip'] {
+          grid-area: 1 / 1;
         }
         #touch button[data-action='exitRail'],
         #touch button[data-action='exitRail'] ~ button[data-action='sprint'] {
@@ -131,6 +137,7 @@
           grid-area: 2 / 2;
         }
         @media (max-width: 500px) {
+          #touch button[data-action='exitRail'] ~ button[data-action='flip'],
           #touch button[data-action='exitRail'],
           #touch button[data-action='exitRail'] ~ button[data-action='sprint'] {
             width: clamp(46px, 14vw, 64px);

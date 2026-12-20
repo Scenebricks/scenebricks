@@ -217,6 +217,35 @@ test('starts a tailslide from the grid, queues a boardslide and taps to regrind 
   expect(errors).toEqual([])
 })
 
+test('links a side-entry kickflip, a heelflip into boardslide and a shove-it out', async ({ page }) => {
+  await page.clock.install()
+  const { demo, stats, errors } = await openGrind(page)
+  const frames = await pauseGame(page)
+  await demo.getByRole('button', { name: 'Side entry' }).click()
+  await frames(9)
+  await page.keyboard.press('f')
+  await frames(12)
+  expect(await stats()).toMatchObject({ flip: 'Kickflip', targetRailId: 'pier', flips: 0 })
+  await frames(6)
+  expect(await stats()).toMatchObject({ phase: 'grind', landedFlip: 'Kickflip', combo: 1, flips: 1 })
+  await page.keyboard.press('ArrowLeft+f')
+  await page.keyboard.press('ArrowUp+ArrowRight+g')
+  await frames(1)
+  expect(await stats()).toMatchObject({ queuedFlip: 'Heelflip', queued: 'Boardslide' })
+  await page.keyboard.press('Space')
+  await frames(3)
+  expect(await stats()).toMatchObject({ phase: 'ride', flip: 'Heelflip', trick: 'Boardslide' })
+  await frames(5)
+  expect(await stats()).toMatchObject({ phase: 'grind', landedFlip: 'Heelflip', combo: 2, flips: 2 })
+  await page.keyboard.press('ArrowRight+f')
+  await page.keyboard.press('e')
+  await frames(2)
+  expect(await stats()).toMatchObject({ phase: 'ride', flip: 'Shove-it', exit: 'pop' })
+  await frames(7)
+  expect(await stats()).toMatchObject({ grounded: true, landedFlip: 'Shove-it', flips: 3 })
+  expect(errors).toEqual([])
+})
+
 test('Ridiculous hides balance during play and 50-50 restores a horizontal meter on Expert', async ({
   page,
 }) => {
@@ -246,6 +275,33 @@ test('Ridiculous hides balance during play and 50-50 restores a horizontal meter
 
 test.describe('grinding on a phone', () => {
   test.use({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } })
+  test('starts a heelflip from Tricks and flips out with separate touch targets', async ({ page }) => {
+    await page.clock.install()
+    const { demo, stats, errors } = await openGrind(page)
+    const frames = await pauseGame(page)
+    const button = (name: string) => demo.getByRole('button', { name, exact: true })
+    await button('Tricks').tap()
+    await button('Start Heelflip').tap()
+    await frames(28)
+    expect(await stats()).toMatchObject({ phase: 'grind', landedFlip: 'Heelflip', flips: 1 })
+    await expect(button('Flip')).toHaveCSS('user-select', 'none')
+    const flip = (await button('Flip').boundingBox())!
+    const exit = (await button('Exit').boundingBox())!
+    expect(Math.min(flip.width, flip.height)).toBeGreaterThanOrEqual(44)
+    expect(flip.y + flip.height).toBeLessThan(exit.y)
+    expect(exit.x + exit.width).toBeLessThan((await button('Ollie').boundingBox())!.x)
+    await button('Flip').tap()
+    await button('Exit').tap()
+    await frames(8)
+    expect(await stats()).toMatchObject({
+      phase: 'ride',
+      exit: 'pop',
+      grounded: true,
+      landedFlip: 'Kickflip',
+      flips: 2,
+    })
+    expect(errors).toEqual([])
+  })
   test('Side entry curves onto the bar with the magnet and misses when the slider is zero', async ({
     page,
   }) => {

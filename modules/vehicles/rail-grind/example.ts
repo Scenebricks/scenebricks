@@ -22,6 +22,8 @@ for (let tick = 0; tick < 760; tick++) {
     push: tick < 120 ? 1 : 0,
     ollie: (tick >= 120 && tick < 176) || hop,
     exitRail: tick === 460,
+    // Flip in, switch with a heelflip and scoop the deck on the way out.
+    flip: tick === 155 ? 'Kickflip' : tick === 320 ? 'Heelflip' : tick === 460 ? 'Shove-it' : undefined,
     grind: tick === 200 || tick === 350,
     grindX: tick === 200 ? -1 : 0,
     steer,
