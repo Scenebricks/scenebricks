@@ -9,8 +9,14 @@ import bpy
 from mathutils import Matrix, Vector
 
 FALL = "--fall" in sys.argv
-OUT = Path(__file__).resolve().parents[2] / ".dream-loop" / ("active-ragdoll" if FALL else "rig")
-NAME = "Open-Mechanics-Panda-Fall" if FALL else "Open-Mechanics-Panda-Rig"
+GRIND = "--grind" in sys.argv
+if FALL and GRIND:
+    raise ValueError("Select one animation per export")
+TAKE = "Grind" if GRIND else "Fall" if FALL else "Rig"
+OUT = Path(__file__).resolve().parents[2] / ".dream-loop" / {
+    "Rig": "rig", "Fall": "active-ragdoll", "Grind": "rail-grind"
+}[TAKE]
+NAME = "Open-Mechanics-Panda-" + TAKE
 
 
 def triples(data):
@@ -139,10 +145,11 @@ def assemble(scene, parts, bones):
     meshes = []
     for i, part in enumerate(parts):
         skin = part.get("skin")
-        label = "Panda" if skin else "Board"
+        label = "Rail" if part.get("fixed") else "Panda" if skin else "Board"
         name = f"{i:02}_{label}_" + ("ink" if part["outline"] else "color")
         obj = create(name, geometry(name, part, pigment, ink), cast)
-        obj.parent = rig if skin else board
+        if not part.get("fixed"):
+            obj.parent = rig if skin else board
         if part["outline"]:
             obj.visible_shadow = False
         if skin:
@@ -155,13 +162,18 @@ def assemble(scene, parts, bones):
     return rig, board, meshes
 
 
-def animate(scene, data, rig, board):
+def animate(scene, data, rig, board, meshes):
     frames, bones = data["frames"], data["bones"]
     start = Vector(z_up(*frames[0]["path"]))
     poses = [rig.pose.bones[b["name"]] for b in bones]
     rest = [pose.bone.matrix_local.copy() for pose in poses]
     correction = [matrix(b["inverse"]) @ rest[i] for i, b in enumerate(bones)]
-    deck = [i for i, part in enumerate(data["parts"]) if not part.get("skin")]
+    deck = []
+    for i, part in enumerate(data["parts"]):
+        if part.get("fixed"):
+            meshes[i].matrix_world = Matrix.Translation(-start) @ matrix(frames[0]["world"][i])
+        elif not part.get("skin"):
+            deck.append(i)
     previous = {}
 
     def key(target, transform, frame):
@@ -301,6 +313,8 @@ def studio(scene, frames):
     cam.data.lens = 45
     scene.camera = cam
     direction = Vector((3.64, 2.34, 0.63)) if FALL else Vector((-3.85, 2.03, 0.38))
+    if GRIND:
+        direction = Vector((-3.61, 2.57, 0.48))
     cam.rotation_euler = (-direction).to_track_quat("-Z", "Y").to_euler()
     start = Vector(z_up(*frames[0]["path"]))
     for n, sample in enumerate(frames, 1):
@@ -356,7 +370,7 @@ def main():
     data = json.loads((OUT / "motion.json").read_text(encoding="utf8"))
     parts, frames = data["parts"], data["frames"]
     scene = bpy.context.scene
-    scene.name = "Coast • Active Ragdoll" if FALL else "Coast • Ollie"
+    scene.name = "Coast • 50-50" if GRIND else "Coast • Active Ragdoll" if FALL else "Coast • Ollie"
     for obj in list(scene.objects):
         bpy.data.objects.remove(obj, do_unlink=True)
     scene.render.fps = data["fps"]
@@ -366,15 +380,14 @@ def main():
     scene.view_settings.view_transform = "Standard"
     scene.eevee.taa_render_samples = 24
     rig, board, meshes = assemble(scene, parts, data["bones"])
-    animate(scene, data, rig, board)
+    animate(scene, data, rig, board, meshes)
     scene.frame_set(1)
     export_clip([rig.parent, rig, board, *meshes])
     check_ik(scene, rig, frames, ik_controls(scene, rig, data))
     studio(scene, frames)
-    # Inspect the bracing pose or the ollie apex.
-    cue = "fall" if FALL else "float"
-    airborne = [i for i, frame in enumerate(frames, 1) if frame["phase"] == cue]
-    scene.frame_set(airborne[2 if FALL else len(airborne) // 2])
+    cue = "grind" if GRIND else "fall" if FALL else "float"
+    samples = [i for i, frame in enumerate(frames, 1) if frame["phase"] == cue]
+    scene.frame_set(samples[2 if FALL else len(samples) // 2])
     for area in bpy.context.screen.areas:
         if area.type == "VIEW_3D":
             view = area.spaces.active
@@ -392,7 +405,7 @@ def main():
     bpy.context.view_layer.objects.active = rig
     scene.render.filepath = "//renders/frame-"
     bpy.ops.wm.save_as_mainfile(filepath=str(OUT / (NAME + ".blend")), compress=True)
-    scene.render.filepath = str(OUT / ("fall.png" if FALL else "ollie.png"))
+    scene.render.filepath = str(OUT / ("grind.png" if GRIND else "fall.png" if FALL else "ollie.png"))
     bpy.ops.render.render(write_still=True)
 
 

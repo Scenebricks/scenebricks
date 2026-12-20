@@ -16,9 +16,11 @@ try {
   page.on('response', (r) => {
     if (r.status() >= 400) errors.push(r.url())
   })
-  const scenes = process.argv.includes('--fall')
-    ? ['active-ragdoll']
-    : ['playground', 'stylized-water', 'realistic-water']
+  const scenes = process.argv.includes('--grind')
+    ? ['rail-grind']
+    : process.argv.includes('--fall')
+      ? ['active-ragdoll']
+      : ['playground', 'stylized-water', 'realistic-water']
   for (const id of scenes) {
     await page.goto(server.base + 'demo.html?module=' + id)
     await page.waitForSelector('canvas[data-ready]', { timeout: 15000 })
@@ -33,7 +35,7 @@ try {
           ? [adapter.vendor, adapter.architecture, adapter.description]
           : null
       await new Promise((r) => setTimeout(r, 3000))
-      if (id === 'playground' || id === 'active-ragdoll')
+      if (id === 'playground' || id === 'active-ragdoll' || id === 'rail-grind')
         window.postMessage({ om: 1, replay: true }, '*')
       const samples: number[] = []
       const measure = () => new Promise<number>((r) => requestAnimationFrame(r))

@@ -55,7 +55,7 @@ export function grindCamera(
     )
     desired.copy(p)
     desired.y += 0.87 - shot * 0.1
-    if (capture) desired.y = p.y + 0.685
+    if (capture) desired.y = p.y + 0.805
     if (state.phase === 'bail') desired.copy(fall.focus)
     // Leave room for the meter above and touch controls below.
     if (!capture && (preview !== undefined || close)) desired.y += 0.135

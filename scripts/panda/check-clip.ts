@@ -5,15 +5,10 @@ import { AnimationMixer, LoopOnce, Matrix4, Mesh, SkinnedMesh, Vector3 } from 't
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import type { Motion } from './export-motion'
 
-const spill = process.argv.includes('--fall')
-const folder = new URL(
-  spill ? '../../.dream-loop/active-ragdoll/' : '../../.dream-loop/rig/',
-  import.meta.url,
-)
+import { folder, clipName } from './take'
+
 const capture: Motion = JSON.parse(readFileSync(new URL('motion.json', folder), 'utf8'))
-const file = readFileSync(
-  new URL(spill ? 'Open-Mechanics-Panda-Fall.glb' : 'Open-Mechanics-Panda-Rig.glb', folder),
-)
+const file = readFileSync(new URL(clipName + '.glb', folder))
 const { scene, animations } = await new GLTFLoader().parseAsync(Uint8Array.from(file).buffer, '')
 assert.equal(animations.length, 1)
 const [clip] = animations

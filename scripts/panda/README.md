@@ -49,6 +49,18 @@ node --import tsx scripts/panda/check-clip.ts --fall
 
 Open `Open-Mechanics-Panda-Fall.blend` and scrub the Brace, Fall, Down and Rise markers. The camera follows the rider as the board slides away. The four IK targets work as described below. The GLB contains one baked take, with the same timing and bone hierarchy. Install the TypeScript module for live responses to speed, surface and input. The scene file, GLB and PNG stay outside the web build.
 
+## Export the 50-50
+
+Use `--grind` to export the [rail demonstration](../../docs/rail-grind.md). Save edits under a different filename before running the export again.
+
+```sh
+node --import tsx scripts/panda/export-motion.ts --grind
+blender --background --factory-startup --disable-autoexec --python-exit-code 2 --python scripts/panda/studio.py -- --grind
+node --import tsx scripts/panda/check-clip.ts --grind
+```
+
+In `.dream-loop/rail-grind/`, open `Open-Mechanics-Panda-Grind.blend` and scrub the Grind marker. The two objects with Rail in their names are the static bar and its markings. They share the same origin as the rider at the start of the run. Use the side view to inspect axle contact. The GLB includes those meshes and one 0.85× take with root travel. The sampler uses the same fixed-step input and visible bar as the browser. Sparks, the park, balance indicator and controls are demo effects. The Three.js geometry check covers the static rail meshes as well as the moving character and deck.
+
 ## Edit the armature in Blender
 
 Open `.dream-loop/rig/Open-Mechanics-Panda-Rig.blend` and press Space to play. Timeline markers identify the motion phases. Press F12 to render the current frame. The initial still is saved alongside the scene as `ollie.png`. The camera, lights, backdrop and optional IK offsets stay in the Blender file. The GLB travels forward and stops. Play it once to avoid snapping back to the origin.
