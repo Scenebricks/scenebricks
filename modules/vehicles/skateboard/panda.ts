@@ -516,9 +516,11 @@ export function createPanda(root: T.Group, hips: T.Group, head: T.Group, deck: T
       head.rotation.y += 0.145
       head.rotation.z -= 0.058 * m.spread
       tail.position.copy(hips.position).add(socket.set(0, 0.015, 0.117).applyQuaternion(hips.quaternion))
+      // Fan the rings clear of the rear shoe while rolling. Trail behind the rider on takeoff.
+      const fan = 0.65 * (1 - m.spread)
       tail.rotation.set(
         0.02 - 0.22 * m.spread + 0.11 * m.impact - 0.12 * m.weight - 0.14 * m.bend,
-        -0.24 - 0.48 * Math.min(1, speed * 0.12) - 0.25 * lean + 0.1 * Math.sin(8 * airTime),
+        fan - 0.24 - 0.48 * Math.min(1, speed * 0.12) - 0.25 * lean + 0.1 * Math.sin(8 * airTime),
         -0.13 * lean - 0.09 * m.impact,
       )
     },
