@@ -22,6 +22,9 @@ export interface Input {
   z: number
   yaw: number
   jump: boolean
+  /** Optional rail controls. grindX preserves the direction of a short tap. */
+  grind?: boolean
+  grindX?: number
   sprint: boolean
   walk: boolean
   climb: boolean

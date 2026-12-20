@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { createInput } from '../packages/core/input'
 
 // EventTarget exercises registration, cancellation and disposal without a DOM emulator.
-function setup(getGamepads = () => [] as unknown[]) {
+function setup(getGamepads = () => [] as unknown[], mapping: Parameters<typeof createInput>[1] = {}) {
   const page = new EventTarget()
   const canvas = Object.assign(new EventTarget(), {
     style: { touchAction: 'auto' },
@@ -12,7 +12,7 @@ function setup(getGamepads = () => [] as unknown[]) {
   vi.stubGlobal('window', page)
   vi.stubGlobal('HTMLElement', class {})
   vi.stubGlobal('navigator', { getGamepads })
-  const controls = createInput(canvas as unknown as HTMLElement, { forward: ['KeyI'] })
+  const controls = createInput(canvas as unknown as HTMLElement, { forward: ['KeyI'], ...mapping })
   return {
     controls,
     canvas,
@@ -112,6 +112,46 @@ test('standard gamepad axes, dead zone, actions and reel triggers', () => {
   const input = controls.sample(0.1)
   expect(input).toMatchObject({ x: 0, z: -0.92, jump: true, climb: true, grapple: true, reel: 1 })
   expect(input.yaw).toBeCloseTo(-0.112)
+  controls.dispose()
+})
+
+test('a short grind chord remembers its direction without steering on release', () => {
+  const { controls, key, blur } = setup(undefined, { grind: ['KeyG'] })
+  key('keydown', 'ArrowLeft')
+  expect(key('keydown', 'KeyG')).toBe(true)
+  key('keyup', 'ArrowLeft')
+  key('keyup', 'KeyG')
+  expect(controls.sample()).toMatchObject({ x: 0, grind: true, grindX: -1 })
+  expect(controls.sample()).toMatchObject({ x: 0, grind: false })
+  controls.move(0.82, 0)
+  controls.press('grind', true)
+  controls.move(0, 0)
+  controls.press('grind', false)
+  expect(controls.sample()).toMatchObject({ x: 0, grind: true, grindX: 0.82 })
+  controls.press('grind', true)
+  blur()
+  expect(controls.sample()).toMatchObject({ x: 0, grind: false })
+  controls.dispose()
+})
+
+test('north face button and D-pad only join the stick when rail controls are enabled', () => {
+  const buttons = Array.from({ length: 16 }, (_, i) => ({ pressed: i === 3 || i === 14 }))
+  const getGamepads = () => [{ mapping: 'standard', axes: [0.6, 0], buttons }]
+  const ordinary = setup(getGamepads)
+  expect(ordinary.key('keydown', 'KeyG')).toBe(false)
+  expect(ordinary.controls.sample().x).toBe(0.6)
+  expect(ordinary.controls.sample().grind).toBeUndefined()
+  ordinary.controls.dispose()
+
+  const { controls } = setup(getGamepads, { grind: ['KeyG'] })
+  expect(controls.sample()).toMatchObject({ x: -1, grind: true, grindX: -1 })
+  buttons[14].pressed = false
+  buttons[15].pressed = true
+  expect(controls.sample()).toMatchObject({ x: 1, grind: true, grindX: 1 })
+  buttons[15].pressed = false
+  expect(controls.sample()).toMatchObject({ x: 0.6, grind: true, grindX: 0.6 })
+  buttons[3].pressed = false
+  expect(controls.sample()).toMatchObject({ x: 0.6, grind: false })
   controls.dispose()
 })
 

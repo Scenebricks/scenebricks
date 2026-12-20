@@ -25,6 +25,7 @@ export function touch(
   if (config.swimming) actions.push('dive')
   if (config['wall-climb']) actions.push('climb')
   if (config['rope-swing']) actions.push('reelOut', 'reelIn', 'grapple')
+  if (config['rail-grind']) actions.push('grind')
   actions.push('sprint', 'jump')
   for (const action of actions) {
     const button = document.createElement('button')
