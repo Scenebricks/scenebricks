@@ -22,6 +22,31 @@ The installer includes the [board](../modules/vehicles/skateboard/index.ts), [mo
 
 For custom rigs, read `state.motion` after stepping. Store a copy if keeping a history. The optional rider uses two equal-length links per leg and adjusts the hip height to keep both targets reachable. The board pitches independently of the torso. The controller has no rig or renderer dependency.
 
+### Changing the look
+
+The demo starts with **3D Stylized**, an original red panda in a seaside park. Choose **3D Simple** to see the city park and the original rider. Switch during **Play ollie** to compare poses at the same speed. Both looks follow one board, camera and physics world. The first switch builds a second scene and keeps it in memory until teardown. A slower device may pause briefly during shader compilation.
+
+For an installed module, `createRider()` keeps the original Simple default. Use `createRider('stylized')` to opt into the panda. Each body section moves in 3D. The face, hoodie patches, shoes and board use colored geometry and a small light ramp. WebGL adds an amber edge highlight. The host supplies lights and the environment. The demo parks and its style switch stay in the repository.
+
+To swap an installed rider, keep the board running and pose the new rider before the next draw.
+
+```ts
+let rider = createRider('simple')
+scene.add(rider.root)
+
+function changeLook(look: 'simple' | 'stylized') {
+  const next = createRider(look)
+  next.pose(board.state)
+  scene.add(next.root)
+  rider.dispose()
+  rider = next
+}
+```
+
+Continue calling `rider.pose` after each update. Dispose the current rider on teardown. The two built-in models share hand, knee and foot targets. Their proportions and the shape of their soles differ. For a custom character, see the [rig integration guide](characters.md).
+
+### Motion cues
+
 | Cue | Meaning |
 | --- | --- |
 | `phase` | `ride`, `push`, `load`, `pop`, `float`, `descend` or `land`. The phase is a visual label. A rail trick or crash has no representation here. |

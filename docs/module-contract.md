@@ -39,6 +39,8 @@ Use [the sample manifest](../templates/module/manifest.json) as a minimal starti
 
 Use `"visualProfiles": ["3d-stylized", "3d-simple"]` when a demo opens in a stylized scene and also offers a simplified view. Each entry must correspond to an implemented preview. A single style needs just one entry. Omit the field when the demo has no declared style. Explore lists only styles present in the catalog and matches any entry in a module's list. Modules without this field remain discoverable when the style filter is clear.
 
+For multiple styles, read the initial `visualProfile` from the demo mount context and implement `setVisualProfile(profile)` on the returned demo. Import the `VisualProfile` type from the playground's `types` helper. The studio builds the buttons from the manifest. The host validates requests and acknowledges successful changes. Retain control bindings, camera, clocks and physics bodies across changes. Dispose every view at teardown. See the [skateboard demo](../modules/vehicles/skateboard/demo.ts).
+
 | ID | Label | What the preview shows |
 | --- | --- | --- |
 | `2d` | 2D | A flat presentation using sprites, layers or planar artwork. |
