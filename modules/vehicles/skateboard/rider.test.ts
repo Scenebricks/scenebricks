@@ -237,6 +237,18 @@ it('keeps both legs within reach on the fastest repeated pushes', () => {
     }
     expect(top).toBeGreaterThan(11.9)
     expect(error).toBeLessThan(1e-7)
+    // A long push into a carve used to pull the shin through the tongue of
+    // the boot. Check the local angle between the shin and collar at peak lift.
+    board.reset()
+    board.configure({ grip: 15, ollieSpeed: 7 })
+    for (let i = 0; i <= 211; i++) {
+      rider.pose(board.advance(1 / 120, { push: 1, steer: i > 180 ? -1 : 0 }))
+    }
+    const ankle = legs[3]
+    const collar = new Vector3(0, 1, 0).applyQuaternion(ankle.quaternion)
+    expect(board.state.motion.heel).toBeGreaterThan(0.3)
+    expect(board.state.motion.sweep).toBeLessThan(0.351)
+    expect(collar.angleTo(ankle.position.clone().negate())).toBeLessThan(Math.PI / 4)
   } finally {
     rider.dispose()
     board.dispose()

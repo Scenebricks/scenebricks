@@ -59,7 +59,10 @@ export function createMotion(dt: number, duration: number, gravity: number) {
     const recover = ease((returnTime - 0.31) / 0.69)
     pose.weight = ease(step / 0.79) * (1 - ease((returnTime - 0.3) / 0.7))
     pose.reach = lift * (1 - recover)
-    pose.sweep = pose.reach * (-0.34 + distance + 0.36 * ease(returnTime / 0.42))
+    // A longer planted stroke leaves less room to kick back before recovery.
+    // Keep the ground-speed match through toe-off, then shorten only the airborne arc.
+    const followThrough = Math.min(0.36, Math.max(0, 0.69 - distance))
+    pose.sweep = pose.reach * (-0.34 + distance + followThrough * ease(returnTime / 0.42))
     pose.heel =
       0.146 * Math.sin(Math.PI * ease(step)) +
       0.31 * ease(returnTime / 0.37) * (1 - ease((returnTime - 0.37) / 0.63))

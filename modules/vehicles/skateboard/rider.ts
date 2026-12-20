@@ -167,7 +167,13 @@ export function createRider(profile: 'simple' | 'stylized' = 'simple') {
         // The planted shoe stays flat on the riding surface even during a carve.
         foot.position.applyQuaternion(dirRotation.copy(deck.quaternion).invert())
         foot.quaternion.premultiply(dirRotation)
-      } else if (rear) foot.rotateX(-1.36 * heel)
+      } else if (rear) {
+        // At speed the trailing boot needs more toe-down rotation to keep
+        // the ankle entering the collar as the heel swings behind the knee.
+        const trailing =
+          T.MathUtils.smoothstep(state.speed, 4.6, 8) * T.MathUtils.smoothstep(slide, 0.025, 0.3)
+        foot.rotateX(-(1.36 + 1.3 * trailing) * heel)
+      }
       ankle.copy(foot.position).applyQuaternion(deck.quaternion)
       hip.set(-s * 0.125, 0, 0).applyQuaternion(hips.quaternion)
       // At the fastest push settings the returning leg can out-reach a
