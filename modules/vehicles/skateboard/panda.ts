@@ -1,9 +1,9 @@
 import * as T from 'three'
 import { Part, makeInk, type Ink } from './pandaGeometry'
+import { portrait } from './pandaFace'
 import type { createSkateboard } from './index'
 
-const rust = '#c44725',
-  caramel = '#ff8f30',
+const caramel = '#ff8f30',
   fur = '#fa6629',
   brick = '#8d281c',
   espresso = '#5c2422'
@@ -15,238 +15,66 @@ const milk = '#fff0bf',
 const sea = '#00c4b7',
   teal = '#08738b',
   bright = '#4de7d5',
-  peach = '#ff906a',
   gold = '#ffbe31'
-
-function portrait(ink: Ink, head: T.Group) {
-  const p = new Part(ink)
-  // An asymmetric swept forelock over a broad, tapered cheek mask.
-  p.oval(fur, 0, 0, 0, 0.302, 0.248, 0.257, 0, 0, 0, 32, 0.006)
-  p.oval(rust, 0, -0.066, 0.045, 0.298, 0.183, 0.232, 0, 0, 0, 18)
-  p.oval(milk, 0, -0.122, -0.055, 0.265, 0.116, 0.195, 0, 0, 0, 18)
-  for (const s of [-1, 1]) {
-    // Rounded triangular ears: pale rim, dark underfur, warm inner tuft.
-    const a = -s * 0.25
-    p.loft(
-      espresso,
-      [
-        [-0.122, 0.094, 0.052],
-        [-0.03, 0.126, 0.071],
-        [0.071, 0.095, 0.05],
-        [0.104, 0.078, 0.042],
-        [0.128, 0.054, 0.035],
-        [0.142, 0.032, 0.022],
-        [0.148, 0.001, 0.001],
-      ],
-      s * 0.224,
-      0.171,
-      0.018,
-      a,
-      0,
-      0,
-      0.006,
-    )
-    p.loft(
-      milk,
-      [
-        [-0.078, 0.056, 0.046],
-        [-0.019, 0.109, 0.048],
-        [0.066, 0.085, 0.035],
-        [0.105, 0.061, 0.032],
-        [0.131, 0.035, 0.023],
-        [0.143, 0.002, 0.001],
-      ],
-      s * 0.224,
-      0.17,
-      -0.015,
-      a,
-    )
-    p.loft(
-      espresso,
-      [
-        [-0.063, 0.037, 0.026],
-        [-0.015, 0.083, 0.028],
-        [0.053, 0.06, 0.028],
-        [0.113, 0.005, 0.004],
-      ],
-      s * 0.226,
-      0.17,
-      -0.047,
-      a,
-      0,
-      0,
-      0,
-    )
-    p.oval('#cb5434', s * 0.24, 0.202, -0.071, 0.046, 0.06, 0.016, a)
-    for (let i = 0; i < 3; i++) {
-      p.oval(
-        milk,
-        s * (0.21 + i * 0.03),
-        0.163 - i * 0.015,
-        -0.072,
-        0.017,
-        0.052,
-        0.013,
-        -s * (0.27 + i * 0.18),
-      )
-    }
-    // Cheek ruffs sweep outward. The outer tips read from the chase angle.
-    p.oval(milk, s * 0.189, -0.103, -0.099, 0.126, 0.086, 0.125, s * 0.33, 0, 0, 20)
-    for (let i = 0; i < 3; i++) {
-      const tip = -s * (1.42 + i * 0.215)
-      p.loft(
-        i === 0 ? fur : rust,
-        [
-          [-0.09, 0.057, 0.061],
-          [0, 0.064, 0.069],
-          [0.067, 0.032, 0.041, -0.017],
-          [0.093, 0.021, 0.023, -0.012],
-          [0.122, 0.002, 0.002, 0.008],
-        ],
-        s * (0.24 - i * 0.009),
-        -0.031 - 0.037 * i,
-        0.014,
-        tip,
-        0,
-        0,
-        0.003,
-      )
-      p.loft(
-        milk,
-        [
-          [-0.041, 0.04, 0.044],
-          [0, 0.047, 0.047],
-          [0.107, 0.001, 0.001],
-        ],
-        s * (0.23 - i * 0.009),
-        -0.053 - 0.035 * i,
-        -0.142,
-        tip,
-        -s * 0.57,
-        0,
-        0.0015,
-      )
-    }
-    p.oval('#572021', s * 0.122, -0.047, -0.211, 0.087, 0.102, 0.038, s * 0.43, -s * 0.45, 0, 20)
-    p.oval(ivory, s * 0.122, 0.05, -0.23, 0.064, 0.03, 0.02, s * 0.25, -s * 0.47, 0, 16, 0.002)
-    p.oval(black, s * 0.112, -0.046, -0.244, 0.055, 0.071, 0.028, s * 0.05, -s * 0.38, 0, 18, 0.003)
-    p.oval('#da701f', s * 0.11, -0.059, -0.256, 0.046, 0.051, 0.019, 0, -s * 0.38, 0, 16)
-    p.oval('#250f18', s * 0.108, -0.036, -0.266, 0.038, 0.049, 0.016, 0, -s * 0.38, 0, 16)
-    p.oval('#ffffff', s * 0.099, -0.023, -0.283, 0.015, 0.018, 0.008)
-    p.oval(gold, s * 0.119, -0.085, -0.271, 0.008, 0.007, 0.005)
-    for (let j = -1; j < 2; j++)
-      p.oval(
-        j === 0 ? '#ff8164' : peach,
-        s * (0.193 + j * 0.019),
-        -0.105 + j * 0.002,
-        -0.226 + j * 0.003,
-        0.012,
-        0.019,
-        0.003,
-        0.87,
-        -s * 0.28,
-        0,
-        8,
-      )
-    p.line(
-      espresso,
-      0.0038,
-      [0, -0.132, -0.312],
-      [s * 0.045, -0.145, -0.311],
-      [s * 0.066, -0.13, -0.305],
-    )
-  }
-  p.oval(ivory, 0, -0.143, -0.227, 0.158, 0.079, 0.082, 0, 0, 0, 22)
-  p.loft(
-    '#4c151f',
-    [
-      [-0.052, 0.004, 0.001],
-      [-0.044, 0.023, 0.004],
-      [-0.025, 0.036, 0.005],
-      [0, 0.043, 0.003],
-    ],
-    0,
-    -0.136,
-    -0.313,
-    0,
-    0,
-    -0.19,
-    0,
-  )
-  p.oval('#ff8063', 0, -0.173, -0.314, 0.026, 0.012, 0.003, 0.08, 0, -0.25)
-  p.oval(black, 0, -0.111, -0.304, 0.037, 0.024, 0.019, 0, 0, 0, 16)
-  p.oval('#bc8a7b', -0.004, -0.102, -0.32, 0.014, 0.005, 0.004)
-  for (const [x, y, z, roll] of [
-    [-0.021, 0.185, -0.102, -0.52],
-    [0.019, 0.195, -0.14, -1.53],
-    [0.031, 0.173, -0.154, -2.01],
-  ]) {
-    p.loft(
-      fur,
-      [
-        [-0.043, 0.028, 0.013],
-        [0, 0.036, 0.026],
-        [0.032, 0.031, 0.022, -0.015],
-        [0.055, 0.019, 0.017, -0.025],
-        [0.081, 0.001, 0.001, -0.021],
-      ],
-      x,
-      y,
-      z,
-      roll,
-      0,
-      -0.09,
-      0.002,
-    )
-  }
-  p.finish(head, 'Red panda')
-}
 
 function hoodie(ink: Ink, hips: T.Group) {
   const p = new Part(ink)
   p.oval(dark, 0, 0, 0, 0.22, 0.124, 0.17, 0, 0, 0, 14, 0.005)
-  p.loft(
-    teal,
-    [
-      [0.01, 0.211, 0.166],
-      [0.012, 0.237, 0.183],
-      [0.065, 0.242, 0.188],
-    ],
-    0,
-    0,
-    0,
-  )
+  // Knit waistband. Radial grooves are part of the fabric and share a continuous edge.
+  const hem = new T.CylinderGeometry(1, 0.986, 0.055, 96, 1, true)
+  const belt = hem.getAttribute('position')
+  for (let i = 0; i < belt.count; i++) {
+    const r = (i % 97) % 3 ? 1 : 0.976
+    belt.setXYZ(i, belt.getX(i) * 0.262 * r, belt.getY(i), belt.getZ(i) * 0.194 * r)
+  }
+  hem.computeVertexNormals()
+  p.add(hem, '#00a59b', 0, 0.038, 0, 0, 0, 0, 0.002)
+  p.dye((_x, _y, _z, i) => ((i % 97) % 3 ? 1.05 : 0.37))
   p.loft(sea, [
-    [0.034, 0.206, 0.161],
-    [0.066, 0.251, 0.196],
-    [0.082, 0.288, 0.208, -0.007],
-    [0.113, 0.277, 0.193, 0.009],
-    [0.135, 0.272, 0.205],
+    [0.009, 0.209, 0.154],
+    [0.014, 0.243, 0.174],
+    [0.059, 0.243, 0.175],
+    [0.069, 0.271, 0.208, -0.005],
+    [0.086, 0.285, 0.212, -0.01, 0.012],
+    [0.107, 0.284, 0.2, -0.007, 0.01],
+    [0.126, 0.267, 0.192, 0.006, -0.01],
+    [0.15, 0.27, 0.202, -0.008, 0.014],
     [0.239, 0.238, 0.192],
     [0.282, 0.249, 0.19, 0.007],
     [0.363, 0.256, 0.18],
     [0.419, 0.216, 0.165],
     [0.467, 0.12, 0.086],
   ])
-  for (let i = 0; i < 46; i++) {
-    const angle = (i * 2 * Math.PI) / 46
-    p.add(
-      new T.CylinderGeometry(0.003, 0.003, 0.048, 4, 1, true),
-      '#0f5464',
-      0.239 * Math.cos(angle),
-      0.038,
-      0.186 * Math.sin(angle),
-      0,
-      0,
-      0,
-      0,
-    )
-  }
+  // The hood and arms cast soft shadows into the raglan seams.
+  p.dye((x, y, z) => {
+    const collar = T.MathUtils.smoothstep(y, 0.27, 0.43)
+    const underarm = T.MathUtils.smoothstep(Math.abs(x), 0.14, 0.23)
+    const side = Math.max(0, 1 - Math.abs(y - 0.28) * 8) * underarm
+    const fold = Math.max(0, 1 - Math.abs(y - 0.126 + z * 0.065) * 36)
+    return 1.06 - 0.64 * collar - 0.48 * side - 0.53 * fold
+  })
   // Kangaroo pocket and hood with rolled trim and two drawcords.
-  p.box(teal, 0, 0.145, -0.193, 0.31, 0.137, 0.038, 0.016)
-  p.box(sea, 0, 0.154, -0.2, 0.291, 0.129, 0.034, 0.016)
+  p.loft(
+    '#00b7ac',
+    [
+      [0.064, 0.118, 0.018, -0.193],
+      [0.074, 0.174, 0.032, -0.195],
+      [0.106, 0.178, 0.044, -0.19],
+      [0.135, 0.155, 0.045, -0.185],
+      [0.205, 0.137, 0.037, -0.181],
+      [0.211, 0.129, 0.029, -0.18],
+    ],
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0.002,
+  )
+  p.dye((x, y) => 0.57 + 0.56 * T.MathUtils.smoothstep(y, 0.06, 0.14) - (0.2 * Math.abs(x)) / 0.18)
   p.oval(teal, 0, 0.405, 0.088, 0.267, 0.109, 0.21, 0, 0, 0.18, 20, 0.005)
-  p.oval(bright, 0, 0.434, 0.075, 0.268, 0.09, 0.212, 0, 0, 0.1, 20)
+  p.oval(bright, 0, 0.434, 0.075, 0.268, 0.09, 0.212, 0, 0, 0.1, 16)
   p.oval(teal, 0, 0.466, 0.052, 0.22, 0.066, 0.201)
   for (const s of [-1, 1]) {
     p.line(
@@ -259,23 +87,24 @@ function hoodie(ink: Ink, hips: T.Group) {
     )
     p.oval(gold, s * 0.078, 0.251, -0.218, 0.017, 0.023, 0.017, 0, 0, 0, 10, 0.002)
     p.line(
-      '#006066',
-      0.004,
-      [s * 0.155, 0.102, -0.205],
-      [s * 0.131, 0.135, -0.221],
-      [s * 0.105, 0.209, -0.219],
-      [0, 0.216, -0.216],
+      '#006668',
+      0.003,
+      [s * 0.159, 0.079, -0.207],
+      [s * 0.157, 0.11, -0.212],
+      [s * 0.138, 0.136, -0.211],
+      [s * 0.122, 0.202, -0.198],
+      [0, 0.206, -0.22],
     )
-    p.line('#009e99', 0.031, [s * 0.19, 0.436, -0.101], [s * 0.093, 0.407, -0.146], [0, 0.375, -0.168])
-    p.oval(teal, s * 0.062, 0.394, -0.174, 0.021, 0.02, 0.009, 0, 0, 0, 8)
-    p.oval(milk, s * 0.077, 0.259, -0.234, 0.007, 0.009, 0.004, 0, 0, 0, 8)
+    p.line('#00827f', 0.035, [s * 0.191, 0.457, -0.091], [s * 0.12, 0.401, -0.145], [0, 0.39, -0.146])
+    p.line('#005060', 0.004, [s * 0.187, 0.419, -0.13], [s * 0.108, 0.383, -0.181], [0, 0.364, -0.18])
+    p.oval(milk, s * 0.077, 0.259, -0.234, 0.007, 0.009, 0.004, 0, 0, 0, 6)
   }
   // Chest patch follows the curved jersey. Warm border, sun, surf and crest.
   p.oval(milk, -0.151, 0.297, -0.163, 0.066, 0.056, 0.012, 0, 0.54, 0, 16, 0.003)
   p.oval('#ff9b27', -0.154, 0.298, -0.167, 0.058, 0.048, 0.013, 0, 0.54, 0, 16)
   p.line(milk, 0.0025, [-0.132, 0.322, -0.196], [-0.161, 0.322, -0.179], [-0.188, 0.322, -0.161])
   p.line('#21c7c4', 0.005, [-0.138, 0.274, -0.197], [-0.164, 0.285, -0.184], [-0.184, 0.274, -0.169])
-  p.oval(teal, -0.157, 0.281, -0.171, 0.054, 0.028, 0.011, 0, 0.54)
+  p.oval('#039cac', -0.157, 0.281, -0.171, 0.054, 0.028, 0.011, 0, 0.54)
   p.line(
     ivory,
     0.005,
@@ -323,7 +152,8 @@ function plume(ink: Ink, root: T.Group) {
     new T.Vector3(0.55, -0.032, 0.612),
     new T.Vector3(0.517, 0.027, 0.707),
   ])
-  const count = 40,
+  const divisions = 3,
+    count = 10 * divisions,
     radial = 12
   const frames = path.computeFrenetFrames(count, false)
   const bands = [brick, fur, espresso, caramel, brick, caramel, espresso, fur, brick, milk]
@@ -332,10 +162,10 @@ function plume(ink: Ink, root: T.Group) {
     const positions: number[] = [],
       normals: number[] = [],
       indices: number[] = []
-    for (let j = 0; j <= 4; j++) {
-      const k = stripe * 4 + j,
+    for (let j = 0; j <= divisions; j++) {
+      const k = stripe * divisions + j,
         point = path.getPointAt(k / count)
-      const r = T.MathUtils.lerp(radii[stripe], radii[stripe + 1], j / 4)
+      const r = T.MathUtils.lerp(radii[stripe], radii[stripe + 1], j / divisions)
       for (let i = 0; i < radial; i++) {
         const a = (2 * Math.PI * i) / radial
         const n = frames.normals[k]
@@ -346,7 +176,7 @@ function plume(ink: Ink, root: T.Group) {
         normals.push(n.x, n.y, n.z)
         const u = j * radial + i,
           v = j * radial + ((i + 1) % radial)
-        if (j < 4) indices.push(u, v, u + radial, v, v + radial, u + radial)
+        if (j < divisions) indices.push(u, v, u + radial, v, v + radial, u + radial)
       }
     }
     const g = new T.BufferGeometry()
@@ -478,51 +308,74 @@ function highTops(ink: Ink, foot: T.Group, side: number) {
     [
       [-0.0745, 0.001, 0.001, 0.001],
       [-0.0745, 0.081, 0.185, 0.12],
-      [-0.064, 0.088, 0.19, 0.13],
+      [-0.068, 0.088, 0.19, 0.13],
     ],
     0,
   )
   wrap(milk, [
-    [-0.065, 0.088, 0.19, 0.13],
-    [-0.059, 0.091, 0.194, 0.131],
-    [-0.029, 0.092, 0.195, 0.13],
-    [-0.023, 0.089, 0.191, 0.129],
+    [-0.068, 0.088, 0.19, 0.13],
+    [-0.062, 0.091, 0.194, 0.131],
+    [-0.039, 0.092, 0.195, 0.13],
+    [-0.033, 0.089, 0.191, 0.129],
   ])
   wrap('#ce3624', [
-    [-0.025, 0.088, 0.19, 0.127],
-    [0.025, 0.089, 0.163, 0.124],
-    [0.075, 0.086, 0.12, 0.11],
-    [0.108, 0.083, 0.083, 0.1],
-    [0.12, 0.061, 0.067, 0.087],
+    [-0.034, 0.088, 0.19, 0.127],
+    [0.002, 0.089, 0.17, 0.124],
+    [0.034, 0.086, 0.135, 0.116],
+    [0.071, 0.081, 0.092, 0.109],
+    [0.107, 0.079, 0.068, 0.114],
+    [0.121, 0.067, 0.061, 0.108],
   ])
+  p.dye((_x, y, z) => 1.03 - 0.56 * T.MathUtils.smoothstep(y + z * 0.35, -0.02, 0.11))
   wrap('#922a26', [
-    [0.086, 0.086, 0.104, 0.104],
-    [0.115, 0.087, 0.093, 0.106],
-    [0.126, 0.07, 0.077, 0.096],
+    [0.079, 0.084, 0.093, 0.11],
+    [0.104, 0.088, 0.079, 0.122],
+    [0.123, 0.076, 0.07, 0.115],
+    [0.126, 0.062, 0.061, 0.103],
   ])
-  p.oval(ivory, 0, -0.003, -0.146, 0.08, 0.04, 0.049, 0, 0, 0, 16, 0.002)
-  p.box('#ab231c', 0, 0.081, -0.116, 0.108, 0.027, 0.145, 0.013, 0, 0, -0.93)
+  p.oval(ivory, 0, -0.016, -0.157, 0.078, 0.028, 0.042, 0, 0, 0, 14, 0.002)
+  p.oval('#a72f1d', 0, 0.052, -0.119, 0.066, 0.021, 0.085, 0, 0, -0.83, 12, 0.002)
+  // Lace across the curved vamp. Alternate the tips to form overlapping crosses.
   for (let i = 0; i < 4; i++) {
     const d = i % 2 ? -1 : 1
-    const y = 0.041 + i * 0.021,
-      z = -0.157 + i * 0.014
+    const row = Math.floor(i / 2)
+    const y = 0.019 + row * 0.03,
+      z = -0.156 + row * 0.029
     p.line(
       ivory,
-      0.007,
-      [-0.062 * d, y - 0.004, z + 0.013],
-      [0, y + 0.008, z - 0.005],
-      [0.062 * d, y + 0.014, z + 0.024],
+      0.006,
+      [-0.062 * d, y - 0.018, z + 0.01],
+      [-0.031 * d, y + 0.006, z - 0.012],
+      [0.035 * d, y + 0.023, z + 0.003],
+      [0.063 * d, y + 0.014, z + 0.034],
     )
   }
   for (const s of [-1, 1]) {
-    const x = s * 0.089
-    p.line(milk, 0.01, [x, 0.01, -0.08], [x, 0.053, -0.037], [x, 0.029, 0.014], [x, 0.049, 0.078])
-    p.oval(gold, x, 0.019, 0.055, 0.005, 0.011, 0.011, 0, 0, 0, 8)
+    const x = s * 0.092
+    p.line(
+      milk,
+      0.009,
+      [x * 0.79, -0.033, -0.116],
+      [x * 0.91, -0.005, -0.086],
+      [x * 0.94, 0.021, -0.049],
+      [x * 0.97, 0.004, -0.011],
+      [x * 0.83, 0.045, 0.074],
+    )
+    p.line(
+      '#953320',
+      0.002,
+      [x * 0.95, -0.052, -0.111],
+      [x * 1.01, -0.052, -0.028],
+      [x, -0.052, 0.046],
+      [x * 0.8, -0.052, 0.105],
+    )
+    p.oval(gold, x * 0.93, 0.013, 0.051, 0.006, 0.011, 0.011, 0, 0, 0, 6)
   }
-  const shoe = p.finish(foot, 'Hi tops')
-  shoe.rotation.y = side > 0 ? 0.39 : 0.09
-  shoe.position.x = side > 0 ? -0.05 : 0.043
-  shoe.position.z = side > 0 ? -0.024 : 0.031
+  const shoe = p.finish(foot, 'Hi tops', 0.38)
+  shoe.rotation.y = side > 0 ? 0.26 : 0.36
+  shoe.scale.z = 1.09
+  shoe.position.x = side > 0 ? -0.018 : -0.02
+  shoe.position.z = side > 0 ? -0.024 : -0.039
 }
 
 function parts(ink: Ink, root: T.Group, foot: T.Group, side: number) {
@@ -532,65 +385,105 @@ function parts(ink: Ink, root: T.Group, foot: T.Group, side: number) {
     [-0.21, 0.021],
     [-0.176, 0.111],
     [-0.105, 0.135],
-    [-0.06, 0.142, 0.137, 0.005],
-    [-0.032, 0.13],
-    [-0.018, 0.135, 0.134, -0.004],
-    [0.067, 0.131],
-    [0.106, 0.119],
+    [-0.06, 0.142, 0.137, 0.005, 0.014],
+    [-0.032, 0.13, 0.13, 0, -0.006],
+    [-0.018, 0.135, 0.134, -0.004, 0.01],
+    [0.067, 0.133],
+    [0.106, 0.125],
     [0.152, 0.131],
     [0.192, 0.107],
     [0.209, 0.05],
   ])
+  p.dye(
+    (_x, y, z) =>
+      1 -
+      0.58 * T.MathUtils.smoothstep(-y, 0.04, 0.16) -
+      0.27 * Math.max(0, 1 - Math.abs(y + 0.031 + z * 0.1) * 41),
+  )
   p.loft('#151b29', [
-    [0.073, 0.129],
-    [0.079, 0.133],
-    [0.107, 0.125],
-    [0.114, 0.122],
+    [0.097, 0.129],
+    [0.103, 0.135],
+    [0.123, 0.132],
+    [0.136, 0.128],
   ])
-  const thigh = p.finish(root, 'Cargo thigh')
+  const thigh = p.finish(root, 'Cargo thigh', 0.55)
   // Fold the hem above the ankle, leaving room for the high-top collar and tongue.
   p.loft('#273554', [
     [-0.2, 0.077],
     [-0.16, 0.117],
-    [-0.093, 0.123],
-    [-0.069, 0.116, 0.108, 0.009],
-    [-0.045, 0.119, 0.119, -0.007],
-    [0.008, 0.106],
+    [-0.093, 0.123, 0.123, 0, 0.012],
+    [-0.069, 0.116, 0.108, 0.009, -0.011],
+    [-0.045, 0.125, 0.122, -0.007, 0.014],
+    [-0.016, 0.116, 0.117, -0.005, 0.013],
+    [0.008, 0.106, 0.102, 0, -0.009],
     [0.014, 0.094, 0.098, -0.005],
     [0.025, 0.084],
   ])
+  p.dye(
+    (_x, y, z) =>
+      1.05 -
+      0.5 * T.MathUtils.smoothstep(-y, 0.07, 0.15) -
+      0.52 * Math.max(0, 1 - Math.abs(y + 0.067 + z * 0.11) * 38),
+  )
   p.loft(blue, [
-    [0.004, 0.102],
-    [0.016, 0.104],
-    [0.027, 0.1, 0.094, 0.005],
-    [0.034, 0.083],
-    [0.038, 0.059],
+    [0.006, 0.102],
+    [0.019, 0.107],
+    [0.032, 0.101, 0.094, 0.005],
+    [0.041, 0.084],
+    [0.043, 0.062],
   ])
   p.loft('#a93221', [
-    [0.016, 0.074],
-    [0.093, 0.073],
-    [0.114, 0.064],
-    [0.151, 0.052],
+    [0.016, 0.071],
+    [0.075, 0.064],
+    [0.096, 0.054],
+    [0.136, 0.034],
   ])
-  const shin = p.finish(root, 'Gathered cuff')
-  p.oval('#1e2a43', 0.02, 0, 0, 0.12, 0.119, 0.122, 0, 0, 0, 12, 0.004)
-  p.oval('#121622', -0.051, 0.006, 0, 0.071, 0.098, 0.112, 0, 0, 0, 12, 0.004)
-  p.oval('#232c39', -0.066, 0.007, 0, 0.062, 0.088, 0.101)
-  p.box(gold, -0.127, 0.004, 0.004, 0.012, 0.023, 0.063, 0.005)
-  const kneePad = p.finish(root, 'Knee')
+  const shin = p.finish(root, 'Gathered cuff', 0.56)
+  p.oval('#1e2a43', 0.016, 0, 0, 0.127, 0.121, 0.131, 0, 0, 0, 16, 0.003)
+  p.oval('#151a28', -0.061, 0.005, 0, 0.057, 0.089, 0.112, 0, 0, 0, 16)
+  // A shallow hard shell over the padded strap. Keep the label on the flat face.
+  p.loft(
+    '#293549',
+    [
+      [0.06, 0.079, 0.096],
+      [0.077, 0.082, 0.103],
+      [0.104, 0.077, 0.099],
+      [0.121, 0.065, 0.084],
+      [0.132, 0.048, 0.059],
+      [0.135, 0.021, 0.027],
+      [0.135, 0.0001, 0.0001],
+    ],
+    0,
+    0.005,
+    0,
+    Math.PI / 2,
+    0,
+    0,
+    0,
+  )
+  p.dye((_x, y) => 0.56 + 0.55 * T.MathUtils.smoothstep(y, -0.067, 0.07))
+  p.box(gold, -0.139, 0.004, 0.004, 0.012, 0.024, 0.069, 0.005)
+  const kneePad = p.finish(root, 'Knee', 0.09)
   p.loft(sea, [
     [-0.236, 0.024],
     [-0.218, 0.073],
-    [-0.152, 0.119],
-    [-0.094, 0.125],
-    [-0.055, 0.109, 0.109, 0.006],
-    [-0.038, 0.116, 0.117, -0.003],
+    [-0.154, 0.122],
+    [-0.094, 0.125, 0.128, 0, 0.014],
+    [-0.055, 0.119, 0.118, 0.007, -0.006],
+    [-0.038, 0.12, 0.117, -0.003, 0.011],
     [0.024, 0.119],
     [0.117, 0.121],
-    [0.162, 0.115],
-    [0.22, 0.076],
+    [0.147, 0.122],
+    [0.187, 0.114],
+    [0.215, 0.082],
     [0.231, 0.026],
   ])
+  p.dye(
+    (_x, y, z) =>
+      1.04 -
+      0.6 * T.MathUtils.smoothstep(-y, 0.05, 0.21) -
+      0.36 * Math.max(0, 1 - Math.abs(y + 0.057 + z * 0.15) * 27),
+  )
   p.loft(
     ivory,
     [
@@ -622,55 +515,60 @@ function parts(ink: Ink, root: T.Group, foot: T.Group, side: number) {
   const upper = p.finish(root, 'Raglan')
   p.loft(sea, [
     [-0.215, 0.065],
-    [-0.151, 0.111],
-    [-0.101, 0.109],
-    [-0.058, 0.116, 0.11, -0.008],
-    [-0.035, 0.103, 0.106, 0.005],
-    [0.005, 0.114],
-    [0.037, 0.113],
-    [0.057, 0.085],
+    [-0.163, 0.106],
+    [-0.121, 0.114],
+    [-0.046, 0.12, 0.112, -0.003, 0.011],
+    [-0.016, 0.11, 0.108, 0.002, -0.012],
+    [0.021, 0.116, 0.119, -0.004, 0.016],
+    [0.044, 0.121, 0.122, 0, 0.01],
+    [0.059, 0.117],
+    [0.07, 0.105],
+    [0.074, 0.093],
   ])
-  p.loft(teal, [
-    [0.037, 0.083],
-    [0.051, 0.094],
-    [0.141, 0.09],
-    [0.154, 0.073],
-  ])
-  // Raised ribbing rotates with the forearm and makes the wrist break visible.
-  for (let i = 0; i < 18; i++) {
-    const a = (i * Math.PI) / 9
-    p.add(
-      new T.CylinderGeometry(0.004, 0.005, 0.083, 5, 1, true),
-      sea,
-      0.09 * Math.cos(a),
-      0.095,
-      0.09 * Math.sin(a),
-      0,
-      0,
-      0,
-      0,
-    )
+  p.dye((x, y) => 1 - 0.43 * Math.max(0, 1 - Math.abs(y + 0.018 - 0.15 * x) * 33))
+  const cuff = new T.CylinderGeometry(0.097, 0.099, 0.066, 60, 1, true)
+  const edge = cuff.getAttribute('position')
+  for (let i = 0; i < edge.count; i++) {
+    const r = (i % 61) % 3 ? 1 : 0.95
+    edge.setXYZ(i, edge.getX(i) * r, edge.getY(i), edge.getZ(i) * r)
   }
+  cuff.computeVertexNormals()
+  p.add(cuff, '#00aaa5', 0, 0.102, 0, 0, 0, 0, 0.003)
+  p.dye((_x, _y, _z, i) => ((i % 61) % 3 ? 1.04 : 0.34))
+  for (const h of [0.075, 0.135])
+    p.add(new T.CylinderGeometry(0.102, 0.102, 0.005, 20, 1, true), '#095065', 0, h, 0, 0, 0, 0, 0)
   const lower = p.finish(root, 'Sleeve')
-  p.oval(espresso, 0, 0, 0, 0.09, 0.108, 0.095, 0, 0, 0, 18, 0.004)
-  for (let i = -1; i <= 1; i++) {
-    const y = i * 0.041
+  p.oval(espresso, 0, -0.004, 0, 0.099, 0.104, 0.095, 0, 0, 0, 14, 0.004)
+  for (const j of [-1, 0, 1]) {
     p.oval(
-      '#602525',
-      -0.041 + i * i * 0.008,
-      y - 0.009,
-      0.033 * side,
-      0.052,
-      0.041,
-      0.057,
-      -0.45 * side,
+      '#5d2320',
+      -0.056 + j * j * 0.009,
+      j * 0.041 - 0.008,
+      0.034 * side,
+      0.044,
+      0.039,
+      0.056,
+      -0.26 * side,
       0,
       0,
-      10,
-      0.0025,
+      9,
     )
   }
-  p.oval(espresso, -0.069, -0.011, -0.033 * side, 0.041, 0.058, 0.044, -side * 0.42, 0, 0, 12, 0.003)
+  // The curled paw has a single continuous surface with slim finger creases.
+  const crease = '#331722'
+  for (const angle of [-0.24, 0.14]) {
+    const grooves: [number, number, number][] = []
+    for (const a of [-0.56, -0.13, 0.19, 0.48, 0.67]) {
+      const u = angle - 0.28 * a + a * a * 0.48
+      grooves.push([
+        -0.099 * Math.cos(a) * Math.cos(u),
+        -0.004 + 0.104 * Math.sin(u),
+        side * 0.095 * Math.sin(a) * Math.cos(u),
+      ])
+    }
+    p.line(crease, 0.0024, ...grooves)
+  }
+  p.oval('#622727', -0.079, -0.019, -0.021 * side, 0.041, 0.056, 0.041, -side * 0.73, 0, 0, 12, 0.003)
   const glove = p.finish(root, 'Paw')
   return { glove, kneePad, upper, lower, thigh, shin }
 }
@@ -678,9 +576,9 @@ function parts(ink: Ink, root: T.Group, foot: T.Group, side: number) {
 /** Optional original avatar. One material pair and one light ramp per rider. */
 export function createPanda(root: T.Group, hips: T.Group, head: T.Group, deck: T.Group) {
   const ink = makeInk()
-  head.position.set(0, 0.665, -0.034)
+  head.position.set(0, 0.673, -0.034)
   head.scale.setScalar(1.045)
-  portrait(ink, head)
+  const eyes = portrait(ink, head)
   hoodie(ink, hips)
   board(ink, deck)
   const tail = plume(ink, root)
@@ -691,9 +589,10 @@ export function createPanda(root: T.Group, hips: T.Group, head: T.Group, deck: T
     },
     pose({ lean, motion: m, speed, airTime }: ReturnType<typeof createSkateboard>['state']) {
       // Secondary motion follows the same immutable sample as the feet.
-      head.rotation.y += 0.298
-      head.rotation.x += 0.116
+      head.rotation.y += 0.322
+      head.rotation.x += 0.137
       head.rotation.z += 0.069 * m.spread
+      eyes.scale.y = 1 - 0.9 * T.MathUtils.smoothstep(m.impact, 0.32, 0.87)
       tail.position.copy(hips.position).add(socket.set(0, 0.015, 0.117).applyQuaternion(hips.quaternion))
       // Fan the rings clear of the rear shoe while rolling. Trail behind the rider on takeoff.
       const fan = 0.65 * (1 - m.spread)

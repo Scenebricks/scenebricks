@@ -3,9 +3,73 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import { Box3, Mesh, MeshToonMaterial, Scene, Vector3 } from 'three'
 import { createRider } from './rider'
 import { createSkateboard } from './index'
+import { portraitMeshes } from './portraitMeshes'
 
 beforeAll(async () => {
   await RAPIER.init()
+})
+
+it('keeps the baked Blender surfaces closed and outward-facing after quantization', () => {
+  for (const { xyz, faces } of portraitMeshes) {
+    expect(xyz.length % 3).toBe(0)
+    const vertices = Array.from({ length: xyz.length / 3 }, (_, i) =>
+      new Vector3().fromArray(xyz, i * 3),
+    )
+    const edges = new Set<string>()
+    let volume = 0
+    const normal = new Vector3()
+    const triangles = Object.values(faces).flat()
+    expect(triangles.length % 3).toBe(0)
+    for (let i = 0; i < triangles.length; i += 3) {
+      const [a, b, c] = triangles.slice(i, i + 3)
+      const A = vertices[a],
+        B = vertices[b],
+        C = vertices[c]
+      normal.subVectors(B, A).cross(C.clone().sub(A))
+      if (!normal.lengthSq()) throw Error('Collapsed triangle at index ' + i)
+      volume += A.dot(normal)
+      for (const [u, v] of [
+        [a, b],
+        [b, c],
+        [c, a],
+      ]) {
+        const edge = u + '/' + v
+        if (edges.has(edge)) throw Error('Repeated directed edge ' + edge)
+        edges.add(edge)
+      }
+    }
+    expect(volume).toBeGreaterThan(0)
+    for (const edge of edges) {
+      const [u, v] = edge.split('/')
+      if (!edges.has(v + '/' + u)) throw Error('Boundary at ' + edge)
+    }
+  }
+})
+
+it('squints on a hard landing and restores open eyes on reset without carrying pose history', () => {
+  const world = new RAPIER.World({ x: 0, y: -14, z: 0 })
+  world.createCollider(RAPIER.ColliderDesc.cuboid(10, 1, 10).setTranslation(0, -1, 0))
+  world.step()
+  const board = createSkateboard(world)
+  const panda = createRider('stylized')
+  try {
+    const eyes = panda.root.getObjectByName('Amber eyes')!
+    let smallest = 1
+    for (let i = 0; i < 180; i++) {
+      const state = board.advance(1 / 120, { ollie: i < 60 })
+      panda.pose(state)
+      if (!state.grounded) expect(eyes.scale.y).toBe(1)
+      smallest = Math.min(eyes.scale.y, smallest)
+    }
+    expect(smallest).toBeLessThan(0.25)
+    board.reset()
+    panda.pose(board.state)
+    expect(eyes.scale.y).toBe(1)
+  } finally {
+    panda.dispose()
+    board.dispose()
+    world.free()
+  }
 })
 
 it('uses the same push and ollie targets on either visual profile and supports swapping midair', () => {

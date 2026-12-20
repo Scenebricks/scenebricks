@@ -4,6 +4,29 @@ This optional offline workflow turns the [skateboard rider](../../modules/vehicl
 
 Use a reviewed checkout with the repository dependencies installed. Run these commands from the repository root with Blender 5.0 on your path. The output directory is `.dream-loop/studio/`. Each run rebuilds generated files there. Save manual edits under a different name first.
 
+## Edit the face
+
+Skip this section to export the existing character. The module includes the baked shapes in `portraitMeshes.ts`. Blender is only needed to change them or export the animation.
+
+From a clean working tree, rebuild the head from [portrait.py](./portrait.py). This overwrites the generated TypeScript file and the local head study.
+
+```sh
+blender --background --factory-startup --disable-autoexec --python-exit-code 2 --python scripts/panda/portrait.py
+```
+
+Open `.dream-loop/studio/Panda-head-cages.blend`. Toggle overlays with Shift+Alt+Z in the default keymap and use Edit Mode on the crown, ears, cheeks or tufts. The paired objects share mesh data. Change the source side, keep the object transforms and modifier order intact, and keep the material names ending in `#rrggbb`. The eyes, brows, smile, blush and nose are added separately in [pandaFace.ts](../../modules/vehicles/skateboard/pandaFace.ts). Keep the muzzle under the projected markings. Check eye clearance from the side.
+
+Save your own copy as `.dream-loop/studio/Edited-head.blend`. To preview the changes in the game, bake that copy and check the resulting surfaces.
+
+```sh
+blender --background --factory-startup --disable-autoexec .dream-loop/studio/Edited-head.blend --python-exit-code 2 --python scripts/panda/portrait.py -- --bake-edits
+npm test -- modules/vehicles/skateboard
+```
+
+The bake stores positions in tenths of a millimetre, with shared normals computed in Three.js before the paint bands split. Check the fixed preview, push, jump, landing and reset. For a reproducible contribution, transfer the chosen edits into the source cages in `portrait.py`, regenerate from a fresh scene, and include both the source and its bake. Keep the reference and local Blender files outside the catalog.
+
+## Export the moving rider
+
 ```sh
 node --import tsx scripts/panda/export-motion.ts
 blender --background --factory-startup --python-exit-code 2 --python scripts/panda/studio.py

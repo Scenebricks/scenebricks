@@ -12,20 +12,32 @@ export function makeInk() {
   const pigment = new T.MeshToonMaterial({ vertexColors: true, gradientMap: ramp })
   // WebGL accent in camera space. Keep the underlying toon shading in other renderers.
   pigment.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <opaque_fragment>',
-      `
+    shader.vertexShader =
+      'attribute float edgeLight; varying float vEdgeLight;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nvEdgeLight = edgeLight;',
+      )
+    shader.fragmentShader =
+      'varying float vEdgeLight;\n' +
+      shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
         float grazing = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
-        float topLeft = smoothstep(0.32, 0.82, dot(normal.xy, vec2(-0.89, 0.46)));
-        float key = topLeft * (0.24 * grazing * grazing + smoothstep(0.47, 0.68, grazing));
+        float topLeft = vEdgeLight * smoothstep(0.32, 0.82, dot(normal.xy, vec2(-0.89, 0.46)));
+        float key = topLeft * (0.30 * grazing * grazing + smoothstep(0.44, 0.72, grazing));
+        // Warm reflected sunlight on the cuffs and a broad sky highlight on the shoulders.
+        float shoulder = smoothstep(0.04, 0.78, normal.y);
+        outgoingLight += diffuseColor.rgb * vec3(0.15, 0.27, 0.28) * shoulder;
+        outgoingLight += vec3(0.12, 0.028, 0.007) * topLeft * smoothstep(0.16, 0.49, grazing);
         // Let warm bounce reach the chin, soles and underside of the cream markings.
-        outgoingLight += diffuseColor.rgb * vec3(0.18, 0.09, 0.032) * clamp(-normal.y,0.0,1.0);
+        outgoingLight += diffuseColor.rgb * vec3(0.27, 0.135, 0.047) * clamp(-normal.y,0.0,1.0);
         outgoingLight += vec3(1.31, 0.32, 0.04) * key * (0.93 + diffuseColor.r);
         outgoingLight += vec3(1.0, 0.86, 0.49) * topLeft * smoothstep(0.61, 0.78, grazing);
         outgoingLight += vec3(0.035, 0.06, 0.10) * grazing * grazing * max(0.0, normal.x);
         #include <opaque_fragment>
       `,
-    )
+      )
   }
   const border = new T.MeshBasicMaterial({ color: '#2e1924', side: T.BackSide })
   return {
@@ -40,7 +52,7 @@ export function makeInk() {
 }
 export type Ink = ReturnType<typeof makeInk>
 type Point = [number, number, number]
-export type Ring = [y: number, radius: number, depth?: number, offsetZ?: number]
+export type Ring = [y: number, radius: number, depth?: number, offsetZ?: number, fold?: number]
 
 /** A single vertex-coloured draw per articulated section, plus an optional ink silhouette. */
 export class Part {
@@ -138,10 +150,13 @@ export class Part {
     const v: number[] = [],
       indices: number[] = []
     const sides = 18
-    for (const [j, [h, rx, rz = rx, depth = 0]] of rings.entries()) {
+    for (const [j, [h, rx, rz = rx, depth = 0, fold = 0]] of rings.entries()) {
       for (let i = 0; i < sides; i++) {
         const a = (2 * Math.PI * i) / sides
-        v.push(rx * Math.cos(a), h, depth + rz * Math.sin(a))
+        // Twist the folds up the sleeve, leaving trim and joint rings untouched.
+        const pleat = fold * (0.58 * Math.cos(3 * a + 9 * h) + 0.42 * Math.sin(5 * a - 12 * h))
+        const seam = fold * 0.58 * Math.sin(2 * a + 4 * h)
+        v.push((rx + pleat) * Math.cos(a), h + seam, depth + (rz + pleat) * Math.sin(a))
         if (j) {
           const k = j * sides + i,
             next = j * sides + ((i + 1) % sides)
@@ -159,11 +174,25 @@ export class Part {
     const curve = new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p)))
     this.add(new T.TubeGeometry(curve, points.length * 2, r, 6, false), color, 0, 0, 0, 0, 0, 0, 0)
   }
-  finish(parent: T.Object3D, name: string) {
+  /** Paint the most recent panel before it is merged, in local joint coordinates. */
+  dye(paint: (x: number, y: number, z: number, i: number) => number) {
+    const g = this.fills.at(-1)!
+    const v = g.getAttribute('position')
+    const c = g.getAttribute('color')
+    for (let i = 0; i < v.count; i++) {
+      const gain = paint(v.getX(i), v.getY(i), v.getZ(i), i)
+      c.setXYZ(i, c.getX(i) * gain, c.getY(i) * gain, c.getZ(i) * gain)
+    }
+  }
+  finish(parent: T.Object3D, name: string, edgeLight = 1) {
     const group = new T.Group()
     group.name = name
     parent.add(group)
-    const mesh = new T.Mesh(mergeGeometries(this.fills), this.ink.pigment)
+    const geometry = mergeGeometries(this.fills)
+    // Keep internal seams and inset panels from catching the full silhouette light.
+    const intensity = new Float32Array(geometry.getAttribute('position').count).fill(edgeLight)
+    geometry.setAttribute('edgeLight', new T.BufferAttribute(intensity, 1))
+    const mesh = new T.Mesh(geometry, this.ink.pigment)
     mesh.castShadow = mesh.receiveShadow = true
     group.add(mesh)
     if (this.strokes.length) group.add(new T.Mesh(mergeGeometries(this.strokes), this.ink.border))
