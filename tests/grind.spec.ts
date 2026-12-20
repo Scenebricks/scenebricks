@@ -76,23 +76,66 @@ test('rides the rail to the end, then hands control to the player for a balance 
     bodyCount: 0,
     colliders: initial.colliders,
   })
+  await expect(demo.getByRole('button', { name: 'Try again' })).toHaveCount(0)
+  await page.keyboard.down('w')
+  try {
+    await expect.poll(async () => (await stats()).speed).toBeGreaterThan(0.5)
+    expect((await stats()).exit).toBe('balance')
+  } finally {
+    await page.keyboard.up('w')
+  }
+  expect(errors).toEqual([])
+})
+
+// Step the game clock between inputs. A software renderer can spend much of
+// the short second slide resolving locators while wall time keeps running.
+async function pauseGame(page: Page) {
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 2000)))
+  return async (n: number) => {
+    for (let i = 0; i < n; i++) await page.clock.fastForward(100)
+  }
+}
+
+test('manual Grind selects a side in the air, then changes to 50-50 in one run', async ({ page }) => {
+  await page.setViewportSize({ width: 968, height: 780 })
+  await page.clock.install()
+  const { demo, stats, errors } = await openGrind(page)
+  await page.getByRole('checkbox', { name: 'Auto catch' }).uncheck()
+  const frames = await pauseGame(page)
+  await demo.getByRole('button', { name: 'Ride rail' }).click()
+  await frames(20)
+  await page.keyboard.down('ArrowLeft')
+  await page.keyboard.press('g')
+  await page.keyboard.up('ArrowLeft')
+  await frames(1)
+  expect(await stats()).toMatchObject({
+    autoCatch: false,
+    armed: true,
+    trick: 'Noseslide',
+    noseSide: 'Left',
+  })
+  await frames(5)
+  expect(await stats()).toMatchObject({ phase: 'grind', trick: 'Noseslide', noseSide: 'Left' })
+  await page.keyboard.down('Space')
+  await frames(3)
+  await page.keyboard.up('Space')
+  await frames(2)
+  await page.keyboard.press('g')
+  await frames(6)
+  expect(await stats()).toMatchObject({ phase: 'grind', trick: '50-50', armed: false })
+  await expect(demo.getByRole('meter')).toBeVisible()
   expect(errors).toEqual([])
 })
 
 test('practice hands over on contact, accepts a neutral hop and keeps Easy on the rail', async ({
   page,
 }) => {
-  // A software renderer may spend much of the short second slide resolving
-  // locators. Step the game clock between inputs, independent of host load.
   await page.setViewportSize({ width: 968, height: 780 })
   await page.clock.install()
   const { demo, stats, errors } = await openGrind(page)
   await page.getByLabel('Nose points').selectOption('Left')
   await page.getByLabel('Difficulty', { exact: true }).selectOption('Easy')
-  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 2000)))
-  async function frames(n: number) {
-    for (let i = 0; i < n; i++) await page.clock.fastForward(100)
-  }
+  const frames = await pauseGame(page)
   await demo.getByRole('button', { name: 'Ride rail' }).click()
   const attached = {
     phase: 'grind',
@@ -161,6 +204,11 @@ test.describe('grinding on a phone', () => {
     const { demo, play, stats, onRail, initial, errors } = await openGrind(page)
     await expect(page.locator('.stage').getByLabel('Difficulty')).toBeVisible()
     const ollie = demo.getByRole('button', { name: 'Ollie', exact: true })
+    const choose = demo.getByRole('button', { name: 'Grind', exact: true })
+    await expect(choose).toHaveCSS('user-select', 'none')
+    const grindKey = (await choose.boundingBox())!
+    expect(Math.min(grindKey.width, grindKey.height)).toBeGreaterThanOrEqual(44)
+    expect(grindKey.y + grindKey.height).toBeLessThan((await ollie.boundingBox())!.y)
     await expect(ollie).toHaveCSS('user-select', 'none')
     await expect(ollie).toHaveCSS('touch-action', 'none')
     const { width, height } = (await ollie.boundingBox())!

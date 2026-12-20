@@ -19,7 +19,8 @@ export function grindHud(overlay: HTMLElement, practice: () => void) {
   value.style.cssText = 'color:#85ffda;font-variant-numeric:tabular-nums'
   const ride = document.createElement('button')
   ride.type = 'button'
-  ride.title = 'Automatic approach and ollie. You balance from the moment you land.'
+  ride.textContent = 'Ride rail'
+  ride.title = 'Automatic approach and ollie. Choose a trick in the air and balance when you land.'
   ride.style.cssText = `
     min-height:44px;background:#80f3d6;border:none;border-radius:8px;pointer-events:auto;
     padding:0 14px;color:#072e31;font:700 13px system-ui`
@@ -75,7 +76,7 @@ export function grindHud(overlay: HTMLElement, practice: () => void) {
       gauge.style.left = noseSide === 'Right' ? 'max(3vw,env(safe-area-inset-left))' : ''
       gauge.style.right = noseSide === 'Left' ? 'max(3vw,env(safe-area-inset-right))' : ''
       gauge.style.bottom = touch.matches
-        ? 'max(10vh,calc(clamp(88px,25vw,108px) + 10px + max(14px,env(safe-area-inset-bottom))))'
+        ? 'max(10vh,calc(max(clamp(88px,25vw,108px), 2 * clamp(44px,11vh,50px) + clamp(6px,1.6vw,10px)) + 10px + max(14px,env(safe-area-inset-bottom))))'
         : 'max(10vh,env(safe-area-inset-bottom))'
       const zone = difficulty === 'Easy' ? 27 : difficulty === 'Normal' ? 18 : 10.5
       meter.style.setProperty('--green-start', 50 - zone + '%')
@@ -120,27 +121,18 @@ export function grindHud(overlay: HTMLElement, practice: () => void) {
     const z = board.position.z
     if (!state.exit) resultTime = 0
     balance(state)
-    const retry = !!state.exit && board.grounded && state.phase === 'ride'
     const offer =
       !preview &&
+      !state.exit &&
       board.grounded &&
       board.speed < 0.05 &&
       !board.charge &&
       state.phase === 'ride' &&
-      (retry || z > 16)
+      z > 16 &&
+      Math.abs(board.position.x) < 0.7
     ride.hidden = !offer
     if (offer) {
-      const caption = retry ? 'Try again' : 'Ride rail'
-      if (ride.textContent !== caption) ride.textContent = caption
-      show(
-        retry
-          ? state.exit === 'end'
-            ? 'Rail cleared'
-            : 'New run'
-          : touch.matches
-            ? 'or push stick up'
-            : 'or hold W to push',
-      )
+      show(touch.matches ? 'or push stick up' : 'or hold W to push')
       return
     }
     if (state.phase === 'grind') {
@@ -155,6 +147,10 @@ export function grindHud(overlay: HTMLElement, practice: () => void) {
       else show(state.trick, state.distance.toFixed(2) + ' m')
     } else if (state.phase === 'bail') {
       show(state.exit === 'balance' ? 'Lost balance' : state.exit === 'stall' ? 'Stalled' : 'Bail')
+    } else if (state.armed) {
+      show(state.trick, state.trick === '50-50' ? 'Ready' : state.noseSide === 'Left' ? '←' : '→')
+    } else if (!board.grounded && !state.exit && (practicing || !state.autoCatch)) {
+      show(touch.matches ? 'Grind · 50-50' : 'G · 50-50', '← → Noseslide')
     } else if ((state.exit === 'pop' || state.exit === 'end') && resultTime < 2.5) {
       resultTime += dt
       show(

@@ -4,11 +4,8 @@ import { createInput } from '../../../packages/core/input'
 import { disposeScene, fit } from '../../../apps/playground/art'
 import { touch } from '../../../apps/playground/touch'
 import type { Mount } from '../../../apps/playground/types'
-import { createSkateboard } from '../skateboard'
 import { park } from '../skateboard/demo/park'
-import { createRider } from '../skateboard/rider'
-import { createActiveRagdoll } from '../../physics/active-ragdoll'
-import { createRailGrind } from './index'
+import { createSkatePack } from './pack'
 import { addTrack } from './demo/track'
 import { grindCamera } from './demo/camera'
 import { grindHud } from './demo/hud'
@@ -40,21 +37,24 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
   const animate = park(scene, world, capture, true)
   const sparks = addTrack(scene, bar, takeoff)
   addContactBar(world)
-  const board = createSkateboard(world, config.skateboard)
-  const rider = createRider('stylized')
-  scene.add(rider.root)
-  const fall = createActiveRagdoll(world, board, rider, config['active-ragdoll'])
-  const grind = createRailGrind(board, fall, rider, [bar], config['rail-grind'])
+  const pack = createSkatePack(world, [bar], {
+    skateboard: config.skateboard,
+    fall: config['active-ragdoll'],
+    grind: config['rail-grind'],
+  })
+  const { board, rider, fall, grind, state } = pack
+  scene.add(pack.root)
   const replay = createGrindReplay(grind, board)
-  const { state } = grind
   const p = board.state.position
   const camera = new T.PerspectiveCamera(capture ? 41 : 48, 1, 0.045, 245)
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: capture })
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
   const unobserve = fit(canvas, renderer, camera, capture, 2)
-  const input = createInput(canvas)
-  const untouch = !capture ? touch(overlay, input, config, { jump: 'Ollie', sprint: 'Tuck' }) : undefined
+  const input = createInput(canvas, { grind: ['KeyG'] })
+  const untouch = !capture
+    ? touch(overlay, input, config, { jump: 'Ollie', sprint: 'Tuck', grind: 'Grind' })
+    : undefined
   const hud = capture
     ? undefined
     : grindHud(overlay, () => {
@@ -79,10 +79,19 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
     replay.reset()
   }
   function advance(dt: number) {
-    const { x, z, jump, sprint } = input.sample(dt)
-    if (!replay.practicing && (x || z || jump || sprint)) replay.stop()
-    if (replay.status === 'running') replay.advance(dt)
-    else grind.advance(dt, { push: -z, brake: z, steer: x, tuck: sprint, ollie: jump })
+    const { x, z, jump, sprint, grind: select, grindX } = input.sample(dt)
+    if (!replay.practicing && (x || z || jump || sprint || select)) replay.stop()
+    if (replay.status === 'running') replay.advance(dt, select ? (grindX ?? x) : undefined)
+    else
+      pack.advance(dt, {
+        push: -z,
+        brake: z,
+        steer: x,
+        tuck: sprint,
+        ollie: jump,
+        grind: select,
+        grindX,
+      })
     if (p.y < -4 || Math.abs(p.x) > 18 || Math.abs(p.z) > 24) reset()
   }
   function render(now: number) {
@@ -91,6 +100,7 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
     const phase = state.phase,
       fallPhase = fall.state.phase,
       preview = replay.status,
+      armed = state.armed,
       ready = state.hopReady
     if (!capture) advance(dt)
     elapsed += dt
@@ -104,6 +114,7 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
         phase !== state.phase ||
         fallPhase !== fall.state.phase ||
         preview !== replay.status ||
+        armed !== state.armed ||
         ready !== state.hopReady,
     )
     changed = false
@@ -148,6 +159,8 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
         railId: state.railId,
         trick: state.trick,
         noseSide: state.noseSide,
+        autoCatch: state.autoCatch,
+        armed: state.armed,
         difficulty: state.difficulty,
         hopReady: state.hopReady,
         distance: +state.distance.toFixed(2),
@@ -169,12 +182,9 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
       input.dispose()
       overlay.replaceChildren()
       unobserve()
-      grind.dispose()
-      fall.dispose()
-      rider.dispose()
+      pack.dispose()
       disposeScene(scene)
       renderer.dispose()
-      board.dispose()
       world.free()
     },
   }
