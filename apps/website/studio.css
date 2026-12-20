@@ -141,6 +141,25 @@ aside,
 .stage:is(.expanded, :fullscreen) .bar button:last-child {
   color: var(--accent);
 }
+/* Keep room for all four rows of trick buttons on narrow embedded stages. */
+.stage:has(.quick):not(.expanded, :fullscreen) .view {
+  min-height: 320px;
+}
+/* On short landscape phones, keep selectors and transport on one line. */
+@media (max-height: 440px) {
+  @container (min-width: 460px) and (max-width: 639px) {
+    .stage:is(.expanded, :fullscreen) .bar .quick {
+      order: 0;
+      flex-basis: 0;
+      border: 0;
+      padding: 0;
+    }
+    .stage:is(.expanded, :fullscreen) .quick .param span,
+    .stage:is(.expanded, :fullscreen) .bar:has(.quick) .readout {
+      display: none;
+    }
+  }
+}
 iframe,
 .loader {
   position: absolute;

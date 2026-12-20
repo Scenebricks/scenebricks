@@ -276,15 +276,24 @@ test('Ridiculous hides balance during play and 50-50 restores a horizontal meter
 test.describe('grinding on a phone', () => {
   test.use({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } })
   test('all twelve starts fit in landscape and two thumbs select a shove-it out', async ({ page }) => {
-    await page.setViewportSize({ width: 568, height: 268 })
+    await page.setViewportSize({ width: 568, height: 320 })
     await page.clock.install()
-    await page.goto('./demo.html?module=rail-grind')
-    const canvas = page.locator('canvas[data-ready][data-stats]')
+    await page.addInitScript(() => {
+      Object.defineProperty(Element.prototype, 'requestFullscreen', {
+        value: undefined,
+        configurable: true,
+      })
+    })
+    await page.goto('./#/module/rail-grind')
+    const demo = page.frameLocator('iframe')
+    const canvas = demo.locator('canvas[data-ready][data-stats]')
     await expect(canvas).toBeVisible()
+    await page.getByRole('button', { name: 'Fullscreen', exact: true }).tap()
+    await expect(page.locator('.stage')).toHaveClass(/expanded/)
     const frames = await pauseGame(page)
-    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    const button = (name: string) => demo.getByRole('button', { name, exact: true })
     await button('Tricks').tap()
-    const starts = page.getByRole('button', { name: /^Start / })
+    const starts = demo.getByRole('button', { name: /^Start / })
     await expect(starts).toHaveCount(12)
     expect(
       await starts.evaluateAll((nodes) =>
@@ -302,7 +311,7 @@ test.describe('grinding on a phone', () => {
     ).toBe(true)
     await button('Start Kickflip').tap()
     await frames(27)
-    const stick = (await page.locator('#stick').boundingBox())!
+    const stick = (await demo.locator('#stick').boundingBox())!
     const flip = (await button('Flip').boundingBox())!
     const cdp = await page.context().newCDPSession(page)
     const first = { id: 1, x: stick.x + stick.width * 0.82, y: stick.y + stick.height / 2 }
