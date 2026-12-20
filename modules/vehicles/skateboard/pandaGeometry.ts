@@ -4,11 +4,30 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 
 // All character parts share a small ramp. Low direct light leaves cool sky fill visible.
 export function makeInk() {
-  const ramp = new T.DataTexture(new Uint8Array([4, 4, 6, 14, 60, 119, 202, 255]), 8, 1, T.RedFormat)
-  ramp.magFilter = ramp.minFilter = T.NearestFilter
+  // Narrow transitions between three light bands retain the flat graphic shapes in motion.
+  const levels = new Uint8Array([4, 4, 7, 8, 11, 12, 20, 24, 37, 68, 77, 143, 151, 160, 224, 252])
+  const ramp = new T.DataTexture(levels, levels.length, 1, T.RedFormat)
+  ramp.magFilter = ramp.minFilter = T.LinearFilter
   ramp.needsUpdate = true
   const pigment = new T.MeshToonMaterial({ vertexColors: true, gradientMap: ramp })
-  const border = new T.MeshBasicMaterial({ color: '#1b1528', side: T.BackSide })
+  // WebGL accent in camera space. Keep the underlying toon shading in other renderers.
+  pigment.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `
+        float grazing = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+        float topLeft = smoothstep(0.32, 0.82, dot(normal.xy, vec2(-0.89, 0.46)));
+        float key = topLeft * (0.24 * grazing * grazing + smoothstep(0.47, 0.68, grazing));
+        // Let warm bounce reach the chin, soles and underside of the cream markings.
+        outgoingLight += diffuseColor.rgb * vec3(0.18, 0.09, 0.032) * clamp(-normal.y,0.0,1.0);
+        outgoingLight += vec3(1.31, 0.32, 0.04) * key * (0.93 + diffuseColor.r);
+        outgoingLight += vec3(1.0, 0.86, 0.49) * topLeft * smoothstep(0.61, 0.78, grazing);
+        outgoingLight += vec3(0.035, 0.06, 0.10) * grazing * grazing * max(0.0, normal.x);
+        #include <opaque_fragment>
+      `,
+    )
+  }
+  const border = new T.MeshBasicMaterial({ color: '#2e1924', side: T.BackSide })
   return {
     pigment,
     border,
@@ -118,7 +137,7 @@ export class Part {
   loft(color: string, rings: Ring[], x = 0, y = 0, z = 0, roll = 0, yaw = 0, pitch = 0, stroke = 0.004) {
     const v: number[] = [],
       indices: number[] = []
-    const sides = 16
+    const sides = 18
     for (const [j, [h, rx, rz = rx, depth = 0]] of rings.entries()) {
       for (let i = 0; i < sides; i++) {
         const a = (2 * Math.PI * i) / sides
@@ -138,7 +157,7 @@ export class Part {
   }
   line(color: string, r: number, ...points: Point[]) {
     const curve = new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p)))
-    this.add(new T.TubeGeometry(curve, points.length * 3, r, 6, false), color, 0, 0, 0, 0, 0, 0, 0)
+    this.add(new T.TubeGeometry(curve, points.length * 2, r, 6, false), color, 0, 0, 0, 0, 0, 0, 0)
   }
   finish(parent: T.Object3D, name: string) {
     const group = new T.Group()

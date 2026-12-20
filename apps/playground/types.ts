@@ -1,5 +1,6 @@
 import type { VisualProfile } from '../../packages/module-schema/types'
 
+export type { VisualProfile }
 export type Values = Record<string, number | boolean | string>
 export type Configuration = Record<string, Values>
 export interface Demo {

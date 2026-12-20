@@ -146,10 +146,10 @@ export function park(scene: T.Scene, world: RAPIER.World | undefined, capture: b
         midZ = z - (direction * (a + b)) / 2
       const slope = direction * Math.atan2(y1 - y0, b - a)
       const length = Math.hypot(y1 - y0, b - a)
-      box(styled ? '#8d5338' : '#d8d4c6', x, midY + 0.004, midZ, width - 0.012, 0.017, length, slope)
+      box(styled ? '#b27650' : '#d8d4c6', x, midY + 0.004, midZ, width - 0.012, 0.017, length, slope)
       if (styled) {
         const count = Math.ceil(length / 0.38)
-        const wood = ['#eda85e', '#f6ba74', '#efab6a', '#ecab60', '#f7b96c']
+        const wood = ['#eda964', '#f6ba76', '#f0ad6c', '#ecac69', '#f6b874']
         for (let j = 0; j < count; j++) {
           const t = ((j + 0.5) / count - 0.5) * length
           box(

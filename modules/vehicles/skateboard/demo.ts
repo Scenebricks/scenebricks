@@ -3,8 +3,7 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import { createInput } from '../../../packages/core/input'
 import { disposeScene, fit } from '../../../apps/playground/art'
 import { touch } from '../../../apps/playground/touch'
-import type { Mount } from '../../../apps/playground/types'
-import type { VisualProfile } from '../../../packages/module-schema/types'
+import type { Mount, VisualProfile } from '../../../apps/playground/types'
 import { createSkateboard } from './index'
 import { park } from './demo/park'
 import { createRider } from './rider'
@@ -34,7 +33,8 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame, visualPro
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: capture })
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
-  const unobserve = fit(canvas, renderer, camera, capture)
+  // Supersample the fine ink contours for the one-frame catalog capture.
+  const unobserve = fit(canvas, renderer, camera, capture, 2)
   const lines = new T.LineSegments(
     new T.BufferGeometry(),
     new T.LineBasicMaterial({ color: '#84ff17', depthTest: false }),

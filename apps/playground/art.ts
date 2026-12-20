@@ -20,11 +20,12 @@ export function fit(
   renderer: T.WebGLRenderer,
   camera: T.PerspectiveCamera,
   capture = false,
+  captureScale = 1,
 ) {
   const resize = () => {
     const w = Math.max(canvas.clientWidth, 1),
       h = Math.max(canvas.clientHeight, 1)
-    renderer.setPixelRatio(capture ? 1 : Math.min(devicePixelRatio, 1.6))
+    renderer.setPixelRatio(capture ? captureScale : Math.min(devicePixelRatio, 1.6))
     renderer.setSize(w, h, false)
     camera.aspect = w / h
     camera.updateProjectionMatrix()

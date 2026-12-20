@@ -93,7 +93,7 @@ function grove(scene: T.Scene) {
 }
 
 export function headland(scene: T.Scene, capture: boolean) {
-  scene.fog = new T.FogExp2('#badeee', 0.008)
+  scene.fog = new T.FogExp2('#badeee', 0.0084)
   scene.add(new T.HemisphereLight('#fff5e3', '#afbfe8', 1.72))
   const sun = new T.DirectionalLight('#ffe6b9', 2.31)
   sun.position.set(-20, 28, -16)
@@ -102,6 +102,7 @@ export function headland(scene: T.Scene, capture: boolean) {
   Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 2, far: 95 })
   sun.shadow.bias = -0.00035
   sun.shadow.normalBias = 0.02
+  sun.shadow.radius = 1.55
   const fill = new T.DirectionalLight('#d3edff', 0.76)
   fill.position.set(18, 5, 16)
   scene.add(sun, fill)
