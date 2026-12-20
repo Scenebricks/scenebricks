@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "rail-grind",
   "name": "Rail Grinding",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "status": "experimental",
   "category": "vehicles",
   "capability": "rail-grind",
@@ -67,6 +67,15 @@
       "label": "Auto catch",
       "default": true
     },
+    "magnet": {
+      "type": "number",
+      "label": "Rail magnet",
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "step": 0.05,
+      "default": 0.8
+    },
     "catchRadius": {
       "type": "number",
       "label": "Catch radius",
@@ -99,6 +108,7 @@
   "events": [],
   "outputs": [
     "state.phase (ride, grind or bail) and state.railId (active bar or null)",
+    "state.targetRailId (bar the board is steering toward in flight, or null)",
     "state.armed (an explicit trick selected for this flight) and state.autoCatch (use the preset without a button press)",
     "state.trick, state.noseSide and state.difficulty. Trick and side changes apply on the next catch.",
     "state.balance (−1 left to +1 right). Lean toward the supported kick to lift the free end.",
@@ -109,10 +119,12 @@
   ],
   "controls": {
     "Ride rail": "Start with an automatic ollie. Choose a trick in the air and balance on landing.",
+    "Side entry": "Practice an angled ollie. Press Grind during the jump to get extra reach.",
     "Tricks": "Pick an opening trick from the direction grid to start a run.",
     "G / Grind": "Use △ / Y or Grind in the air, or queue your next trick while sliding. Neutral selects 50-50. Left or right selects Noseslide.",
     "↑ / ↓ + Grind": "Up selects Nosegrind and down selects 5-0. Diagonally up selects Boardslide and diagonally down selects Tailslide. Left or right sets the nose direction.",
     "Auto catch": "Use the preset if you skip Grind. Switch off to require a selection for each catch.",
+    "Rail magnet": "Steer toward a nearby rail during an ollie. Press Grind early for steeper entries. Set to zero for precision landings.",
     "Play grind": "Watch a run. Steer or jump to take over.",
     "A / D": "Balance with short taps or the left stick. Lean toward the nose to raise the tail.",
     "Space / Ollie": "Tap to hop straight along the rail. Hold and release for a higher jump. Steer without jumping sideways.",
@@ -125,6 +137,7 @@
   "limitations": [
     "Straight, stationary rails at least 0.6 m long with a maximum grade of 50%. All tricks work in either travel direction.",
     "Assisted deck alignment and balance. Visual rails and physical fall colliders belong to the host.",
+    "Magnetic assistance is limited by reach, takeoff height and time to turn. It requires a descending crossing and cannot guarantee a landing.",
     "Easy protects an attached skater. Missing the jump or hitting a rail on approach can still cause a fall. Regrinds need enough bar left for a descending catch.",
     "The loose rider needs a dedicated Rapier world. Self-collision and deck contact are simplified during the assisted recovery.",
     "The preview uses a timed approach and countersteering. Low ollies or high friction can end it early. One advance call processes at most 250 ms."

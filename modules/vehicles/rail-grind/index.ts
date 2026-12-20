@@ -3,6 +3,7 @@ import type { createActiveRagdoll } from '../../physics/active-ragdoll'
 import type { createSkateboard, SkateInput, Spawn } from '../skateboard'
 import type { createRider } from '../skateboard/rider'
 import { createProbe, hanger, inset, prepareRails, type Rail, type Track } from './rail'
+import { createMagnet } from './magnet'
 import { moves, tricks, trickFor, directionFor, type Direction, type Stance } from './tricks'
 
 export type { Rail }
@@ -14,12 +15,14 @@ const choices = {
 type Selection = { -readonly [K in keyof typeof choices]: (typeof choices)[K][number] }
 export interface GrindSettings extends Selection {
   autoCatch: boolean
+  magnet: number
   catchRadius: number
   drag: number
   assist: number
 }
 export const defaults: GrindSettings = {
   autoCatch: true,
+  magnet: 0.8,
   trick: 'Noseslide',
   noseSide: 'Right',
   difficulty: 'Normal',
@@ -38,6 +41,7 @@ export interface GrindInput extends SkateInput {
 export interface GrindState extends Selection {
   phase: 'ride' | 'grind' | 'bail'
   railId: string | null
+  targetRailId: string | null
   hopReady: boolean
   autoCatch: boolean
   armed: boolean
@@ -50,7 +54,7 @@ export interface GrindState extends Selection {
 }
 const dt = 1 / 120
 const clamp = MathUtils.clamp
-const bounds = { catchRadius: [0.06, 0.5], drag: [0, 4], assist: [0, 1] }
+const bounds = { catchRadius: [0.06, 0.5], drag: [0, 4], assist: [0, 1], magnet: [0, 1] }
 const tuning = {
   Easy: { support: 1, sway: 0.7, limit: 1, grace: Infinity },
   Normal: { support: 1, sway: 1, limit: 0.94, grace: 0.17 },
@@ -70,6 +74,7 @@ function freshState({ trick, noseSide, difficulty, autoCatch }: GrindSettings): 
     comboDistance: 0,
     phase: 'ride',
     railId: null,
+    targetRailId: null,
     hopReady: false,
     balance: 0,
     distance: 0,
@@ -79,7 +84,7 @@ function freshState({ trick, noseSide, difficulty, autoCatch }: GrindSettings): 
 
 /**
  * Own the update loop for one board, its fall controller and its rider.
- * The host owns their lifetimes. Only the rail phase constrains the board.
+ * The host owns their lifetimes. Approach assistance adjusts flight velocity.
  */
 export function createRailGrind(
   board: ReturnType<typeof createSkateboard>,
@@ -92,8 +97,11 @@ export function createRailGrind(
     throw Error(
       'Rail Grinding needs Skateboard with railPivot support. Install all three modules from the same Git revision.',
     )
-  const probe = createProbe(prepareRails(rails))
+  const tracks = prepareRails(rails)
+  const probe = createProbe(tracks)
   const sample = board.state
+  const magnet = createMagnet(tracks, sample, dt)
+  let ollieFlight = false
   const { position, velocity, normal, motion } = sample
   const previous = new Vector3()
   const state = freshState(defaults)
@@ -126,6 +134,10 @@ export function createRailGrind(
   function check() {
     if (disposed) throw Error('Rail grind disposed')
   }
+  function clearTarget() {
+    state.targetRailId = null
+    magnet.reset()
+  }
   function configure(patch: Partial<GrindSettings>) {
     check()
     for (const [key, value] of Object.entries(patch)) {
@@ -147,6 +159,7 @@ export function createRailGrind(
     settings = { ...settings, ...patch }
     state.difficulty = settings.difficulty
     state.autoCatch = settings.autoCatch
+    if (!settings.magnet || (!settings.autoCatch && !state.armed)) clearTarget()
     if (!track && !state.armed) selectStance()
   }
   // A live editor change should not teleport the active support across the rail.
@@ -183,6 +196,8 @@ export function createRailGrind(
   function reset(spawn?: Spawn) {
     check()
     fall.reset(spawn)
+    clearTarget()
+    ollieFlight = false
     track = undefined
     skipped = null
     bufferedGrind = undefined
@@ -194,6 +209,8 @@ export function createRailGrind(
     Object.assign(state, freshState(settings))
   }
   function leave(exit: GrindState['exit']) {
+    clearTarget()
+    ollieFlight = false
     if (track) {
       releaseTurn = motion.noseSlide
       releasePivot = motion.railPivot ?? 0
@@ -236,7 +253,9 @@ export function createRailGrind(
       (state.armed || state.autoCatch) && (next.across || next.pivot)
         ? 1 -
           MathUtils.smoothstep(
-            probe.approach(position, velocity, settings.catchRadius, skipped, dt, linking),
+            state.targetRailId
+              ? magnet.remaining
+              : probe.approach(position, velocity, settings.catchRadius, skipped, dt, linking),
             0,
             0.24,
           )
@@ -375,8 +394,12 @@ export function createRailGrind(
       return
     }
     if (sample.grounded) {
+      clearTarget()
+      ollieFlight = false
       linking = null
-      if (state.armed) selectStance()
+      // A quick two-button tap may have ended before the takeoff tick.
+      if (input.ollie) chooseInAir(choice)
+      else if (state.armed) selectStance()
       releaseTurn = releasePivot = 0
       if (wasGrounded && sample.speed >= 1.25) {
         const edge = probe.impact(previous, position)
@@ -388,17 +411,39 @@ export function createRailGrind(
       skipped = null
       return
     }
+    if (wasGrounded) ollieFlight = sample.motion.phase === 'pop'
     if (skipped === null) chooseInAir(choice)
     if (!state.autoCatch && !state.armed) return
-    const hit = probe.catchRail(previous, position, velocity, settings.catchRadius, skipped, linking)
-    if (!hit) return
+    const hit = probe.catchRail(
+      previous,
+      position,
+      velocity,
+      settings.catchRadius,
+      skipped,
+      linking,
+      state.targetRailId,
+    )
+    if (!hit) {
+      if (settings.magnet && !skipped && !linking && (ollieFlight || state.armed))
+        state.targetRailId = magnet.steer(
+          settings.magnet,
+          settings.catchRadius,
+          state.armed,
+          ollieFlight,
+        )
+      return
+    }
+    const guided = state.targetRailId === hit.rail.id
+    clearTarget()
+    ollieFlight = false
     track = hit.rail
     direction = Math.sign(hit.speed)
     speed = Math.abs(hit.speed)
     along = hit.along
     holding = false
     time = outside = releaseTurn = releasePivot = 0
-    angular = velocity.dot(track.side) * direction * 0.38
+    const lateral = velocity.dot(track.side) * direction
+    angular = (guided ? clamp(lateral, -1.25, 1.25) : lateral) * 0.38
     state.balance = ((direction * hit.offset) / settings.catchRadius) * 0.52
     if (!linking) {
       state.combo = 0

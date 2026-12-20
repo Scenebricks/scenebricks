@@ -44,6 +44,7 @@ export function createProbe(tracks: Track[]) {
     radius: number,
     skip: string | null,
     returning: string | null = null,
+    guided: string | null = null,
   ) {
     const speed = Math.hypot(velocity.x, velocity.z)
     if (speed < 1.25 && !returning) return
@@ -53,7 +54,9 @@ export function createProbe(tracks: Track[]) {
       const { side, normal, axis, start, length } = rail
       if (speed < (rail.id === returning ? 0.42 * normal.y : 1.25)) continue
       const forward = velocity.x * side.z - velocity.z * side.x
-      if (Math.abs(forward) < alignment * speed) continue
+      // A late assist can already have turned the deck parallel while
+      // the last of its sideways motion is still carrying it onto the bar.
+      if (rail.id === guided ? Math.abs(forward) < 1.25 : Math.abs(forward) < alignment * speed) continue
       const a = before.subVectors(from, start).dot(normal) + hanger
       const b = after.subVectors(to, start).dot(normal) + hanger
       if (a < 0 || b > 0 || b >= a) continue
