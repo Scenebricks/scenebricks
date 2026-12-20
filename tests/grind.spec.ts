@@ -275,6 +275,52 @@ test('Ridiculous hides balance during play and 50-50 restores a horizontal meter
 
 test.describe('grinding on a phone', () => {
   test.use({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } })
+  test('all twelve starts fit in landscape and two thumbs select a shove-it out', async ({ page }) => {
+    await page.setViewportSize({ width: 568, height: 268 })
+    await page.clock.install()
+    await page.goto('./demo.html?module=rail-grind')
+    const canvas = page.locator('canvas[data-ready][data-stats]')
+    await expect(canvas).toBeVisible()
+    const frames = await pauseGame(page)
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    await button('Tricks').tap()
+    const starts = page.getByRole('button', { name: /^Start / })
+    await expect(starts).toHaveCount(12)
+    expect(
+      await starts.evaluateAll((nodes) =>
+        nodes.every((node) => {
+          const box = node.getBoundingClientRect()
+          return (
+            box.height >= 44 &&
+            box.width >= 44 &&
+            box.y >= 0 &&
+            box.bottom <= innerHeight &&
+            node.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))
+          )
+        }),
+      ),
+    ).toBe(true)
+    await button('Start Kickflip').tap()
+    await frames(27)
+    const stick = (await page.locator('#stick').boundingBox())!
+    const flip = (await button('Flip').boundingBox())!
+    const cdp = await page.context().newCDPSession(page)
+    const first = { id: 1, x: stick.x + stick.width * 0.82, y: stick.y + stick.height / 2 }
+    const second = { id: 2, x: flip.x + flip.width / 2, y: flip.y + flip.height / 2 }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [first] })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [first, second] })
+    await frames(1)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await cdp.detach()
+    await button('Exit').tap()
+    await frames(8)
+    expect(JSON.parse((await canvas.getAttribute('data-stats'))!)).toMatchObject({
+      landedFlip: 'Shove-it',
+      flips: 2,
+      grounded: true,
+      exit: 'pop',
+    })
+  })
   test('starts a heelflip from Tricks and flips out with separate touch targets', async ({ page }) => {
     await page.clock.install()
     const { demo, stats, errors } = await openGrind(page)

@@ -10,6 +10,7 @@ export function grindHud(
 ) {
   const touch = matchMedia('(any-pointer: coarse)')
   const compact = matchMedia('(max-width: 420px)')
+  const landscape = matchMedia('(max-height: 350px) and (min-width: 430px)')
   const exit = overlay.querySelector<HTMLButtonElement>('[data-action="exitRail"]')
   const tuck = overlay.querySelector<HTMLButtonElement>('[data-action="sprint"]')
   const panel = document.createElement('div')
@@ -44,15 +45,19 @@ export function grindHud(
   guide.textContent = 'Tricks'
   guide.style.cssText = ride.style.cssText + ';background:#254050;color:white;border:1px solid #ffffff38'
   const grid = document.createElement('div')
-  grid.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:7px'
+  grid.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:4px'
   const menu = document.createElement('div')
-  menu.style.cssText = 'text-align:center;margin-top:8px;color:#b5ccd6'
+  menu.style.cssText = `
+    --space:clamp(2px,calc((100dvh - 300px) / 9),7px);
+    text-align:center;margin-top:var(--space);color:#b5ccd6;
+    max-height:calc(100dvh - 90px);overflow-y:auto;pointer-events:auto`
+  const options = document.createElement('div')
+  options.style.cssText = 'display:grid;gap:var(--space) 10px;align-items:center'
+  menu.append(options)
   const grindLabel = document.createElement('div')
   grindLabel.textContent = touch.matches ? 'Grind + direction' : 'G + direction'
-  grindLabel.style.fontSize = 'clamp(0px, calc(100dvh - 336px), 12px)'
-  menu.append(grindLabel)
-  menu.append(grid)
   function expand(open: boolean) {
+    if (open) fitMenu()
     menu.hidden = !open
     guide.setAttribute('aria-expanded', String(open))
     guide.textContent = open ? 'Close' : 'Tricks'
@@ -103,10 +108,20 @@ export function grindHud(
     flips.append(button)
   }
   const label = document.createElement('div')
-  label.style.marginTop = '6px'
-  label.textContent = touch.matches ? 'Flip + direction before Ollie' : 'F + direction before Space'
-  menu.append(label, flips)
-  menu.style.cssText += ';max-height:calc(100dvh - 94px);overflow-y:auto;pointer-events:auto'
+  options.append(grindLabel, grid, label, flips)
+  // Put the three flips beside the grind grid on short landscape displays.
+  // Each column is still a single thumb target per row at the same height.
+  let split: boolean | undefined
+  function fitMenu() {
+    if (split === landscape.matches) return
+    split = landscape.matches
+    options.style.gridTemplate = split ? 'auto auto / 242px 138px' : 'auto / 1fr'
+    options.style.gridAutoFlow = split ? 'column' : 'row'
+    flips.style.gridTemplateColumns = split ? '1fr' : grid.style.gridTemplateColumns
+    const keys = touch.matches ? 'Flip' : 'F'
+    label.textContent =
+      keys + ' + direction' + (split ? '' : touch.matches ? ' before Ollie' : ' before Space')
+  }
   row.append(ride, side, guide, title, value)
   panel.append(row)
   panel.append(menu)
@@ -246,8 +261,9 @@ export function grindHud(
     const distance = state.comboDistance.toFixed(2) + ' m'
     if (!attached) help()
     if (offer) {
+      if (!menu.hidden) fitMenu()
       show(touch.matches ? 'or push ↑' : 'or hold W')
-      if (air.queued)
+      if (air.queued && menu.hidden)
         help(air.queued + ' · ' + (touch.matches ? 'Ollie or Ride rail' : 'Space or Ride rail'))
       return
     }
