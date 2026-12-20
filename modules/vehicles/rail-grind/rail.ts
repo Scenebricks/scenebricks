@@ -35,7 +35,7 @@ export function createProbe(tracks: Track[]) {
     after = new Vector3(),
     contact = new Vector3()
 
-  // Sweep the truck plane through the rail top. Resolve competing
+  // Sweep the board's support plane through the rail top. Resolve competing
   // hits by time of crossing, then by lateral proximity.
   function catchRail(
     from: Vector3,
@@ -72,6 +72,37 @@ export function createProbe(tracks: Track[]) {
     return best
   }
 
+  // Anticipate a descending crossing for the aerial turn only. The real
+  // catch still requires a swept hit, even if a bumper interrupts the arc.
+  function approach(
+    position: Vector3,
+    velocity: Vector3,
+    radius: number,
+    skip: string | null,
+    dt: number,
+  ) {
+    const speed = Math.hypot(velocity.x, velocity.z)
+    let nearest = Infinity
+    if (speed < 1.25) return nearest
+    for (const { id, side, normal, axis, start, length } of tracks) {
+      if (id === skip || Math.abs(velocity.x * side.z - velocity.z * side.x) < alignment * speed)
+        continue
+      const height = before.subVectors(position, start).dot(normal) + hanger
+      // Semi-implicit gravity in Skateboard moves y by vy*t - 7*t*(t+dt).
+      const g = 7 * normal.y
+      const v = velocity.dot(normal) - g * dt
+      const discriminant = v * v + 4 * g * height
+      if (discriminant < 0) continue
+      const t = (v + Math.sqrt(discriminant)) / (2 * g)
+      if (t < 0 || t >= nearest || t > 0.28) continue
+      contact.copy(before).addScaledVector(velocity, t)
+      contact.y -= 7 * t * (t + dt)
+      const along = contact.dot(axis)
+      if (along >= inset && along <= length - inset && Math.abs(contact.dot(side)) <= radius) nearest = t
+    }
+    return nearest
+  }
+
   // Approaching the end or side at ground level without an ollie is a trip.
   // Only trigger on entry so a player recovering beside the rail can leave.
   function impact(from: Vector3, to: Vector3) {
@@ -90,5 +121,5 @@ export function createProbe(tracks: Track[]) {
         return { side, sign: before.dot(side) < 0 ? -1 : 1 }
     }
   }
-  return { catchRail, impact }
+  return { catchRail, impact, approach }
 }

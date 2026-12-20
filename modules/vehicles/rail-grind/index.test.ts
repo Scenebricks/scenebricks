@@ -24,7 +24,7 @@ function setup(rails = [bar()]) {
   const board = createSkateboard(world)
   const rider = createRider('stylized')
   const fall = createActiveRagdoll(world, board, rider)
-  const grind = createRailGrind(board, fall, rider, rails)
+  const grind = createRailGrind(board, fall, rider, rails, { trick: '50-50' })
   onTestFinished(() => {
     grind.dispose()
     fall.dispose()
@@ -104,6 +104,51 @@ it('tracks an inclined bar across X, gaining speed downhill until the drag incre
   expect(velocity.x).toBeLessThan(rolling)
 })
 
+it('pivots the deck around its nose and mirrors tail lift on either side of the rail', () => {
+  const { grind, drop, ticks, rider } = setup()
+  const deck = rider.root.getObjectByName('Board')!
+  for (const noseSide of ['Right', 'Left'] as const) {
+    const side = noseSide === 'Right' ? 1 : -1
+    grind.configure({ trick: 'Noseslide', noseSide })
+    for (const vz of [-4, 4]) {
+      // Inspect the rendered deck. Its underside must stay on the crown as
+      // the opposite tip pivots, even when approaching from the other end.
+      function tailHeight() {
+        const nose = deck.localToWorld(new Vector3(0, 0.1, -0.4))
+        const tail = deck.localToWorld(new Vector3(0, 0.1, 0.4))
+        expect(Math.hypot(nose.x, nose.y - 0.57)).toBeLessThan(0.001)
+        expect(tail.z).toBeCloseTo(nose.z, 4)
+        expect(tail.x * side * Math.sign(vz)).toBeGreaterThan(0.6)
+        const boot = rider.skeleton!.getBoneByName('foot_front')!.getWorldPosition(new Vector3())
+        expect(deck.worldToLocal(boot).z).toBeLessThan(-0.327)
+        return tail.y
+      }
+      for (const steer of [-1, 1]) {
+        expect(drop({ z: 6, vz })).toMatchObject({ phase: 'grind', trick: 'Noseslide', noseSide })
+        const neutral = tailHeight()
+        expect(ticks(24, { steer }).balance * steer).toBeGreaterThan(0)
+        expect((tailHeight() - neutral) * side * steer).toBeGreaterThan(0.01)
+      }
+    }
+  }
+})
+
+it('slides on the nose along a sloped rail across X', () => {
+  const slope = { id: 'slope', start: new Vector3(-5, 1.77, 0), end: new Vector3(5, 0.57, 0) }
+  const { grind, drop, ticks, rider } = setup([slope])
+  grind.configure({ trick: 'Noseslide', noseSide: 'Left' })
+  expect(drop({ x: -2.5, y: 1.75, z: 0, vx: 4, vy: -3, vz: 0 }).phase).toBe('grind')
+  const deck = rider.root.getObjectByName('Board')!
+  let lastX = -2.5
+  for (const steer of [-1, 0, 1]) {
+    expect(ticks(18, { steer }).phase).toBe('grind')
+    const nose = deck.localToWorld(new Vector3(0, 0.1, -0.4))
+    expect(nose.x).toBeGreaterThan(lastX)
+    expect(Math.hypot(nose.y - (1.17 - 0.12 * nose.x), nose.z)).toBeLessThan(0.001)
+    lastX = nose.x
+  }
+})
+
 it('carries momentum off either end and returns to rolling on the actual floor', () => {
   const { drop, grind, board, ticks } = setup()
   grind.configure({ assist: 1, drag: 0 })
@@ -151,6 +196,36 @@ it('buffers a quick tap between two simulation steps for a single pop out', () =
   expect(grind.advance(dt).exit).toBe('pop')
 })
 
+it('charges a neutral hop back onto the same bar, then taps to leave it', () => {
+  const { grind, board, drop, ticks } = setup()
+  grind.configure({ trick: 'Noseslide', noseSide: 'Right', difficulty: 'Easy' })
+  expect(drop({ vz: -3.5 }).phase).toBe('grind')
+  grind.configure({ noseSide: 'Left' })
+  expect(ticks(21, { ollie: true }).hopReady).toBe(false)
+  expect(ticks(1, { ollie: true, steer: 1 }).hopReady).toBe(false)
+  expect(ticks(1, { ollie: true })).toMatchObject({ noseSide: 'Right', hopReady: true })
+  const launchZ = board.state.position.z
+  expect(ticks(1)).toMatchObject({ phase: 'ride', railId: null, exit: 'pop', hopReady: false })
+  expect(board.state.velocity.y).toBeGreaterThan(0)
+  expect(ticks(26).phase).toBe('ride')
+  expect(board.state.position.y).toBeGreaterThan(0.95)
+  for (let i = 0; i < 100 && grind.state.phase === 'ride'; i++) ticks(1)
+  expect(grind.state).toMatchObject({
+    phase: 'grind',
+    railId: 'flat',
+    exit: null,
+    trick: 'Noseslide',
+    noseSide: 'Left',
+  })
+  expect(board.state.position.z).toBeLessThan(launchZ - 1)
+  expect(board.state.grounded).toBe(false)
+  ticks(1, { ollie: true })
+  expect(ticks(1).exit).toBe('pop')
+  expect(ticks(110)).toMatchObject({ phase: 'ride', railId: null, exit: 'pop' })
+  expect(board.state.grounded).toBe(true)
+  expect(board.state.motion.noseSlide).toBe(0)
+})
+
 it('rolls off level without replaying the approach ollie', () => {
   const { board, grind, ticks } = setup()
   grind.reset({ x: 0, y: 0, z: 17.5 })
@@ -167,9 +242,10 @@ it('rolls off level without replaying the approach ollie', () => {
   }
 })
 
-it('replays the same push, ollie, grind and rollout at 30, 60 and 120 Hz', () => {
-  const { board, grind } = setup()
-  grind.configure({ drag: 0.2, assist: 1 })
+it.each(['50-50', 'Noseslide'] as const)('replays %s at 30, 60 and 120 Hz', (trick) => {
+  const { board, grind, rider } = setup()
+  const deck = rider.root.getObjectByName('Board')!
+  grind.configure({ trick, drag: 0.2, assist: 1 })
   function trace(hz: number) {
     grind.reset({ x: 0, y: 0, z: 17.5 })
     const frames = []
@@ -182,6 +258,7 @@ it('replays the same push, ollie, grind and rollout at 30, 60 and 120 Hz', () =>
       if ((i + 1) % (hz / 30)) continue
       const values = [
         ...board.state.position.toArray(),
+        ...deck.localToWorld(new Vector3(0, 0.1, 0.4)).toArray(),
         board.state.speed,
         state.distance,
         state.balance,
@@ -198,7 +275,7 @@ it('replays the same push, ollie, grind and rollout at 30, 60 and 120 Hz', () =>
   expect(trace(30)).toEqual(reference)
 })
 
-it('allows countersteering to save an unassisted grind that would otherwise tip', () => {
+it('lets countersteering save an unassisted 50-50 and a Ridiculous noseslide', () => {
   const { drop, grind } = setup()
   grind.configure({ drag: 0, assist: 0 })
   function run(correction: number) {
@@ -211,6 +288,67 @@ it('allows countersteering to save an unassisted grind that would otherwise tip'
   expect(run(1.5)).toBe('end')
   grind.configure({ assist: 1 })
   expect(run(0)).toBe('end')
+  grind.configure({ trick: 'Noseslide', difficulty: 'Ridiculous', assist: defaults.assist })
+  expect(run(0)).toBe('balance')
+  expect(run(1.5)).toBe('end')
+})
+
+it('keeps Easy on the bar under sustained full steer, friction and braking', () => {
+  const { grind, drop, ticks, world } = setup()
+  for (const trick of ['Noseslide', '50-50'] as const) {
+    grind.configure({ trick, difficulty: 'Easy', assist: 0, drag: 4 })
+    const state = drop({ z: 4.5, vz: -2.5 })
+    expect(state.phase).toBe('grind')
+    for (let i = 0; i < 1200 && state.phase === 'grind'; i++)
+      ticks(1, { steer: trick === 'Noseslide' ? 1 : -1, brake: 1 })
+    expect(state).toMatchObject({ phase: 'ride', exit: 'end' })
+    expect(state.distance).toBeGreaterThan(3)
+    expect(world.bodies.len()).toBe(0)
+  }
+})
+
+it('updates difficulty immediately but saves a trick change until the next catch', () => {
+  const { grind, drop, ticks } = setup()
+  grind.configure({ trick: 'Noseslide', difficulty: 'Easy' })
+  expect(drop({ vz: -3 }).phase).toBe('grind')
+  grind.configure({ trick: '50-50', difficulty: 'Expert' })
+  expect(ticks(1)).toMatchObject({ phase: 'grind', trick: 'Noseslide', difficulty: 'Expert' })
+  for (let i = 0; i < 180 && grind.state.phase === 'grind'; i++) ticks(1, { steer: 1 })
+  expect(grind.state).toMatchObject({ phase: 'bail', exit: 'balance' })
+  expect(drop()).toMatchObject({ phase: 'grind', trick: '50-50', difficulty: 'Expert' })
+})
+
+it('tips the rider in either direction and gives less time to recover on harder levels', () => {
+  const { board, grind, drop, ticks, world, rider, fall } = setup()
+  const pelvis = rider.skeleton!.getBoneByName('pelvis')!
+  const deck = rider.root.getObjectByName('Board')!
+  fall.configure({ force: 8 })
+  function timeToFall(steer: number, difficulty: 'Normal' | 'Expert' | 'Ridiculous') {
+    grind.configure({ trick: 'Noseslide', difficulty })
+    const state = drop({ vz: -3 })
+    let frames = 0
+    while (frames < 240 && state.phase === 'grind') {
+      ticks(1, { steer })
+      frames++
+    }
+    expect(state).toMatchObject({ phase: 'bail', exit: 'balance' })
+    expect(board.state.velocity.x * steer).toBeGreaterThan(0)
+    expect(world.bodies.len()).toBeGreaterThan(1)
+    // The loose deck starts sideways. Even the strongest ragdoll launch
+    // must send the actual body to the side that lost balance.
+    const nose = deck.localToWorld(new Vector3(0, 0.1, -0.4))
+    const tail = deck.localToWorld(new Vector3(0, 0.1, 0.4))
+    expect(Math.abs(tail.z - nose.z)).toBeLessThan(0.05)
+    ticks(36)
+    expect(pelvis.getWorldPosition(new Vector3()).x * steer).toBeGreaterThan(0.3)
+    return frames
+  }
+  for (const steer of [-1, 1]) {
+    const normal = timeToFall(steer, 'Normal')
+    const expert = timeToFall(steer, 'Expert')
+    expect(expert).toBeLessThan(normal)
+    expect(timeToFall(steer, 'Ridiculous')).toBeLessThanOrEqual(expert)
+  }
 })
 
 it('stalls when braking to a stop before the end', () => {
@@ -278,6 +416,12 @@ it('rejects invalid geometry, settings and samples before moving the rider', () 
   }
   for (const patch of [{ catchRadius: 0 }, { assist: 1.01 }, { drag: NaN }])
     expect(() => grind.configure(patch)).toThrow()
+  for (const [key, value] of [
+    ['trick', 'Nose'],
+    ['noseSide', 'Front'],
+    ['difficulty', 'Medium'],
+  ])
+    expect(() => grind.configure({ [key]: value })).toThrow()
   grind.configure(defaults)
   for (const t of [Infinity, NaN, -1]) expect(() => grind.advance(t)).toThrow()
   expect(() => grind.advance(dt, { steer: NaN })).toThrow()

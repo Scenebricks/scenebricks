@@ -2,17 +2,17 @@
   "schemaVersion": 1,
   "id": "rail-grind",
   "name": "Rail Grinding",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "status": "experimental",
   "category": "vehicles",
   "capability": "rail-grind",
-  "tags": ["skateboard", "50-50", "grind", "ollie", "balance", "tricks", "rail", "ragdoll"],
-  "description": "Land a 50-50 grind, balance on both trucks and pop off the rail. Lean too far and the rider takes a physical fall.",
+  "tags": ["skateboard", "noseslide", "50-50", "grind", "ollie", "balance", "tricks", "rail", "ragdoll"],
+  "description": "Slide sideways on the nose or grind both trucks. Balance, hop back onto the rail or pop off either side.",
   "author": "Open Mechanics Contributors",
   "contributors": [],
   "license": "MIT",
   "assets": [],
-  "dependencies": { "skateboard": "^0.1.0", "active-ragdoll": "^0.1.0" },
+  "dependencies": { "skateboard": "^0.1.1", "active-ragdoll": "^0.1.1" },
   "peers": { "three": "^0.187.0", "@dimforge/rapier3d-compat": "^0.21.0" },
   "runtime": false,
   "visualProfiles": ["3d-stylized"],
@@ -28,6 +28,24 @@
     "grind.dispose()"
   ],
   "parameters": {
+    "trick": {
+      "type": "select",
+      "label": "Trick",
+      "options": ["Noseslide", "50-50"],
+      "default": "Noseslide"
+    },
+    "difficulty": {
+      "type": "select",
+      "label": "Difficulty",
+      "options": ["Easy", "Normal", "Expert", "Ridiculous"],
+      "default": "Normal"
+    },
+    "noseSide": {
+      "type": "select",
+      "label": "Nose points",
+      "options": ["Right", "Left"],
+      "default": "Right"
+    },
     "catchRadius": {
       "type": "number",
       "label": "Catch radius",
@@ -60,23 +78,27 @@
   "events": [],
   "outputs": [
     "state.phase (ride, grind or bail) and state.railId (active bar or null)",
-    "state.balance (−1 left to +1 right)",
+    "state.trick, state.noseSide and state.difficulty. Trick and side changes apply on the next catch.",
+    "state.balance (−1 left to +1 right). Lean toward the nose to lift the tail.",
+    "state.hopReady (release Ollie to jump straight up and try to land again)",
     "state.distance (metres on this or the last grind)",
     "state.exit (end, pop, balance, stall, impact or null)"
   ],
   "controls": {
-    "Play grind": "Watch a full run. Steer or jump to take over.",
-    "W / S": "Push from the start or brake. On a phone, use the stick.",
-    "Space / Ollie": "Hold at the arrows, release at the yellow line. Tap again to pop off.",
-    "A / D": "Steer on land. On the rail, tap toward the middle of the balance meter.",
+    "Play grind": "Watch a run. Steer or jump to take over.",
+    "A / D": "Balance with short taps or the left stick. Lean toward the nose to raise the tail.",
+    "Space / Ollie": "Tap to jump off. Hold until the regrind cue, center the stick and release to jump back on.",
+    "W / S": "Push or brake. To start manually, hold Ollie at the arrows and release at the yellow line.",
+    "Difficulty": "Easy prevents falls on the bar. Ridiculous hides the meter. Read the rider and board.",
     "Shift": "Tuck while rolling.",
     "Drag": "Orbit the camera."
   },
   "limitations": [
-    "Straight, stationary rails at least 0.6 m long with a maximum grade of 50%. Supports 50-50 grinds in either direction.",
-    "Assisted truck alignment and balance. No wheel or truck contact solver. Visual rails and physical fall colliders belong to the host.",
+    "Straight, stationary rails at least 0.6 m long with a maximum grade of 50%. Both tricks work in either travel direction.",
+    "Assisted nose or truck alignment and balance. Visual rails and physical fall colliders belong to the host.",
+    "Easy protects an attached skater. Missing the jump or hitting a rail on approach can still cause a fall. Regrinds need enough bar left for a descending catch.",
     "The loose rider needs a dedicated Rapier world. Self-collision and deck contact are simplified during the assisted recovery.",
-    "The preview uses the default approach. Low ollies, high friction or weak assistance can cause a miss or a fall. One advance call processes at most 250 ms."
+    "The preview uses a timed approach and countersteering. Low ollies or high friction can end it early. One advance call processes at most 250 ms."
   ],
   "compatibility": "Uses the Open Mechanics skateboard, its Stylized rider and Active Ragdoll. Requires Three.js and Rapier WebAssembly. The demo targets WebGL 2."
 }

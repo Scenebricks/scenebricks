@@ -52,7 +52,8 @@ async function sample() {
   const board = createSkateboard(world)
   const rider = createRider('stylized')
   const fall = spill || grinding ? createActiveRagdoll(world, board, rider) : undefined
-  const grind = grinding && fall ? createRailGrind(board, fall, rider, [bar]) : undefined
+  const grind =
+    grinding && fall ? createRailGrind(board, fall, rider, [bar], { trick: '50-50' }) : undefined
   const scenery = new Scene()
   try {
     const skeleton: Skeleton | undefined = rider.skeleton
