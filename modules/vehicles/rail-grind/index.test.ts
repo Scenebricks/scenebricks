@@ -96,14 +96,14 @@ it('allows either button order and distinguishes centering the stick from pressi
   expect(ticks(13)).toMatchObject({ phase: 'grind', trick: '50-50' })
 })
 
-it('keeps the selecting stick from tipping the rider but still directs a quick pop out', () => {
+it('keeps the selecting stick from tipping the rider but allows a directed exit', () => {
   const { approach, ticks, board } = setup()
   approach()
   const landing = ticks(22, { grind: true, steer: -1 })
   expect(landing).toMatchObject({ phase: 'grind', trick: 'Noseslide', noseSide: 'Left' })
   expect(Math.abs(landing.balance)).toBeLessThan(0.01)
   ticks(1, { steer: -1, ollie: true })
-  expect(ticks(1, { steer: -1 }).exit).toBe('pop')
+  expect(ticks(1, { steer: -1, exitRail: true }).exit).toBe('pop')
   expect(board.state.velocity.x).toBeLessThan(0)
 })
 
@@ -261,7 +261,7 @@ it('pops out before the end without recatching the same bar on descent', () => {
   const { drop, grind, board, ticks } = setup()
   expect(drop().phase).toBe('grind')
   ticks(10, { ollie: true })
-  expect(grind.advance(dt)).toMatchObject({ phase: 'ride', exit: 'pop' })
+  expect(grind.advance(dt, { exitRail: true })).toMatchObject({ phase: 'ride', exit: 'pop' })
   expect(board.state.velocity.y).toBeGreaterThan(0)
   expect(board.state.velocity.z).toBeLessThan(-3)
   expect(board.state.motion.phase).toBe('pop')
@@ -275,22 +275,24 @@ it('pops out before the end without recatching the same bar on descent', () => {
   expect(board.state.grounded).toBe(true)
 })
 
-it('buffers a quick tap between two simulation steps for a single pop out', () => {
+it('buffers a quick tap between two simulation steps for a single regrind', () => {
   const { grind, drop } = setup()
   drop()
   grind.advance(dt * 0.25, { ollie: true })
   grind.advance(dt * 0.75)
   expect(grind.state.phase).toBe('grind')
   expect(grind.advance(dt).exit).toBe('pop')
+  for (let i = 0; i < 59; i++) grind.advance(dt)
+  expect(grind.state).toMatchObject({ phase: 'grind', combo: 2 })
 })
 
-it('charges a neutral hop back onto the same bar, then taps to leave it', () => {
+it('charges a hop back onto the same bar, then explicitly exits', () => {
   const { grind, board, drop, ticks } = setup()
   grind.configure({ trick: 'Noseslide', noseSide: 'Right', difficulty: 'Easy' })
   expect(drop({ vz: -3.5 }).phase).toBe('grind')
   grind.configure({ noseSide: 'Left' })
-  expect(ticks(21, { ollie: true }).hopReady).toBe(false)
-  expect(ticks(1, { ollie: true, steer: 1 }).hopReady).toBe(false)
+  expect(ticks(21, { ollie: true }).hopReady).toBe(true)
+  expect(ticks(1, { ollie: true, steer: 1 }).hopReady).toBe(true)
   expect(ticks(1, { ollie: true })).toMatchObject({ noseSide: 'Right', hopReady: true })
   const launchZ = board.state.position.z
   expect(ticks(1)).toMatchObject({ phase: 'ride', railId: null, exit: 'pop', hopReady: false })
@@ -307,11 +309,79 @@ it('charges a neutral hop back onto the same bar, then taps to leave it', () => 
   })
   expect(board.state.position.z).toBeLessThan(launchZ - 1)
   expect(board.state.grounded).toBe(false)
-  ticks(1, { ollie: true })
-  expect(ticks(1).exit).toBe('pop')
+  expect(ticks(1, { exitRail: true }).exit).toBe('pop')
   expect(ticks(110)).toMatchObject({ phase: 'ride', railId: null, exit: 'pop' })
   expect(board.state.grounded).toBe(true)
   expect(board.state.motion.noseSlide).toBe(0)
+})
+
+it('keeps taps, charged hops and residual balance steering on the original line', () => {
+  const { grind, board, drop, ticks } = setup()
+  grind.configure({ trick: 'Noseslide' })
+  for (const frames of [1, 6, 21, 22, 32]) {
+    for (const steer of [0, 0.22, -0.8]) {
+      drop()
+      ticks(frames, { ollie: true, steer })
+      const launch = ticks(1, { steer })
+      expect(launch).toMatchObject({ phase: 'ride', exit: 'pop', combo: 1 })
+      expect(board.state.velocity.x).toBeCloseTo(0)
+      const first = launch.distance
+      ticks(1, { grind: true, grindX: 0 })
+      expect(ticks(85)).toMatchObject({ phase: 'grind', railId: 'flat', combo: 2, trick: '50-50' })
+      expect(board.state.position.x).toBeCloseTo(0)
+      expect(grind.state.comboDistance).toBeCloseTo(first + grind.state.distance)
+    }
+  }
+})
+
+it('queues a diagonal, keeps it on staggered release, then allows a new airborne choice', () => {
+  const { grind, ticks, approach } = setup([{ ...bar(), end: new Vector3(0, 0.57, -7) }])
+  grind.configure({ autoCatch: false })
+  approach({ vz: -3 })
+  ticks(1, { grind: true })
+  ticks(17)
+  for (const [x, z, trick] of [
+    [-1, -1, 'Boardslide'],
+    [1, 1, 'Tailslide'],
+    [0, -1, 'Nosegrind'],
+    [0, 1, '5-0'],
+  ] as const) {
+    const current = grind.state.trick
+    ticks(1, { grind: true, grindX: x, grindZ: z })
+    if (x) ticks(1, { grind: true, grindX: x })
+    expect(ticks(2)).toMatchObject({ trick: current, queued: { trick } })
+    ticks(1, { ollie: true })
+    expect(ticks(1)).toMatchObject({ armed: true, queued: null, trick })
+    expect(ticks(58)).toMatchObject({ phase: 'grind', trick })
+  }
+  expect(grind.state.combo).toBe(5)
+  ticks(1, { ollie: true, grind: true, grindZ: -1 })
+  expect(ticks(3).trick).toBe('Nosegrind')
+  ticks(1, { grind: true, grindX: -1, grindZ: 1 })
+  ticks(1, { grind: true, grindZ: 1 })
+  expect(ticks(56)).toMatchObject({ phase: 'grind', combo: 6, trick: 'Tailslide', noseSide: 'Left' })
+  grind.reset()
+  expect(grind.state).toMatchObject({ queued: null, combo: 0, comboDistance: 0 })
+})
+
+it('lets the player balance while holding the entry button and warns when an ollie would clear the end', () => {
+  const { approach, ticks, grind } = setup()
+  approach({ vz: -2.5 })
+  ticks(18, { grind: true, grindX: -1 })
+  for (let i = 0; i < 392; i++) ticks(1, { grind: true, steer: -1.5 * grind.state.balance })
+  expect(grind.state).toMatchObject({ phase: 'grind', queued: null, hopReady: false })
+  ticks(1, { ollie: true })
+  expect(ticks(100)).toMatchObject({ phase: 'ride', combo: 1 })
+})
+
+it('keeps enough speed for a slow Easy regrind uphill', () => {
+  const rail = { id: 'uphill', start: new Vector3(0, 0.57, 11), end: new Vector3(0, 5.57, 1) }
+  const { drop, grind, ticks } = setup([rail])
+  grind.configure({ difficulty: 'Easy' })
+  expect(drop({ y: 1.8, vz: -3 }).phase).toBe('grind')
+  ticks(27, { brake: 1 })
+  expect(ticks(6, { ollie: true }).hopReady).toBe(true)
+  expect(ticks(70)).toMatchObject({ phase: 'grind', combo: 2, railId: 'uphill' })
 })
 
 it('rolls off level without replaying the approach ollie', () => {
@@ -516,6 +586,8 @@ it('rejects invalid geometry, settings and samples before moving the rider', () 
   for (const [key, value] of [
     ['steer', NaN],
     ['grindX', Infinity],
+    ['grindZ', NaN],
+    ['exitRail', 1],
     ['grind', 1],
   ] as const)
     expect(() => grind.advance(dt, { [key]: value })).toThrow()

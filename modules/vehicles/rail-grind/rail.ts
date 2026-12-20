@@ -10,7 +10,7 @@ export interface Rail {
 // The bottom of the two hangers sits above the wheels' rolling plane.
 export const hanger = 0.0335
 const alignment = Math.cos((28 * Math.PI) / 180)
-const inset = 0.18
+export const inset = 0.18
 
 export function prepareRails(rails: readonly Rail[]) {
   const ids = new Set<string>()
@@ -43,13 +43,15 @@ export function createProbe(tracks: Track[]) {
     velocity: Vector3,
     radius: number,
     skip: string | null,
+    returning: string | null = null,
   ) {
     const speed = Math.hypot(velocity.x, velocity.z)
-    if (speed < 1.25) return
+    if (speed < 1.25 && !returning) return
     let best: { rail: Track; time: number; offset: number; along: number; speed: number } | undefined
     for (const rail of tracks) {
       if (rail.id === skip) continue
       const { side, normal, axis, start, length } = rail
+      if (speed < (rail.id === returning ? 0.42 * normal.y : 1.25)) continue
       const forward = velocity.x * side.z - velocity.z * side.x
       if (Math.abs(forward) < alignment * speed) continue
       const a = before.subVectors(from, start).dot(normal) + hanger
@@ -67,7 +69,7 @@ export function createProbe(tracks: Track[]) {
         continue
       // Convert the horizontal approach into tangential speed. A hard landing
       // damps the normal component instead of accelerating the skater.
-      best = { rail, time, along, offset, speed: forward }
+      best = { rail, time, along, offset, speed: rail.id === returning ? forward / normal.y : forward }
     }
     return best
   }
@@ -80,11 +82,13 @@ export function createProbe(tracks: Track[]) {
     radius: number,
     skip: string | null,
     dt: number,
+    returning: string | null = null,
   ) {
     const speed = Math.hypot(velocity.x, velocity.z)
     let nearest = Infinity
-    if (speed < 1.25) return nearest
+    if (speed < 1.25 && !returning) return nearest
     for (const { id, side, normal, axis, start, length } of tracks) {
+      if (speed < (id === returning ? 0.42 * normal.y : 1.25)) continue
       if (id === skip || Math.abs(velocity.x * side.z - velocity.z * side.x) < alignment * speed)
         continue
       const height = before.subVectors(position, start).dot(normal) + hanger

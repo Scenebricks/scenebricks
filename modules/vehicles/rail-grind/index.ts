@@ -2,11 +2,12 @@ import { MathUtils, Vector3 } from 'three'
 import type { createActiveRagdoll } from '../../physics/active-ragdoll'
 import type { createSkateboard, SkateInput, Spawn } from '../skateboard'
 import type { createRider } from '../skateboard/rider'
-import { createProbe, hanger, prepareRails, type Rail, type Track } from './rail'
+import { createProbe, hanger, inset, prepareRails, type Rail, type Track } from './rail'
+import { moves, tricks, trickFor, directionFor, type Direction, type Stance } from './tricks'
 
 export type { Rail }
 const choices = {
-  trick: ['Noseslide', '50-50'],
+  trick: tricks,
   noseSide: ['Right', 'Left'],
   difficulty: ['Easy', 'Normal', 'Expert', 'Ridiculous'],
 } as const
@@ -23,15 +24,16 @@ export const defaults: GrindSettings = {
   noseSide: 'Right',
   difficulty: 'Normal',
   catchRadius: 0.24,
-  drag: 0.55,
+  drag: 0.23,
   assist: 0.65,
 }
-export const hopCharge = 0.5
-/** In flight, Grind selects 50-50 or a sideways nose. A host can sample
- * the horizontal axis on press separately from its live steering axis. */
+/** Direction at press time is independent of the steering used for balance.
+ * Grind on the rail queues a trick. Ollie always jumps along the rail. */
 export interface GrindInput extends SkateInput {
   grind?: boolean
   grindX?: number
+  grindZ?: number
+  exitRail?: boolean
 }
 export interface GrindState extends Selection {
   phase: 'ride' | 'grind' | 'bail'
@@ -39,6 +41,9 @@ export interface GrindState extends Selection {
   hopReady: boolean
   autoCatch: boolean
   armed: boolean
+  queued: Stance | null
+  combo: number
+  comboDistance: number
   balance: number
   distance: number
   exit: 'end' | 'pop' | 'balance' | 'stall' | 'impact' | null
@@ -60,6 +65,9 @@ function freshState({ trick, noseSide, difficulty, autoCatch }: GrindSettings): 
     difficulty,
     autoCatch,
     armed: false,
+    queued: null,
+    combo: 0,
+    comboDistance: 0,
     phase: 'ride',
     railId: null,
     hopReady: false,
@@ -80,9 +88,9 @@ export function createRailGrind(
   rails: readonly Rail[],
   options: Partial<GrindSettings> = {},
 ) {
-  if (typeof board.releaseSupport !== 'function' || !('noseSlide' in board.state.motion))
+  if (typeof board.releaseSupport !== 'function' || !('railPivot' in board.state.motion))
     throw Error(
-      'Rail Grinding needs Skateboard with noseSlide support. Install all three modules from the same Git revision.',
+      'Rail Grinding needs Skateboard with railPivot support. Install all three modules from the same Git revision.',
     )
   const probe = createProbe(prepareRails(rails))
   const sample = board.state
@@ -92,8 +100,13 @@ export function createRailGrind(
   let settings = { ...defaults }
   let track: Track | undefined
   let skipped: string | null = null
-  let bufferedGrind: number | undefined
+  let bufferedGrind: Direction | undefined
+  let bufferedExit = false
+  let grindHeld = false
+  let exitHeld = false
+  let linking: string | null = null
   let selectionAxis = 0
+  let selectionBrake = false
   let selecting = false
   let remainder = 0,
     direction = 1,
@@ -102,6 +115,7 @@ export function createRailGrind(
     angular = 0,
     outside = 0,
     releaseTurn = 0,
+    releasePivot = 0,
     releasePitch = 0,
     releaseHeading = 0,
     time = 0
@@ -138,27 +152,33 @@ export function createRailGrind(
   // A live editor change should not teleport the active support across the rail.
   function selectStance() {
     state.armed = selecting = false
+    state.queued = null
     selectionAxis = 0
+    selectionBrake = false
     state.trick = settings.trick
     state.noseSide = settings.noseSide
   }
-  function chooseInAir(x: number | undefined) {
-    if (x === undefined) {
+  function chooseInAir(choice?: Direction) {
+    if (!choice) {
       selecting = false
       return
     }
     // Accept either button order. Centering the stick after a directional
     // press keeps the choice. A fresh neutral press switches back to 50-50.
-    if (Math.abs(x) >= 0.35) {
-      selectionAxis = Math.sign(x)
-      state.trick = 'Noseslide'
-      state.noseSide = x < 0 ? 'Left' : 'Right'
-    } else if (!selecting) {
-      selectionAxis = 0
-      state.trick = '50-50'
-      state.noseSide = settings.noseSide
+    const stance = trickFor(choice, settings.noseSide)
+    if (!selecting || refine(state, stance)) {
+      Object.assign(state, stance)
+      const { x, z } = directionFor(stance)
+      selectionAxis = x
+      selectionBrake = z > 0
     }
     state.armed = selecting = true
+  }
+  // Build a chord in either order. Releasing one axis of a diagonal
+  // before the other must not downgrade it to a different trick.
+  function refine(first: Stance, next: Stance) {
+    const diagonal = ({ trick }: Stance) => moves[trick].across && !!moves[trick].z
+    return next.trick !== '50-50' && (!diagonal(first) || diagonal(next))
   }
   function reset(spawn?: Spawn) {
     check()
@@ -167,14 +187,16 @@ export function createRailGrind(
     skipped = null
     bufferedGrind = undefined
     selectionAxis = 0
-    selecting = false
+    selecting = selectionBrake = bufferedExit = grindHeld = exitHeld = false
+    linking = null
     buffered = holding = false
-    remainder = time = angular = outside = releaseTurn = 0
+    remainder = time = angular = outside = releaseTurn = releasePivot = 0
     Object.assign(state, freshState(settings))
   }
   function leave(exit: GrindState['exit']) {
     if (track) {
       releaseTurn = motion.noseSlide
+      releasePivot = motion.railPivot ?? 0
       releasePitch = motion.nose
       releaseHeading = sample.heading
       board.releaseSupport(exit === 'pop')
@@ -198,26 +220,27 @@ export function createRailGrind(
     fall.advance(dt, { fall: true })
     leave(reason)
     state.phase = 'bail'
-    releaseTurn = 0
+    releaseTurn = releasePivot = 0
   }
   function turn() {
-    if (state.trick === '50-50') return 0
+    if (!moves[state.trick].across) return 0
     return state.noseSide === 'Right' ? 1 : -1
   }
   function poseFlight() {
     if (state.phase !== 'ride' || sample.grounded || !sample.airTime) return
     // Unwind a pop, then set up the selected side again only when a catch
     // is predicted. Air styling never rotates the simulation trajectory.
-    const from = releaseTurn ? 1 - MathUtils.smoothstep(sample.airTime, 0, 0.22) : 0
-    const next = state.armed || state.autoCatch ? turn() : 0
-    const to = next
-      ? 1 -
-        MathUtils.smoothstep(
-          probe.approach(position, velocity, settings.catchRadius, skipped, dt),
-          0,
-          0.28,
-        )
-      : 0
+    const from = releaseTurn || releasePivot ? 1 - MathUtils.smoothstep(sample.airTime, 0, 0.18) : 0
+    const next = moves[state.trick]
+    const to =
+      (state.armed || state.autoCatch) && (next.across || next.pivot)
+        ? 1 -
+          MathUtils.smoothstep(
+            probe.approach(position, velocity, settings.catchRadius, skipped, dt, linking),
+            0,
+            0.24,
+          )
+        : 0
     if (!from && !to) return
     const delta = releaseHeading - sample.heading
     rider.pose({
@@ -225,12 +248,17 @@ export function createRailGrind(
       heading: sample.heading + from * Math.atan2(Math.sin(delta), Math.cos(delta)),
       motion: {
         ...motion,
-        noseSlide: releaseTurn * from + next * to,
-        nose: MathUtils.lerp(MathUtils.lerp(motion.nose, releasePitch, from), -0.206, to),
+        noseSlide: releaseTurn * from + turn() * to,
+        railWeight: Math.min(1, from + to),
+        railPivot: from ? releasePivot : next.pivot,
+        nose: MathUtils.lerp(MathUtils.lerp(motion.nose, releasePitch, from), next.pitch, to),
       },
     })
   }
   function place(rail: Track) {
+    const remaining = direction > 0 ? rail.length - along : along
+    const range = speed * (hopImpulse() / 7 - dt)
+    state.hopReady = remaining >= range + inset && speed >= 0.42
     position.copy(rail.start).addScaledVector(rail.axis, along).addScaledVector(rail.normal, -hanger)
     normal.copy(rail.normal)
     velocity.copy(rail.axis).multiplyScalar(direction * speed)
@@ -238,9 +266,12 @@ export function createRailGrind(
     sample.heading = Math.atan2(velocity.x, -velocity.z)
     sample.airTime = 0
     const stance = turn()
+    const move = moves[state.trick]
     sample.lean = stance ? 0 : state.balance
     motion.noseSlide = stance
-    motion.nose = stance ? -0.206 - 0.415 * state.balance * stance : 0
+    motion.railPivot = move.pivot
+    motion.railWeight = move.pivot || stance ? 1 : 0
+    motion.nose = move.pitch - state.balance * stance * (move.pivot ? 0.415 : 0.26)
     // Keep the axle centres aligned while the legs compress on contact.
     const sink = Math.exp(-time * 8) * Math.sin(time * 16)
     const target = Math.min(
@@ -257,58 +288,78 @@ export function createRailGrind(
     if (stance) motion.spread += 0.12 - 0.17 * state.balance * stance
     rider.pose(sample)
   }
-  function grind(rail: Track, input: SkateInput) {
+  function hopImpulse() {
+    return 3.15 + sample.charge * 1.65
+  }
+  function grind(rail: Track, input: GrindInput, choice: Direction | undefined, exit: boolean) {
     time += dt
     const steer = clamp(input.steer ?? 0, -1, 1)
-    // Give the thumb time to center after choosing the nose side. A
-    // countersteer in the other direction takes effect immediately.
+    // A fresh press queues a switch without moving the contact point.
+    // Don't treat a held button from the previous landing as a new press.
+    if (choice && (!grindHeld || state.queued)) {
+      const stance = trickFor(choice, settings.noseSide)
+      if (!grindHeld || !state.queued || refine(state.queued, stance)) state.queued = stance
+    }
+    // Ignore a trick chord while the thumb is selecting, plus a short
+    // window on landing. Opposite corrections are immediate.
     if (steer * selectionAxis < 0.2 || time > 0.22) selectionAxis = 0
-    const correction = selectionAxis ? 0 : steer
-    const brake = clamp(input.brake ?? 0, 0, 1)
+    if (!input.brake || input.brake < 0.2 || time > 0.22) selectionBrake = false
+    const queuing = state.queued && choice
+    const correction = selectionAxis || queuing ? 0 : steer
+    const brake = selectionBrake || queuing ? 0 : clamp(input.brake ?? 0, 0, 1)
     const { drag, difficulty } = settings
     const easy = difficulty === 'Easy'
     const mode = tuning[difficulty]
-    const slide = state.trick === 'Noseslide'
-    const assist = easy ? 1 : settings.assist * mode.support * (slide ? 0.82 : 1)
+    const move = moves[state.trick]
+    const assist = easy ? 1 : settings.assist * mode.support * (move.across ? 0.82 : 1)
     // Damped inverted pendulum. Steering applies torque, and assistance
     // adds a restoring force. The disturbance depends only on simulated time.
-    const sway = (Math.sin(time * 3.1 + 0.4) * 0.86 + 0.32) * mode.sway * (slide ? 1.55 : 1)
+    const sway = (Math.sin(time * 3.1 + 0.4) * 0.86 + 0.32) * mode.sway * move.sway
     angular +=
       dt * ((5 - 8 * assist) * state.balance - (1.1 + 2.2 * assist) * angular + 8.7 * correction + sway)
     const cap = easy ? 0.68 : 1
     state.balance = clamp(state.balance + angular * dt, -cap, cap)
     if (Math.abs(state.balance) === cap && angular * state.balance > 0) angular = 0
     outside = Math.abs(state.balance) > mode.limit ? outside + dt : 0
-    const pop = holding && !input.ollie
+    const pop = exit || (holding && !input.ollie)
     holding = !!input.ollie
     if (holding) sample.charge = Math.min(1, sample.charge + dt / 0.36)
-    state.hopReady = sample.charge >= hopCharge && Math.abs(steer) < 0.2
     const acceleration = -14 * rail.axis.y * direction - drag - brake * 6.5
     const next = clamp(speed + acceleration * dt, easy ? 1.25 : 0, 17)
     const travel = (speed + next) * 0.5 * dt
     const remaining = direction > 0 ? rail.length - along : along
-    const move = Math.min(travel, remaining)
+    const travelOnBar = Math.min(travel, remaining)
     speed = next
-    state.distance += move
-    along += direction * move
+    state.distance += travelOnBar
+    state.comboDistance += travelOnBar
+    along += direction * travelOnBar
     place(rail)
     if (outside >= mode.grace) return bail('balance')
     if (pop) {
-      const reattach = state.hopReady
-      velocity.addScaledVector(normal, 3.15 + sample.charge * 1.65)
-      if (!reattach) {
+      const queued = state.queued
+      // Vertical lift preserves the existing tangent velocity. The rail
+      // grade cancels out of the arc, including on slow uphill combos.
+      velocity.y += hopImpulse()
+      if (exit) {
         const side = Math.abs(steer) > 0.08 ? Math.sign(steer) : -turn() || (state.balance < 0 ? -1 : 1)
         velocity.addScaledVector(rail.side, direction * side * 1.25)
       }
       leave('pop')
-      // Only a deliberate vertical hop can catch the same bar on descent.
-      if (reattach) skipped = null
+      linking = exit ? null : rail.id
+      // Balance and trick directions must never push an ollie off the rail.
+      if (!exit) {
+        skipped = null
+        if (queued) {
+          chooseInAir(directionFor(queued))
+          selecting = !!choice
+        }
+      }
       sample.heading = Math.atan2(velocity.x, -velocity.z)
     } else if (travel >= remaining) leave('end')
     else if (speed < 0.42) bail('stall')
   }
-  function tick(input: GrindInput) {
-    if (track) return grind(track, input)
+  function tick(input: GrindInput, choice: Direction | undefined, exit: boolean) {
+    if (track) return grind(track, input, choice, exit)
     const wasGrounded = sample.grounded
     previous.copy(position)
     const active = fall.advance(dt, input)
@@ -319,12 +370,14 @@ export function createRailGrind(
     }
     if (state.phase === 'bail') {
       state.phase = 'ride'
+      linking = null
       skipped = null
       return
     }
     if (sample.grounded) {
+      linking = null
       if (state.armed) selectStance()
-      releaseTurn = 0
+      releaseTurn = releasePivot = 0
       if (wasGrounded && sample.speed >= 1.25) {
         const edge = probe.impact(previous, position)
         if (edge) {
@@ -335,18 +388,24 @@ export function createRailGrind(
       skipped = null
       return
     }
-    chooseInAir(bufferedGrind ?? (input.grind ? (input.grindX ?? input.steer ?? 0) : undefined))
+    if (skipped === null) chooseInAir(choice)
     if (!state.autoCatch && !state.armed) return
-    const hit = probe.catchRail(previous, position, velocity, settings.catchRadius, skipped)
+    const hit = probe.catchRail(previous, position, velocity, settings.catchRadius, skipped, linking)
     if (!hit) return
     track = hit.rail
     direction = Math.sign(hit.speed)
     speed = Math.abs(hit.speed)
     along = hit.along
     holding = false
-    time = outside = releaseTurn = 0
+    time = outside = releaseTurn = releasePivot = 0
     angular = velocity.dot(track.side) * direction * 0.38
     state.balance = ((direction * hit.offset) / settings.catchRadius) * 0.52
+    if (!linking) {
+      state.combo = 0
+      state.comboDistance = 0
+    }
+    state.combo++
+    linking = null
     state.distance = 0
     state.railId = track.id
     state.phase = 'grind'
@@ -363,16 +422,27 @@ export function createRailGrind(
       throw RangeError('Expected nonnegative elapsed seconds')
     if (
       ![input.push ?? 0, input.brake ?? 0, input.steer ?? 0].every(Number.isFinite) ||
-      (input.grindX !== undefined && !Number.isFinite(input.grindX)) ||
-      [input.ollie, input.tuck, input.grind].some((v) => v !== undefined && typeof v !== 'boolean')
+      [input.grindX, input.grindZ].some((v) => v !== undefined && !Number.isFinite(v)) ||
+      [input.ollie, input.tuck, input.grind, input.exitRail].some(
+        (v) => v !== undefined && typeof v !== 'boolean',
+      )
     )
       throw TypeError('Invalid rail input')
     // Keep a tap that starts and ends between two 120 Hz steps.
     buffered ||= !!input.ollie
-    if (input.grind) bufferedGrind = input.grindX ?? input.steer ?? 0
+    bufferedExit ||= !!input.exitRail
+    const choice = input.grind
+      ? { x: clamp(input.grindX ?? input.steer ?? 0, -1, 1), z: clamp(input.grindZ ?? 0, -1, 1) }
+      : undefined
+    if (choice) bufferedGrind = choice
     remainder += Math.min(0.25, seconds)
     while (remainder + 1e-12 >= dt) {
-      tick(buffered && !input.ollie ? { ...input, ollie: true } : input)
+      const active = bufferedGrind ?? choice
+      const exit = bufferedExit || !!input.exitRail
+      tick(buffered && !input.ollie ? { ...input, ollie: true } : input, active, exit && !exitHeld)
+      grindHeld = !!active
+      exitHeld = exit
+      bufferedExit = false
       buffered = false
       bufferedGrind = undefined
       remainder -= dt

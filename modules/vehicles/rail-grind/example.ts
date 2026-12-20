@@ -20,7 +20,8 @@ for (let tick = 0; tick < 760; tick++) {
   const previous = pack.state.phase
   const state = pack.advance(1 / 120, {
     push: tick < 120 ? 1 : 0,
-    ollie: (tick >= 120 && tick < 176) || hop || tick === 460,
+    ollie: (tick >= 120 && tick < 176) || hop,
+    exitRail: tick === 460,
     grind: tick === 200 || tick === 350,
     grindX: tick === 200 ? -1 : 0,
     steer,

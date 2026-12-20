@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "rail-grind",
   "name": "Rail Grinding",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "status": "experimental",
   "category": "vehicles",
   "capability": "rail-grind",
@@ -10,6 +10,10 @@
     "skateboard",
     "skatepack",
     "noseslide",
+    "tailslide",
+    "boardslide",
+    "nosegrind",
+    "5-0",
     "50-50",
     "grind",
     "ollie",
@@ -18,12 +22,12 @@
     "rail",
     "ragdoll"
   ],
-  "description": "Choose a 50-50 or a noseslide in midair. Balance, hop between tricks and skate away after a fall.",
+  "description": "Link six rail tricks. Queue the next slide, ollie to switch, and balance on the deck, kicks or trucks.",
   "author": "Open Mechanics Contributors",
   "contributors": [],
   "license": "MIT",
   "assets": [],
-  "dependencies": { "skateboard": "^0.1.1", "active-ragdoll": "^0.1.1" },
+  "dependencies": { "skateboard": "^0.1.2", "active-ragdoll": "^0.1.1" },
   "peers": { "three": "^0.187.0", "@dimforge/rapier3d-compat": "^0.21.0" },
   "runtime": false,
   "visualProfiles": ["3d-stylized"],
@@ -34,7 +38,7 @@
     "createSkatePack(world, rails, { skateboard?, fall?, grind? }?) from ./pack returns root, state, advance, reset, dispose and the individual controllers",
     "createRailGrind(board, fall, rider, rails, settings?)",
     "Rail = { id: string, start: Vector3, end: Vector3 }",
-    "grind.advance(seconds, { push?, brake?, steer?, ollie?, tuck?, grind?, grindX? }?) → state",
+    "grind.advance(seconds, { push?, brake?, steer?, ollie?, tuck?, grind?, grindX?, grindZ?, exitRail? }?) → state",
     "grind.configure(settings)",
     "grind.reset({ x, y, z, heading }?)",
     "grind.dispose()"
@@ -43,7 +47,7 @@
     "trick": {
       "type": "select",
       "label": "Trick",
-      "options": ["Noseslide", "50-50"],
+      "options": ["Noseslide", "50-50", "Boardslide", "Tailslide", "Nosegrind", "5-0"],
       "default": "Noseslide"
     },
     "difficulty": {
@@ -87,8 +91,8 @@
       "unit": "m/s²",
       "min": 0,
       "max": 4,
-      "step": 0.05,
-      "default": 0.55
+      "step": 0.01,
+      "default": 0.23
     }
   },
   "lifecycle": "Use one Skate Pack per rider or pass the same board and Stylized rider used by Active Ragdoll. Rail endpoints mark the top of each bar in world metres. Step only pack.advance or grind.advance each frame. Dispose the pack or its separate controllers before freeing the host world.",
@@ -97,26 +101,30 @@
     "state.phase (ride, grind or bail) and state.railId (active bar or null)",
     "state.armed (an explicit trick selected for this flight) and state.autoCatch (use the preset without a button press)",
     "state.trick, state.noseSide and state.difficulty. Trick and side changes apply on the next catch.",
-    "state.balance (−1 left to +1 right). Lean toward the nose to lift the tail.",
-    "state.hopReady (release Ollie to jump straight up and try to land again)",
+    "state.balance (−1 left to +1 right). Lean toward the supported kick to lift the free end.",
+    "state.hopReady (estimated room to land another jump on the current rail)",
+    "state.queued (trick and noseSide for the next hop, or null), state.combo (linked catches) and state.comboDistance (total metres in contact)",
     "state.distance (metres on this or the last grind)",
     "state.exit (end, pop, balance, stall, impact or null)"
   ],
   "controls": {
     "Ride rail": "Start with an automatic ollie. Choose a trick in the air and balance on landing.",
-    "G / Grind": "Tap in the air for 50-50. Add left or right for a noseslide pointing that way. On a gamepad use △ / Y.",
-    "Auto catch": "Use the preset if you skip Grind. Switch off to require a button press for each catch.",
+    "Tricks": "Pick an opening trick from the direction grid to start a run.",
+    "G / Grind": "Use △ / Y or Grind in the air, or queue your next trick while sliding. Neutral selects 50-50. Left or right selects Noseslide.",
+    "↑ / ↓ + Grind": "Up selects Nosegrind and down selects 5-0. Diagonally up selects Boardslide and diagonally down selects Tailslide. Left or right sets the nose direction.",
+    "Auto catch": "Use the preset if you skip Grind. Switch off to require a selection for each catch.",
     "Play grind": "Watch a run. Steer or jump to take over.",
     "A / D": "Balance with short taps or the left stick. Lean toward the nose to raise the tail.",
-    "Space / Ollie": "Tap to jump off. Hold until the regrind cue, center the stick and release to jump back on.",
+    "Space / Ollie": "Tap to hop straight along the rail. Hold and release for a higher jump. Steer without jumping sideways.",
+    "E / Exit": "Jump off the rail. Hold left or right to choose a side. On a gamepad use ○ / B.",
     "W / S": "Push or brake. To start manually, hold Ollie at the arrows and release at the yellow line.",
     "Difficulty": "Easy prevents falls on the bar. Ridiculous hides the meter. Read the rider and board.",
     "Shift": "Tuck while rolling.",
     "Drag": "Orbit the camera."
   },
   "limitations": [
-    "Straight, stationary rails at least 0.6 m long with a maximum grade of 50%. Both tricks work in either travel direction.",
-    "Assisted nose or truck alignment and balance. Visual rails and physical fall colliders belong to the host.",
+    "Straight, stationary rails at least 0.6 m long with a maximum grade of 50%. All tricks work in either travel direction.",
+    "Assisted deck alignment and balance. Visual rails and physical fall colliders belong to the host.",
     "Easy protects an attached skater. Missing the jump or hitting a rail on approach can still cause a fall. Regrinds need enough bar left for a descending catch.",
     "The loose rider needs a dedicated Rapier world. Self-collision and deck contact are simplified during the assisted recovery.",
     "The preview uses a timed approach and countersteering. Low ollies or high friction can end it early. One advance call processes at most 250 ms."
