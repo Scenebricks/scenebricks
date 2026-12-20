@@ -8,8 +8,8 @@ from pathlib import Path
 import bpy
 from mathutils import Matrix, Vector
 
-OUT = Path(__file__).resolve().parents[2] / ".dream-loop" / "studio"
-NAME = "Open-Mechanics-Panda"
+OUT = Path(__file__).resolve().parents[2] / ".dream-loop" / "rig"
+NAME = "Open-Mechanics-Panda-Rig"
 
 
 def triples(data):
@@ -61,60 +61,143 @@ def geometry(name, part, colors, ink):
     return mesh
 
 
-def assemble(scene, parts):
-    cast = bpy.data.collections.new("01    Panda  /  motion")
+# Convert the column-major, Y-up source frame into Blender's Z-up frame.
+AXES = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
+
+
+def matrix(raw):
+    return AXES @ Matrix([raw[j:j + 4] for j in range(0, 16, 4)]).transposed() @ AXES.transposed()
+
+
+def build_rig(cast, bones):
+    obj = create("Panda rig", bpy.data.armatures.new("Panda skeleton"), cast)
+    obj.data.display_type = "STICK"
+    obj.show_in_front = True
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    bpy.ops.object.mode_set(mode="EDIT")
+    rest = [matrix(b["inverse"]).inverted() for b in bones]
+    edits = []
+    for i, bone in enumerate(bones):
+        item = obj.data.edit_bones.new(bone["name"])
+        if item.name != bone["name"]:
+            raise ValueError("Expected unique bone names")
+        item.head = rest[i].translation
+        children = [j for j, child in enumerate(bones) if child["parent"] == i]
+        # Blender draws local Y along a bone. Aim at its child joint, then
+        # compensate for this change of basis when baking the animation.
+        tip = next((rest[j].translation for j in children
+                    if (rest[j].translation - item.head).length > 0.025), None)
+        axis = rest[i].to_quaternion()
+        if bone["name"] == "head":
+            tip = item.head + axis @ Vector((0, 0, 0.22))
+        elif bone["name"].startswith("foot_"):
+            tip = item.head + axis @ Vector((0, 0.15, -0.04))
+        elif bone["name"].startswith("pad_"):
+            tip = item.head + axis @ Vector((-0.10, 0, 0))
+        item.tail = tip if tip is not None else item.head + axis @ Vector((0, 0, 0.09))
+        edits.append(item)
+    for i, bone in enumerate(bones):
+        if bone["parent"] >= 0:
+            edits[i].parent = edits[bone["parent"]]
+    bpy.ops.object.mode_set(mode="OBJECT")
+    # Match the two side colors of the browser's hand controls.
+    groups = {}
+    for bone in obj.data.bones:
+        if bone.name.endswith("_front"):
+            section, tint = "Front limbs", (0.19, 0.89, 0.73)
+        elif bone.name.endswith("_rear"):
+            section, tint = "Rear limbs", (1, 0.66, 0.21)
+        elif bone.name.startswith("tail_"):
+            section, tint = "Tail", (1, 0.36, 0.22)
+        else:
+            section, tint = "Body and head", (0.73, 0.85, 0.99)
+        if section not in groups:
+            groups[section] = obj.data.collections.new(section)
+        groups[section].assign(bone)
+        bone.color.palette = "CUSTOM"
+        bone.color.custom.normal = tint
+        bone.color.custom.select = (0.43, 0.76, 1)
+        bone.color.custom.active = (1, 1, 1)
+    return obj
+
+
+def assemble(scene, parts, bones):
+    cast = bpy.data.collections.new("01    Panda  /  armature")
     scene.collection.children.link(cast)
     pigment = paint("Panda • vertex paint")
-    border = next(p["mesh"]["color"] for p in parts if p.get("mesh", {}).get("outline"))
+    border = next(p["color"] for p in parts if p["outline"])
     ink = paint("Panda • ink", border)
-    result = []
+    rig = build_rig(cast, bones)
+    travel = create("Travel", None, cast)
+    travel.empty_display_size = 0.05
+    rig.parent = travel
+    board = create("Board", None, cast)
+    board.empty_display_size = 0.12
+    board.rotation_mode = "QUATERNION"
+    meshes = []
     for i, part in enumerate(parts):
-        parent = result[part["parent"]] if part["parent"] >= 0 else None
-        mesh = part.get("mesh")
-        label = "Head" if part["name"] == "Helmet" else part["name"]
-        if mesh:
-            label = parent.name.split(" ", 1)[-1] + (" • outline" if mesh["outline"] else " • color")
-        name = f"{i:02} {label}"
-        data = geometry(name, mesh, pigment, ink) if mesh else None
-        obj = create(name, data, cast)
-        obj.parent = parent
-        obj.rotation_mode = "QUATERNION"
-        if not data:
-            obj.empty_display_size = 0.05
-        elif mesh["outline"]:
+        skin = part.get("skin")
+        label = "Panda" if skin else "Board"
+        name = f"{i:02}_{label}_" + ("ink" if part["outline"] else "color")
+        obj = create(name, geometry(name, part, pigment, ink), cast)
+        obj.parent = rig if skin else board
+        if part["outline"]:
             obj.visible_shadow = False
-        result.append(obj)
-    return result
+        if skin:
+            groups = [obj.vertex_groups.new(name=b["name"]) for b in bones]
+            for k, (joint, weight) in enumerate(zip(skin["joints"], skin["weights"])):
+                if weight > 0:
+                    groups[joint].add([k // 4], weight, "REPLACE")
+            obj.modifiers.new("Skin", "ARMATURE").object = rig
+        meshes.append(obj)
+    return rig, board, meshes
 
 
-def animate(scene, parts, frames, objects):
-    # Keep the hierarchy editable. The first board contact becomes the clip origin.
-    basis = Matrix.Rotation(pi / 2, 4, "X")
-    inverse = basis.inverted()
+def animate(scene, data, rig, board):
+    frames, bones = data["frames"], data["bones"]
     start = Vector(z_up(*frames[0]["path"]))
+    poses = [rig.pose.bones[b["name"]] for b in bones]
+    rest = [pose.bone.matrix_local.copy() for pose in poses]
+    correction = [matrix(b["inverse"]) @ rest[i] for i, b in enumerate(bones)]
+    deck = [i for i, part in enumerate(data["parts"]) if not part.get("skin")]
     previous = {}
+
+    def key(target, transform, frame):
+        p, q, scale = transform.decompose()
+        if target.name in previous and previous[target.name].dot(q) < 0:
+            q.negate()
+        previous[target.name] = q
+        target.location, target.rotation_quaternion, target.scale = p, q, scale
+        for prop in ("location", "rotation_quaternion", "scale"):
+            target.keyframe_insert(data_path=prop, frame=frame)
+
     for frame, sample in enumerate(frames, 1):
         if frame == 1 or sample["phase"] != frames[frame - 2]["phase"]:
             scene.timeline_markers.new(sample["phase"].title(), frame=frame)
-        world = []
-        for i, raw in enumerate(sample["world"]):
-            # Three stores a matrix column first.
-            m = basis @ Matrix([raw[j : j + 4] for j in range(0, 16, 4)]).transposed() @ inverse
-            m.translation -= start
-            world.append(m)
-            parent = parts[i]["parent"]
+        # Preserve the complete per-joint skin transform even when Blender's
+        # bone axes differ from Three.js. Local keys remain editable in Pose Mode.
+        # Carry the skinned meshes with their bounds. Putting all travel on
+        # the pelvis would leave a viewer's cached bounding sphere behind.
+        point = Vector(z_up(*sample["path"]))
+        rig.parent.location = point - start
+        rig.parent.keyframe_insert(data_path="location", frame=frame)
+        shift = Matrix.Translation(-point)
+        world = [shift @ matrix(m) @ correction[i] for i, m in enumerate(sample["joints"])]
+        for i, pose in enumerate(poses):
+            parent = bones[i]["parent"]
+            local = world[i]
             if parent >= 0:
-                m = world[parent].inverted() @ m
-            obj = objects[i]
-            p, q, scale = m.decompose()
-            if i in previous and previous[i].dot(q) < 0:
-                q.negate()
-            previous[i] = q
-            obj.location, obj.rotation_quaternion, obj.scale = p, q, scale
-            for prop in ("location", "rotation_quaternion", "scale"):
-                obj.keyframe_insert(data_path=prop, frame=frame)
-    # Keep only varying curves. The underlying value is already on the object.
-    for obj in objects:
+                local = rest[parent] @ world[parent].inverted() @ local
+            key(pose, rest[i].inverted() @ local, frame)
+        raw = sample["world"][deck[0]]
+        if any(sample["world"][i] != raw for i in deck[1:]):
+            raise ValueError("Expected one rigid board transform")
+        key(board, Matrix.Translation(-start) @ matrix(raw), frame)
+
+    for obj in [rig.parent, rig, board]:
+        if obj.animation_data is None:
+            continue
         action = obj.animation_data.action
         bag = action.layers[0].strips[0].channelbag(obj.animation_data.action_slot)
         for curve in list(bag.fcurves):
@@ -146,6 +229,68 @@ def export_clip(objects):
     )
     for obj in objects:
         obj.select_set(False)
+
+
+def ik_controls(scene, rig, data):
+    """Provide independent pose offsets over the sampled hand and foot paths."""
+    controls = bpy.data.collections.new("03    IK  /  optional offsets")
+    scene.collection.children.link(controls)
+    frames = data["frames"]
+    start = Vector(z_up(*frames[0]["path"]))
+    handles = []
+    for i, joint in enumerate(data["bones"]):
+        name = joint["name"]
+        if not name.startswith(("hand_", "foot_")):
+            continue
+        path = create("Path " + name, None, controls)
+        path.hide_render = path.hide_select = True
+        path.empty_display_size = 0.001
+        for n, sample in enumerate(frames, 1):
+            path.location = matrix(sample["joints"][i]).translation - start
+            path.keyframe_insert(data_path="location", frame=n)
+        target = create("IK " + name, None, controls)
+        target.parent = path
+        target.hide_render = True
+        target.show_in_front = True
+        target.empty_display_size = 0.13
+        target.empty_display_type = "CUBE" if name.startswith("foot_") else "SPHERE"
+        target.color = (1, 0.63, 0.1, 1) if name.endswith("_rear") else (0.12, 1, 0.8, 1)
+        solver = rig.pose.bones[name].parent.constraints.new("IK")
+        solver.name = "Reach " + name
+        solver.target = target
+        solver.use_tail = True
+        solver.use_stretch = False
+        solver.chain_count = 2
+        solver.influence = 0
+        handles.append((rig.pose.bones[name], solver))
+    return handles
+
+
+def check_ik(scene, rig, frames, handles):
+    """Nudge all four goals in each motion phase and verify endpoint recovery."""
+    if len(handles) != 4:
+        raise ValueError("Expected two feet and two hands")
+    seen = set()
+    worst = 0
+    for n, sample in enumerate(frames, 1):
+        if sample["phase"] in seen:
+            continue
+        seen.add(sample["phase"])
+        scene.frame_set(n)
+        for end, solver in handles:
+            initial = end.head.copy()
+            solver.target.location = (end.parent.parent.head - initial).normalized() * 0.045
+            solver.influence = 1
+            bpy.context.view_layer.update()
+            error = (rig.matrix_world @ end.head - solver.target.matrix_world.translation).length
+            solver.influence = 0
+            solver.target.location = (0, 0, 0)
+            bpy.context.view_layer.update()
+            reset = (end.head - initial).length
+            if not (error < 0.0001 and reset < 0.0001):
+                raise ValueError(f"IK error for {end.name} at {n}: {error} m, reset {reset} m")
+            worst = max(worst, error, reset)
+    print(len(handles) * len(seen), "IK offsets and resets, max deviation", worst, "m")
 
 
 def studio(scene, frames):
@@ -219,22 +364,30 @@ def main():
     scene.render.resolution_percentage = 100
     scene.view_settings.view_transform = "Standard"
     scene.eevee.taa_render_samples = 24
-    objects = assemble(scene, parts)
-    animate(scene, parts, frames, objects)
+    rig, board, meshes = assemble(scene, parts, data["bones"])
+    animate(scene, data, rig, board)
     scene.frame_set(1)
-    export_clip(objects)
+    export_clip([rig.parent, rig, board, *meshes])
+    check_ik(scene, rig, frames, ik_controls(scene, rig, data))
     studio(scene, frames)
-    # Open on the rising board so the bent knees, shoe contacts and kick are visible.
-    rising = [i for i, frame in enumerate(frames, 1) if frame["phase"] == "pop"]
-    scene.frame_set(rising[2 * len(rising) // 3])
+    # Inspect the rig near the apex. The render still uses the tracking camera.
+    airborne = [i for i, frame in enumerate(frames, 1) if frame["phase"] == "float"]
+    scene.frame_set(airborne[len(airborne) // 2])
     for area in bpy.context.screen.areas:
         if area.type == "VIEW_3D":
             view = area.spaces.active
-            view.region_3d.view_perspective = "CAMERA"
-            view.region_3d.view_camera_zoom = 8
-            view.overlay.show_overlays = False
+            view.region_3d.view_perspective = "PERSP"
+            view.region_3d.view_rotation = Vector((0.86, -0.5, -0.09)).to_track_quat("-Z", "Y")
+            view.region_3d.view_distance = 3.25
+            pelvis = rig.matrix_world @ rig.pose.bones["pelvis"].head
+            view.region_3d.view_location = pelvis + Vector((0, 0, 0.13))
+            view.overlay.show_overlays = True
+            view.overlay.show_floor = view.overlay.show_axis_x = view.overlay.show_axis_y = False
+            view.overlay.show_relationship_lines = False
             view.shading.color_type = "VERTEX"
             view.shading.show_backface_culling = True
+    rig.select_set(True)
+    bpy.context.view_layer.objects.active = rig
     scene.render.filepath = "//renders/frame-"
     bpy.ops.wm.save_as_mainfile(filepath=str(OUT / (NAME + ".blend")), compress=True)
     scene.render.filepath = str(OUT / "ollie.png")

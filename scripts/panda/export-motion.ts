@@ -2,25 +2,31 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import RAPIER from '@dimforge/rapier3d-compat'
-import { BackSide, Mesh, MeshBasicMaterial, type Object3D } from 'three'
+import { BackSide, Bone, Matrix4, Mesh, MeshBasicMaterial, type Skeleton, SkinnedMesh } from 'three'
 import { createSkateboard } from '../../modules/vehicles/skateboard/index'
 import { createOllieReplay } from '../../modules/vehicles/skateboard/demo/replay'
 import { createRider } from '../../modules/vehicles/skateboard/rider'
 
-const folder = fileURLToPath(new URL('../../.dream-loop/studio/', import.meta.url))
+const folder = fileURLToPath(new URL('../../.dream-loop/rig/', import.meta.url))
 const fps = 30
 
 function meshData(node: Mesh) {
   const { geometry, material } = node
   if (Array.isArray(material) || !geometry.index) throw Error('Expected indexed, single-material parts')
-  const { position, normal, color } = geometry.attributes
+  const { position, normal, color, skinIndex, skinWeight } = geometry.attributes
   if (!color && !(material instanceof MeshBasicMaterial)) throw Error('Expected per-vertex color')
+  if (node instanceof SkinnedMesh && !node.bindMatrix.equals(new Matrix4()))
+    throw Error('Expected armature-space bind vertices')
   return {
     position: Array.from(position.array),
     normal: Array.from(normal.array),
     color: material instanceof MeshBasicMaterial ? material.color.toArray() : Array.from(color.array),
     outline: material.side === BackSide,
     indices: Array.from(geometry.index.array),
+    skin:
+      node instanceof SkinnedMesh
+        ? { joints: Array.from(skinIndex.array), weights: Array.from(skinWeight.array) }
+        : undefined,
   }
 }
 
@@ -32,13 +38,20 @@ async function sample() {
   const board = createSkateboard(world)
   const rider = createRider('stylized')
   try {
-    const nodes: Object3D[] = []
-    rider.root.traverse((node) => nodes.push(node))
-    const parts = nodes.map((node) => ({
-      parent: nodes.indexOf(node.parent!),
-      name: node.name,
-      mesh: node instanceof Mesh ? meshData(node) : undefined,
+    const skeleton: Skeleton | undefined = rider.skeleton
+    if (!skeleton) throw Error('Expected a rigged rider')
+    const meshes: Mesh[] = []
+    rider.root.traverse((node) => {
+      if (node instanceof Mesh) meshes.push(node)
+      if (node instanceof SkinnedMesh && node.skeleton !== skeleton)
+        throw Error('Expected one shared skeleton')
+    })
+    const bones = skeleton.bones.map((bone, index) => ({
+      name: bone.name,
+      parent: bone.parent instanceof Bone ? skeleton.bones.indexOf(bone.parent) : -1,
+      inverse: skeleton.boneInverses[index].toArray(),
     }))
+    const parts = meshes.map(meshData)
     const frames = []
     const replay = createOllieReplay(board)
     replay.start()
@@ -49,7 +62,8 @@ async function sample() {
       frames.push({
         phase: board.state.motion.phase,
         path: board.state.position.toArray(),
-        world: nodes.map((part) => part.matrixWorld.toArray()),
+        joints: skeleton.bones.map((bone) => bone.matrixWorld.toArray()),
+        world: meshes.map((part) => part.matrixWorld.toArray()),
       })
       if (replay.status === 'done') break
     }
@@ -58,8 +72,8 @@ async function sample() {
       if (!phases.has(key)) throw Error('Missing motion cue ' + key)
     }
     if (replay.status !== 'done') throw Error('Incomplete ollie preview')
-    console.log(frames.length, 'frames at', fps, 'fps,', parts.length, 'nodes')
-    return { fps, parts, frames }
+    console.log(frames.length, 'frames at', fps, 'fps,', parts.length, 'meshes,', bones.length, 'bones')
+    return { fps, bones, parts, frames }
   } finally {
     rider.dispose()
     board.dispose()
@@ -67,6 +81,7 @@ async function sample() {
   }
 }
 
+export type Motion = Awaited<ReturnType<typeof sample>>
 const capture = await sample()
 mkdirSync(folder, { recursive: true })
 writeFileSync(folder + 'motion.json', JSON.stringify(capture))
