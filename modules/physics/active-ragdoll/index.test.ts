@@ -89,6 +89,32 @@ it('braces on a raised surface, gets back onto the deck and rearms only after re
   expect(fall.state.handContact).toBe(false)
 })
 
+it('keeps the knees, boots and deck above the landing plane and remounts before steering', () => {
+  const top = 1.25
+  const { board, bone, rider, fall } = setup(top)
+  const deck = rider.root.getObjectByName('Board')!
+  const origin = deck.position.clone()
+  let lowest = Infinity,
+    samples = 0,
+    deckError = 0
+  for (let i = -132; i < 400; i++) {
+    const state = fall.advance(dt, { push: i < -18 ? 1 : 0, fall: i === 0 })
+    if (state.phase !== 'rise') continue
+    samples++
+    deckError = Math.max(deckError, Math.abs(deck.getWorldPosition(new Vector3()).y - top))
+    for (const joint of ['shin_front', 'shin_rear', 'foot_front', 'foot_rear'])
+      lowest = Math.min(lowest, bone(joint).y - top)
+  }
+  expect(samples).toBeGreaterThan(120)
+  expect(lowest).toBeGreaterThan(0.12)
+  expect(deckError).toBeLessThan(0.01)
+  expect(fall.state.phase).toBe('ride')
+  expect(deck.position).toEqual(origin)
+  for (let i = 0; i < 80; i++) fall.advance(dt, { steer: 1, push: 1 })
+  expect(Math.abs(board.state.heading)).toBeGreaterThan(0.05)
+  expect(deck.position).toEqual(origin)
+})
+
 it('keeps the rider aboard on a low-speed bump but triggers a fall on a hard collision', () => {
   const { world, board, fall } = setup()
   world.createCollider(RAPIER.ColliderDesc.cuboid(4, 1, 0.5).setTranslation(0, 1, -6.5))
@@ -180,6 +206,7 @@ it('releases the physical rig on reset and disposal and preserves host resources
     RAPIER.RigidBodyDesc.dynamic().setAdditionalMass(1).setTranslation(30, 20, 30),
   )
   function released() {
+    expect(rider.root.getObjectByName('Board')!.position.length()).toBe(0)
     expect(floor.isValid() && host.isValid()).toBe(true)
     expect(world.bodies.len()).toBe(1)
     expect(world.colliders.len()).toBe(1)

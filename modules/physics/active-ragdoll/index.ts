@@ -2,6 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import { MathUtils, Quaternion, Vector3 } from 'three'
 import type { createSkateboard, SkateInput, Spawn } from '../../vehicles/skateboard'
 import { release, type Rider } from './puppet'
+import { createFooting } from './footing'
 
 export const defaults = { force: 3.4, balance: 0.75, recovery: 1.35 }
 export type FallSettings = typeof defaults
@@ -35,6 +36,8 @@ export function createActiveRagdoll(
   // The riding rig writes pitch and roll but assumes a fixed local deck origin.
   // Only the ragdoll gives the board independent translation.
   const deckOrigin = deck.position.clone()
+  const deckFrom = new Vector3()
+  const footing = createFooting(skeleton)
   const saved = [...character, deck].map((node) => ({
     node,
     p: new Vector3(),
@@ -148,6 +151,7 @@ export function createActiveRagdoll(
       scale.copy(node.scale)
     }
     originalQ.copy(root.quaternion)
+    deck!.getWorldPosition(deckFrom)
     board.reset({ x: home.x, y: home.y, z: home.z, heading: board.state.heading })
     start.copy(root.position)
     state.phase = 'rise'
@@ -177,6 +181,11 @@ export function createActiveRagdoll(
       node.quaternion.slerp(q, 1 - amount)
       node.scale.lerp(scale, 1 - amount)
     }
+    // The loose deck slides home on the landing surface, independently
+    // of the height of the crouching skater's pelvis.
+    deck!.position.copy(deckFrom).lerp(target.position, ease(t, 0.03, 0.55))
+    root.worldToLocal(deck!.position)
+    footing(target.position, target.normal, body)
     focus()
     if (t >= 1) {
       state.phase = 'ride'

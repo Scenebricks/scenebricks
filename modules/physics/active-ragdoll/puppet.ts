@@ -131,13 +131,13 @@ export function release(world: RAPIER.World, rider: Rider, velocity: Vector3, sp
     return RAPIER.ColliderDesc.capsule(length * 0.5 - radius, radius).setTranslation(0, length * 0.5, 0)
   }
   const pelvis = bodyFor(bone('pelvis'), torso(-0.7, 0.27), 26, 0.58)
-  shape(pelvis, ball(0.198), 5.5)
+  shape(pelvis, ball(0.254), 5.5)
   const trunk = bodyFor(bone('spine'), torso(-1.19, 0.12, 0.08), 32, 0.95)
-  shape(trunk, RAPIER.ColliderDesc.capsule(0.083, 0.177).setTranslation(0, 0.126, 0), 6)
+  shape(trunk, RAPIER.ColliderDesc.capsule(0.083, 0.224).setTranslation(0, 0.126, 0), 6)
   join(pelvis, trunk)
   const neck = bodyFor(bone('neck'), torso(-0.68, 0.26), 34, 1.12)
   const skull = bone('head').position
-  shape(neck, ball(0.307).setTranslation(skull.x, skull.y, skull.z), 2.4)
+  shape(neck, ball(0.371).setTranslation(skull.x, skull.y, skull.z), 2.4)
   join(trunk, neck)
   for (const side of ['front', 'rear']) {
     const s = side === 'front' ? 1 : -1
@@ -146,14 +146,15 @@ export function release(world: RAPIER.World, rider: Rider, velocity: Vector3, sp
     join(trunk, arm)
     const forearm = bodyFor(bone('forearm_' + side), limb(-s * 0.12, -0.88, -0.45), 68, 0.99)
     shape(forearm, capsule(0.27, 0.082), 0.82)
-    shape(forearm, ball(0.104).setTranslation(0, 0.27, 0), 0.38, 'paw')
+    shape(forearm, ball(0.11).setTranslation(0, 0.27, 0), 0.38, 'paw')
     join(arm, forearm)
     const thigh = bodyFor(bone('thigh_' + side), limb(s * 0.42, -0.86, 0.14 - s * 0.43), 39, 0.25)
     shape(thigh, capsule(0.416, 0.117), 2.7)
     join(pelvis, thigh)
     const shin = bodyFor(bone('shin_' + side), limb(s * 0.12, -0.23, 0.95), 37, -0.11)
-    shape(shin, capsule(0.416, 0.101), 1.6)
-    shape(shin, ball(0.101).setTranslation(0, 0.416, 0), 0.58)
+    // Extend to the knee pad and the shoe, not just the trouser leg.
+    shape(shin, RAPIER.ColliderDesc.capsule(0.143, 0.139).setTranslation(0, 0.143, 0), 1.6)
+    shape(shin, ball(0.136).setTranslation(0, 0.416, 0), 0.58)
     join(thigh, shin)
   }
   const loose = bodyFor(deck, new Quaternion(), 0, -0.14)
