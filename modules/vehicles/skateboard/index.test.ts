@@ -230,6 +230,22 @@ describe('Skateboard', () => {
     expect(skater.state.grounded).toBe(true)
     expect(skater.state.position.y).toBeCloseTo(0)
   })
+  it('launches a spin and flip at an open bank lip without an ollie or trajectory change', () => {
+    const regular = setup(true)
+    const trick = setup(true)
+    trick.advance(0, { spin: -180, flip: 'Heelflip' })
+    let rotating = false
+    for (let i = 0; i < 480; i++) {
+      const reference = regular.advance(1 / 120, { push: 1 })
+      const sample = trick.advance(1 / 120, { push: 1 })
+      expect(sample.position).toEqual(reference.position)
+      expect(sample.heading).toBe(reference.heading)
+      if (sample.spin.yaw < -0.5 && sample.air.active === 'Heelflip') rotating = true
+    }
+    expect(rotating).toBe(true)
+    expect(trick.state.spin).toMatchObject({ count: 1, landed: -180, switched: true })
+    expect(trick.state.air).toMatchObject({ count: 1, landed: 'Heelflip' })
+  })
   it('follows a rollback down a bank, then keeps looking downhill on the next push', () => {
     const board = setup(true)
     const chase = createSkateChase()

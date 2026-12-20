@@ -25,6 +25,7 @@ export function touch(
   if (config.swimming) actions.push('dive')
   if (config['wall-climb']) actions.push('climb')
   if (config['rope-swing']) actions.push('reelOut', 'reelIn', 'grapple')
+  if (labels.spinLeft && labels.spinRight) actions.push('spinLeft', 'spinRight')
   if (config['rail-grind']) actions.push('exitRail', 'grind')
   if (labels.flip) actions.push('flip')
   actions.push('sprint', 'jump')
@@ -35,7 +36,12 @@ export function touch(
     button.textContent =
       labels[action] ?? action.replace('reelIn', 'Reel +').replace('reelOut', 'Reel −')
     unbind.push(input.bindButton(button, action))
-    const group = action === 'reelIn' || action === 'reelOut' ? reel : buttons
+    const spin = action === 'spinLeft' || action === 'spinRight'
+    if (spin) {
+      button.setAttribute('aria-label', action === 'spinLeft' ? 'Spin left' : 'Spin right')
+      button.title = 'Tap for 180°, twice for 360°, three times to clear'
+    }
+    const group = spin || action === 'reelIn' || action === 'reelOut' ? reel : buttons
     group.append(button)
   }
   touch.append(left, buttons)

@@ -6,6 +6,8 @@ import { touch } from '../../../apps/playground/touch'
 import type { Mount } from '../../../apps/playground/types'
 import { park } from '../skateboard/demo/park'
 import { flipFor } from '../skateboard'
+import { railBindings, skateTouch } from '../skateboard/controls'
+import { trickStats } from '../skateboard/demo/tricks'
 import { createSkatePack } from './pack'
 import { addTrack } from './demo/track'
 import { grindCamera } from './demo/camera'
@@ -40,6 +42,7 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
   addContactBar(world)
   const pack = createSkatePack(world, [bar], {
     skateboard: config.skateboard,
+    spin: config['air-spin'],
     fall: config['active-ragdoll'],
     grind: config['rail-grind'],
   })
@@ -52,14 +55,12 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
   const unobserve = fit(canvas, renderer, camera, capture, 2)
-  const input = createInput(canvas, { grind: ['KeyG'], exitRail: ['KeyE'], flip: ['KeyF'] })
+  const input = createInput(canvas, railBindings)
   const untouch = !capture
     ? touch(overlay, input, config, {
-        jump: 'Ollie',
-        sprint: 'Tuck',
+        ...skateTouch,
         grind: 'Grind',
         exitRail: 'Exit',
-        flip: 'Flip',
       })
     : undefined
   const hud = capture
@@ -68,8 +69,10 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
         recenter()
         canvas.focus({ preventScroll: true })
         const opening = flip ?? board.state.air.queued
+        const turn = board.state.spin.queued
         replay.start(approach, choice)
         if (opening) board.air.select(opening)
+        if (turn) board.spin.select(turn)
       })
   const view = grindCamera(camera, world, input, board.state, state, fall.state)
   let skeleton: T.SkeletonHelper | undefined
@@ -88,8 +91,22 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
     replay.reset()
   }
   function advance(dt: number) {
-    const { x, z, jump, sprint, grind: select, grindX, grindZ, exitRail, flip, flipX } = input.sample(dt)
-    if (!replay.practicing && (x || z || jump || sprint || select || exitRail || flip)) replay.stop()
+    const {
+      x,
+      z,
+      jump,
+      sprint,
+      grind: select,
+      grindX,
+      grindZ,
+      exitRail,
+      flip,
+      flipX,
+      spin,
+    } = input.sample(dt)
+    if (!replay.practicing && (x || z || jump || sprint || select || exitRail || flip || spin))
+      replay.stop()
+    if (spin && state.phase !== 'bail') board.spin.tap(spin)
     if (replay.status === 'running') {
       if (flip) board.air.select(flipFor(flipX))
       replay.advance(dt, select ? { x: grindX ?? x, z: grindZ ?? z } : undefined)
@@ -119,6 +136,8 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
       queued = state.queued,
       aerial = board.state.air.active,
       nextFlip = board.state.air.queued,
+      turning = board.state.spin.active,
+      nextSpin = board.state.spin.queued,
       ready = state.hopReady
     if (!capture) advance(dt)
     elapsed += dt
@@ -137,6 +156,8 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
         queued !== state.queued ||
         aerial !== board.state.air.active ||
         nextFlip !== board.state.air.queued ||
+        turning !== board.state.spin.active ||
+        nextSpin !== board.state.spin.queued ||
         ready !== state.hopReady,
     )
     changed = false
@@ -154,10 +175,15 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
     },
     replay() {
       recenter()
+      const opening = board.state.air.queued
+      const turn = board.state.spin.queued
       replay.start()
+      if (opening) board.air.select(opening)
+      if (turn) board.spin.select(turn)
     },
     configure(c) {
       board.configure(c.skateboard)
+      if (c['air-spin']) board.spin.configure(c['air-spin'])
       fall.configure(c['active-ragdoll'])
       grind.configure(c['rail-grind'])
       changed = true
@@ -185,10 +211,7 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
         autoCatch: state.autoCatch,
         armed: state.armed,
         queued: state.queued?.trick ?? null,
-        flip: board.state.air.active,
-        queuedFlip: board.state.air.queued,
-        landedFlip: board.state.air.landed,
-        flips: board.state.air.count,
+        ...trickStats(board.state),
         combo: state.combo,
         comboDistance: +state.comboDistance.toFixed(2),
         grounded: board.state.grounded,

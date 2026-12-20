@@ -82,6 +82,54 @@ it.each([30, 60, 120, 240])('flips into a slide, switches with a tap and flips o
   expect(motion.deckReversed).toBe(false)
 })
 
+it.each([-360, -180, 180, 360] as const)(
+  'combines a %i° spin with either flip on entry, regrind and exit',
+  (degrees) => {
+    const { world } = park()
+    const pack = createSkatePack(world, [bar], { grind: { difficulty: 'Easy', trick: '50-50' } })
+    onTestFinished(pack.dispose)
+    const { spin, air } = pack.board.state
+    const half = Math.abs(degrees) === 180
+    for (const flip of ['Kickflip', 'Heelflip'] as const) {
+      pack.reset(start)
+      for (let tick = 0; tick < 280; tick++) {
+        pack.advance(dt, {
+          push: tick < 120 ? 1 : 0,
+          ollie: tick >= 120 && tick < 176,
+          spin: tick === 130 ? degrees : undefined,
+          flip: tick === 160 ? flip : undefined,
+        })
+        if (tick === 207) {
+          expect(spin.active).toBe(degrees)
+          expect(air.active).toBe(flip)
+          expect(spin.yaw * degrees).toBeGreaterThan(0)
+          expect(pack.board.state.heading).toBeCloseTo(0)
+        }
+      }
+      expect(pack.state).toMatchObject({ phase: 'grind', combo: 1 })
+      expect(air).toMatchObject({ landed: flip, count: 1 })
+      expect(spin).toMatchObject({ landed: degrees, count: 1, switched: half })
+      const nose = new Vector3(0, 0, -1).applyQuaternion(pack.root.quaternion)
+      expect(nose.z).toBeCloseTo(half ? 1 : -1)
+      // Queue both between ticks. Regrind the same rail, then pop off.
+      pack.advance(0, { spin: degrees, flip, ollie: true })
+      for (let i = 0; i < 75; i++) pack.advance(dt)
+      expect(pack.state).toMatchObject({ phase: 'grind', combo: 2 })
+      expect(air).toMatchObject({ landed: flip, count: 2 })
+      expect(spin).toMatchObject({ landed: degrees, count: 2, switched: false })
+      pack.advance(dt, { exitRail: true, spin: degrees, flip })
+      for (let i = 0; i < 100; i++) pack.advance(dt)
+      expect(pack.state).toMatchObject({ phase: 'ride', exit: 'pop' })
+      expect(pack.board.state.grounded).toBe(true)
+      expect(air).toMatchObject({ landed: flip, count: 3 })
+      expect(spin).toMatchObject({ landed: degrees, count: 3, switched: half })
+      expect(spin.yaw).toBeCloseTo((3 * degrees * Math.PI) / 180)
+    }
+    pack.reset(start)
+    expect(spin).toMatchObject({ count: 0, switched: false, yaw: 0, active: null, queued: null })
+  },
+)
+
 it('can skate away after recovery and release an active fall without freeing host resources', () => {
   const { world, floor } = park()
   const scene = new Scene()

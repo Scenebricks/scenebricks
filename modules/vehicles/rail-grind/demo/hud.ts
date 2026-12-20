@@ -1,4 +1,5 @@
 import { flipFor, type Aerial, type createSkateboard } from '../../skateboard'
+import { trickLabel } from '../../skateboard/demo/tricks'
 import type { GrindState } from '../index'
 import { liftSign, trickFor, moves, type Direction, type Stance } from '../tricks'
 import { takeoff, type Approach } from './replay'
@@ -57,7 +58,11 @@ export function grindHud(
   const grindLabel = document.createElement('div')
   grindLabel.textContent = touch.matches ? 'Grind + direction' : 'G + direction'
   function expand(open: boolean) {
-    if (open) fitMenu()
+    if (open) {
+      fitMenu()
+      // Remove the queue hint before laying out any first-frame tap targets.
+      help()
+    }
     menu.hidden = !open
     guide.setAttribute('aria-expanded', String(open))
     guide.textContent = open ? 'Close' : 'Tricks'
@@ -177,8 +182,14 @@ export function grindHud(
       }
       gauge.style.left = vertical > 0 ? 'max(3vw,env(safe-area-inset-left))' : ''
       gauge.style.right = vertical < 0 ? 'max(3vw,env(safe-area-inset-right))' : ''
+      // Reserve one extra shoulder row above the left stick. Short screens
+      // still need a visible travel range between the two gauge captions.
+      const controls =
+        vertical > 0 ? 'clamp(88px,25vw,108px) + clamp(44px,11vh,50px)' : '2 * clamp(44px,11vh,50px)'
       gauge.style.bottom = touch.matches
-        ? 'max(10vh,calc(max(clamp(88px,25vw,108px), 2 * clamp(44px,11vh,50px) + clamp(6px,1.6vw,10px)) + 10px + max(14px,env(safe-area-inset-bottom))))'
+        ? 'max(10vh,calc(' +
+          controls +
+          ' + clamp(6px,1.6vw,10px) + 8px + max(14px,env(safe-area-inset-bottom))))'
         : 'max(10vh,env(safe-area-inset-bottom))'
       const zone = difficulty === 'Easy' ? 27 : difficulty === 'Normal' ? 18 : 10.5
       meter.style.setProperty('--green-start', 50 - zone + '%')
@@ -231,13 +242,16 @@ export function grindHud(
     practicing: boolean,
   ) => {
     const z = board.position.z
-    const air = board.air
-    if (lastCount !== air.count) {
-      lastCount = air.count
-      landedTime = 1.45
+    const count = board.air.count + board.spin.count
+    if (lastCount !== count) {
+      landedTime = count > lastCount ? 1.45 : 0
+      lastCount = count
     }
     landedTime = Math.max(0, landedTime - dt)
-    const landed = landedTime > 0 && air.landed
+    const landed = landedTime > 0 && trickLabel(board, 'landed')
+    const active = trickLabel(board, 'active')
+    const next = trickLabel(board, 'queued')
+    const stance = board.spin.switched ? ' · Switch' : ''
     const attached = state.phase === 'grind'
     if (exit && tuck && exit.hidden === attached) {
       exit.hidden = !attached
@@ -263,8 +277,14 @@ export function grindHud(
     if (offer) {
       if (!menu.hidden) fitMenu()
       show(touch.matches ? 'or push ↑' : 'or hold W')
-      if (air.queued && menu.hidden)
-        help(air.queued + ' · ' + (touch.matches ? 'Ollie or Ride rail' : 'Space or Ride rail'))
+      if (menu.hidden)
+        help(
+          next
+            ? next + ' · Ride rail'
+            : touch.matches
+              ? '↶ ↷   Tap for 180° · Twice for 360°'
+              : 'Z / X   180° · Tap twice for 360°',
+        )
       return
     }
     if (state.phase === 'grind') {
@@ -279,34 +299,35 @@ export function grindHud(
               ? 'Release to regrind'
               : 'Release + ' + command,
         )
-      } else show(chain + (landed ? landed + ' → ' : '') + state.trick, distance)
-      if (air.queued)
+      } else show(chain + state.trick + stance, distance)
+      if (next)
         help(
-          air.queued +
+          next +
             (queued ? ' → ' + name(queued) : '') +
             ' · ' +
             jump +
             (touch.matches ? ' / Exit' : ' / E'),
         )
       else if (queued) help('Next · ' + name(queued) + ' · ' + jump)
+      else if (landed && !board.charge) help('✓ ' + landed)
       else if (!preview && !board.charge && !state.hopReady) help('End of rail')
       else if (!preview && !board.charge && state.combo < 2)
         help(
           touch.matches
-            ? 'Flip · Ollie to hop · Grind to switch'
-            : 'F to flip · Space to hop · G to switch · E to exit',
+            ? '↶ ↷ spin · Flip · Ollie to hop'
+            : 'Z/X spin · F flip · Space hop · G switch · E exit',
         )
       else help()
     } else if (state.phase === 'bail') {
       show(state.exit === 'balance' ? 'Lost balance' : state.exit === 'stall' ? 'Stalled' : 'Bail')
-    } else if (air.active) {
-      show(air.active, state.armed || state.targetRailId ? '→ ' + name(state) : '')
-    } else if (air.queued) {
-      show(air.queued, preview ? 'Ready' : board.charge ? 'Release' : touch.matches ? 'Ollie' : 'Space')
+    } else if (active) {
+      show(active, state.armed || state.targetRailId ? '→ ' + name(state) : '')
+    } else if (next) {
+      show(next, preview ? 'Ready' : board.charge ? 'Release' : touch.matches ? 'Ollie' : 'Space')
       if (board.charge && !preview && z > 11.2 && Math.abs(board.position.x) < 0.7)
         help(z < takeoff + 0.27 ? 'Release now' : 'Release at yellow')
     } else if (landed && board.grounded) {
-      show(landed, state.exit === 'pop' ? 'Out · ' + distance : 'Landed')
+      show(landed + stance, state.exit === 'pop' ? 'Out · ' + distance : 'Landed')
     } else if (state.targetRailId) {
       show(name(state), 'Rail assist')
     } else if (state.armed) {

@@ -2,8 +2,10 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import { Vector3 } from 'three'
 import { createMotion, plantStart } from './motion'
 import { createAerials, type Aerial } from './aerial'
+import { createAirSpin, type Spin } from '../../movement/air-spin'
 
 export { flipFor, type Aerial } from './aerial'
+export type { Spin, SpinSettings } from '../../movement/air-spin'
 
 /** SI units. Heading is right-positive in radians, with zero facing -Z. */
 export interface SkateInput {
@@ -15,6 +17,8 @@ export interface SkateInput {
   ollie?: boolean
   /** Send on press to select the next pop or flick during early flight. */
   flip?: Aerial
+  /** Signed whole-body turn on this jump. Negative turns left. */
+  spin?: Spin | null
 }
 
 export const defaults = {
@@ -66,7 +70,9 @@ export function createSkateboard(world: RAPIER.World, options: Partial<SkateSett
   let bufferedOllie = false
   const motion = createMotion(dt, tickDuration, gravity)
   const air = createAerials(motion.pose, dt)
+  const spin = createAirSpin()
   const state = {
+    spin: spin.state,
     air: air.state,
     motion: motion.pose,
     position,
@@ -125,6 +131,7 @@ export function createSkateboard(world: RAPIER.World, options: Partial<SkateSett
     pressure = strokeTime = remainder = 0
     motion.reset()
     air.reset()
+    spin.reset()
     held = bufferedOllie = false
     ready = true
     stroke = -1
@@ -193,7 +200,7 @@ export function createSkateboard(world: RAPIER.World, options: Partial<SkateSett
       if (pop) {
         const lift = 3.1 + state.charge * (config.ollieSpeed - 3.1)
         velocity.addScaledVector(normal, lift)
-        air.launch((2 * lift) / (gravity * normal.y))
+        launch(lift)
         state.grounded = false
         state.charge = 0
       }
@@ -229,6 +236,14 @@ export function createSkateboard(world: RAPIER.World, options: Partial<SkateSett
     // Leave a crest on the incoming tangent. Descending a bank does not
     // grant a jump if there is still continuous contact under the trucks.
     const departing = state.grounded && velocity.y > 0.5 && ground && ground.normal.y > normal.y + 0.015
+    if (departing || (state.grounded && !ground && velocity.y > 0.5)) {
+      // Launch from a bank lip using the tangent and the drop to fixed terrain.
+      const floor = ground ?? groundAt(position.x, position.y, position.z, 10)
+      const drop = floor ? Math.max(0, position.y - floor.y) : 0
+      const seconds = (velocity.y + Math.sqrt(velocity.y ** 2 + 2 * gravity * drop)) / gravity
+      spin.launch(seconds)
+      air.launch(seconds)
+    }
     let touchdown = -1
     if (
       ground &&
@@ -253,8 +268,19 @@ export function createSkateboard(world: RAPIER.World, options: Partial<SkateSett
     }
     state.speed = Math.hypot(velocity.x, velocity.z)
     motion.step(state, stroke, strokeTime, pop, touchdown)
-    if (touchdown >= 0) air.land()
-    else if (!state.grounded) air.step()
+    if (touchdown >= 0) {
+      air.land()
+      spin.land()
+    } else if (!state.grounded) {
+      air.step()
+      spin.advance(dt)
+    }
+  }
+
+  function launch(lift: number) {
+    const seconds = (2 * lift) / (gravity * Math.max(0.55, normal.y))
+    air.launch(seconds)
+    spin.launch(seconds)
   }
 
   function advance(elapsed: number, input: SkateInput = {}) {
@@ -267,6 +293,7 @@ export function createSkateboard(world: RAPIER.World, options: Partial<SkateSett
       typeof tuck !== 'boolean'
     )
       throw new TypeError('Invalid skate input')
+    if (input.spin !== undefined) spin.select(input.spin)
     if (input.flip !== undefined) air.select(input.flip)
     bufferedOllie ||= ollie
     const controls = { push: clamp(push), brake: clamp(brake), steer: clamp(steer, -1, 1), ollie, tuck }
@@ -290,8 +317,11 @@ export function createSkateboard(world: RAPIER.World, options: Partial<SkateSett
     state.speed = Math.hypot(velocity.x, velocity.z)
     const lift = pop ? Math.max(0, velocity.dot(normal)) : 0
     motion.release(lift)
-    if (pop) air.launch((2 * lift) / (gravity * normal.y))
-    else air.land()
+    if (pop) launch(lift)
+    else {
+      air.land()
+      spin.land()
+    }
   }
   configure(options)
   reset()
@@ -301,8 +331,10 @@ export function createSkateboard(world: RAPIER.World, options: Partial<SkateSett
     configure,
     releaseSupport,
     air,
+    spin,
     advance,
     dispose() {
+      spin.dispose()
       disposed = true
     },
   }

@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "id": "air-spin",
+  "name": "Air Spin",
+  "version": "0.1.0",
+  "category": "movement",
+  "capability": "air-spin",
+  "tags": ["skateboard", "180", "360", "switch", "kickflip", "heelflip", "rotation", "spin", "tricks"],
+  "description": "Rotate rider and board together. Land switch after a 180 or add a kickflip to a full 360.",
+  "author": "Open Mechanics Contributors",
+  "contributors": [],
+  "license": "MIT",
+  "assets": [],
+  "dependencies": {},
+  "peers": {},
+  "runtime": false,
+  "visualProfiles": ["3d-stylized", "3d-simple"],
+  "backends": ["webgl2"],
+  "devices": ["desktop", "mobile"],
+  "inputs": ["keyboard", "mouse", "gamepad", "touch"],
+  "api": [
+    "createAirSpin(settings?)",
+    "spin.select(degrees) accepts −360, −180, 180, 360 or null to clear the queue",
+    "spin.tap(presses) accepts signed one or two shoulder taps. Left is negative.",
+    "spin.launch(flightSeconds) starts a jump. spin.anticipate(secondsToContact) shortens the remaining arc.",
+    "spin.advance(seconds) returns state. Apply −state.yaw to a separate Three.js rider pivot.",
+    "spin.land() confirms contact. spin.configure(patch), spin.reset(), spin.dispose()"
+  ],
+  "parameters": {
+    "duration": {
+      "type": "number",
+      "label": "Spin duration",
+      "unit": "s",
+      "min": 0.3,
+      "max": 1,
+      "step": 0.01,
+      "default": 0.62
+    },
+    "landingLead": {
+      "type": "number",
+      "label": "Settle before landing",
+      "unit": "s",
+      "min": 0,
+      "max": 0.1,
+      "step": 0.005,
+      "default": 0.04
+    },
+    "inputWindow": {
+      "type": "number",
+      "label": "Late input window",
+      "unit": "s",
+      "min": 0,
+      "max": 0.3,
+      "step": 0.01,
+      "default": 0.2
+    }
+  },
+  "lifecycle": "Create one controller per rider. Select before launch or early in flight. Advance with simulation seconds, report contact once, reset on respawn and dispose when removed.",
+  "events": [],
+  "outputs": [
+    "state.yaw (continuous clockwise radians), state.progress (0–1 during flight)",
+    "state.queued, active and landed (signed degrees or null), state.switched, state.count (completed spins)"
+  ],
+  "controls": {
+    "Play spin": "Watch a 360 kickflip at 0.6× speed. Tap a direction or Flip first to customize the jump.",
+    "Z / X": "Left or right. Tap once for 180°, twice for 360°, a third time before jumping to clear.",
+    "Space / Ollie": "Hold and release to jump. The landing switches your stance after a 180°.",
+    "F / Flip": "Add Kickflip with no direction or hold left for Heelflip. Right adds Shove-it.",
+    "PS5": "L1 / R1 to spin, □ to flip, × to ollie. Tap a shoulder twice before takeoff for 360°.",
+    "Xbox": "LB / RB to spin, X to flip, A to ollie. Release the bumper between presses.",
+    "WASD / stick": "Push, brake and steer. Drag to orbit."
+  },
+  "limitations": [
+    "Assisted yaw only. The host predicts flight time and owns collision detection. A very early impact cancels an unfinished rotation.",
+    "One 180° or 360° per launch. A new selection needs 160 ms of remaining spin time. Settings work best when applied before takeoff."
+  ],
+  "compatibility": "Renderer-independent TypeScript with no runtime dependencies. The browser demonstration uses the Skateboard rider, WebGL 2, Rapier and standard-mapped gamepads.",
+  "status": "experimental"
+}

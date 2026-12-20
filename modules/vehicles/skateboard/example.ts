@@ -17,10 +17,11 @@ for (let frame = 0; frame < 160; frame++) {
   const state = board.advance(1 / 60, {
     push: frame < 80 ? 1 : 0,
     ollie: frame >= 80 && frame < 110,
+    spin: frame === 94 ? -180 : undefined,
     flip: frame === 100 ? 'Kickflip' : undefined,
   })
   rider.pose(state, frame < 18 ? reach : undefined) // Render after posing.
-  if (frame === 159) console.log(state.position, state.air.landed)
+  if (frame === 159) console.log(state.position, state.spin.landed, state.air.landed)
 }
 rider.dispose()
 board.dispose()

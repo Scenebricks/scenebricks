@@ -4,7 +4,10 @@ import { createInput } from '../../../packages/core/input'
 import { disposeScene, fit } from '../../../apps/playground/art'
 import { touch } from '../../../apps/playground/touch'
 import type { Mount, VisualProfile } from '../../../apps/playground/types'
-import { createSkateboard, flipFor } from './index'
+import { createSkateboard, flipFor, type Aerial } from './index'
+import type { Spin } from '../../movement/air-spin'
+import { skateBindings, skateTouch } from './controls'
+import { trickLabel, trickStats } from './demo/tricks'
 import { park } from './demo/park'
 import { createRider } from './rider'
 import { createOllieReplay } from './demo/replay'
@@ -27,18 +30,48 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame, visualPro
   let view = makeView(visualProfile ?? '3d-stylized', world)
   const views = new Map<VisualProfile, typeof view>([[view.profile, view]])
   const board = createSkateboard(world, config.skateboard)
+  const spinLab = !!config['air-spin'] && !config.skateboard
+  if (config['air-spin']) board.spin.configure(config['air-spin'])
   const replay = createOllieReplay(board)
   const { state } = board
-  const input = createInput(canvas, { flip: ['KeyF'] })
+  const input = createInput(canvas, skateBindings)
   const badge = document.createElement('div')
+  const presets = document.createElement('div')
   if (!capture) {
-    touch(overlay, input, config, { jump: 'Ollie', sprint: 'Tuck', flip: 'Flip' })
+    touch(overlay, input, config, skateTouch)
     badge.style.cssText = `position:absolute;top:max(12px,env(safe-area-inset-top));left:50%;
       translate:-50% 0;padding:8px 13px;border:1px solid #fff3;border-radius:12px;
       background:rgba(9,25,40,.91);color:#85ffda;font:650 12px system-ui;
       white-space:nowrap;pointer-events:none;user-select:none;-webkit-user-select:none`
     badge.hidden = true
     overlay.append(badge)
+    if (spinLab) {
+      presets.style.cssText = badge.style.cssText + ';text-align:center;color:#c7dbe3;font-size:11px'
+      const row = document.createElement('div')
+      row.style.cssText = 'display:flex;gap:7px;margin-bottom:6px'
+      function preset(turn: Spin, flip: Aerial) {
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.style.cssText =
+          `pointer-events:auto;cursor:pointer;border:1px solid #80f3d67a;
+          font:700 13px system-ui;border-radius:8px;min-height:44px;padding:0 10px;` +
+          (turn < 0 ? 'background:#153e44;color:#85ffda' : 'background:#80f3d6;color:#072e31')
+        button.textContent = Math.abs(turn) + '° ' + flip
+        button.onclick = () => {
+          canvas.focus({ preventScroll: true })
+          play(turn, flip)
+        }
+        row.append(button)
+      }
+      preset(-180, 'Heelflip')
+      preset(360, 'Kickflip')
+      presets.append(
+        row,
+        (matchMedia('(any-pointer: coarse)').matches ? '↶ ↷' : 'Z / X') +
+          '   Tap for 180° · Twice for 360°',
+      )
+      overlay.append(presets)
+    }
   }
   const camera = new T.PerspectiveCamera(49, 1, 0.045, 245)
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: capture })
@@ -86,7 +119,8 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame, visualPro
     const close = Math.max((compact ? 3.25 : 2.72) + p.y * 0.23, 2.16 / camera.aspect)
     const distance = T.MathUtils.lerp(3.96 + state.speed * 0.058, close, shot)
     const aim = (compact ? 0.64 : 0.88) + p.y * 0.74
-    target.set(p.x, T.MathUtils.lerp(p.y + 0.94, aim, shot), p.z - shot * 0.08)
+    const clearance = spinLab && compact ? 0.24 : 0
+    target.set(p.x, T.MathUtils.lerp(p.y + 0.94, aim, shot) + clearance, p.z - shot * 0.08)
     offset.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch))
     Object.assign(ray.origin, target)
     Object.assign(ray.dir, offset)
@@ -110,7 +144,19 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame, visualPro
     recenter()
   }
 
-  if (capture) {
+  function play(turn: Spin | null, flip: Aerial | null) {
+    recenter()
+    tracking = 1
+    replay.start()
+    if (turn) board.spin.select(turn)
+    if (flip) board.air.select(flip)
+  }
+  if (capture && spinLab) {
+    play(360, 'Kickflip')
+    for (let tick = 0; tick < 300 && state.airTime < 0.3; tick++) replay.advance(1 / 72)
+    camera.position.set(p.x + 2.39, p.y + 0.94, p.z + 1.32)
+    camera.lookAt(p.x, p.y + 0.86, p.z)
+  } else if (capture) {
     // Reproduce the approach and pop at the lip from ordinary control inputs.
     for (let tick = 0; tick < 520 && state.airTime < 0.14; tick++) {
       board.advance(1 / 120, { push: 1, ollie: p.z < -6.1 && p.z > -8.36 })
@@ -130,12 +176,13 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame, visualPro
     last = now
     if (!capture) {
       const inputFrame = input.sample(dt)
-      const { air } = state
+      const { air, spin } = state
       const before = air.active ?? air.queued
-      const landed = air.count
+      const turn = spin.active ?? spin.queued
+      const landed = air.count + spin.count
       if (
         inputFrame.z ||
-        inputFrame.x ||
+        (inputFrame.x && !inputFrame.flip) ||
         inputFrame.jump ||
         inputFrame.sprint ||
         input.yaw ||
@@ -144,6 +191,7 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame, visualPro
         replay.stop()
       }
       if (inputFrame.flip) board.air.select(flipFor(inputFrame.flipX))
+      if (inputFrame.spin) board.spin.tap(inputFrame.spin)
       if (replay.status === 'running') replay.advance(dt)
       else {
         board.advance(dt, {
@@ -155,20 +203,29 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame, visualPro
         })
       }
       if (p.y < -4 || Math.abs(p.x) > 18 || Math.abs(p.z) > 24) reset()
-      if (before !== (air.active ?? air.queued) || landed !== air.count) changed = true
-      showLanding = landed !== air.count ? 1.4 : Math.max(0, showLanding - dt)
+      const count = air.count + spin.count
+      if (
+        before !== (air.active ?? air.queued) ||
+        turn !== (spin.active ?? spin.queued) ||
+        landed !== count
+      )
+        changed = true
+      showLanding = landed < count ? 1.4 : Math.max(0, showLanding - dt)
       const action = touchScreen.matches ? 'Ollie' : 'Space'
+      const next = trickLabel(state, 'queued')
+      const result = trickLabel(state, 'landed')
       const message =
-        air.active ??
-        (air.queued
-          ? air.queued +
-            ' · ' +
-            (replay.status === 'running' ? 'Ready' : state.charge ? 'Release' : action)
-          : air.landed && showLanding
-            ? air.landed + ' · Landed'
+        trickLabel(state, 'active') ||
+        (next
+          ? next + ' · ' + (replay.status === 'running' ? 'Ready' : state.charge ? 'Release' : action)
+          : result && showLanding
+            ? result + (spin.switched ? ' · Switch' : ' · Landed')
             : state.charge
               ? (touchScreen.matches ? 'Flip' : 'F') + ' · ← Heel  /  Kick  /  Shove →'
               : '')
+      if (spinLab)
+        presets.hidden =
+          !!message || debug || replay.status === 'running' || !state.grounded || state.speed > 0.05
       if (badge.textContent !== message) {
         badge.hidden = !message
         badge.textContent = message
@@ -195,19 +252,23 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame, visualPro
       view.scene.add(lines)
       refreshDebug()
     },
-    replayPreview: {
-      label: 'Play ollie',
-      title: 'Watch an ollie at 0.6× speed. Press Flip during the approach to add a trick.',
-    },
+    replayPreview: spinLab
+      ? {
+          label: 'Play spin',
+          title: 'Watch a 360° kickflip at 0.6×. Queue a spin or flip first to try another combination.',
+        }
+      : {
+          label: 'Play ollie',
+          title: 'Watch an ollie at 0.6× speed. Press Flip during the approach to add a trick.',
+        },
     replay() {
-      recenter()
-      tracking = 1
-      const opening = state.air.queued
-      replay.start()
-      if (opening) board.air.select(opening)
+      const turn = state.spin.queued
+      const flip = state.air.queued
+      play(turn ?? (spinLab ? 360 : null), flip ?? (spinLab && !turn ? 'Kickflip' : null))
     },
     configure(c) {
-      board.configure(c.skateboard)
+      if (c.skateboard) board.configure(c.skateboard)
+      if (c['air-spin']) board.spin.configure(c['air-spin'])
     },
     debug(show) {
       if (debug === show) return
@@ -221,10 +282,7 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame, visualPro
         colliders: world.colliders.len(),
         replay: replay.status,
         phase: state.motion.phase,
-        flip: state.air.active,
-        queuedFlip: state.air.queued,
-        landedFlip: state.air.landed,
-        flips: state.air.count,
+        ...trickStats(state),
         mode: !state.grounded ? 'air' : state.charge ? 'charge' : state.speed > 0.1 ? 'rolling' : 'idle',
         speed: +state.speed.toFixed(2),
         cameraHeading: +Math.atan2(-offset.x, offset.z).toFixed(3),

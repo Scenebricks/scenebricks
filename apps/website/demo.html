@@ -161,6 +161,14 @@
           background: #08554fe6;
           border-color: #83f6de;
         }
+        #touch div > section:has([data-action='spinLeft']) {
+          grid-template-columns: repeat(2, max(44px, calc((var(--pad) - var(--gap)) / 2)));
+        }
+        #touch button[data-action^='spin'] {
+          font-size: 23px;
+          color: #a3ffea;
+          line-height: 1;
+        }
         #touch button[data-om-held],
         #stick[data-om-held] i {
           background: #71f6d8;

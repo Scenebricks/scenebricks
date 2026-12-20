@@ -129,7 +129,10 @@ export function createRider(profile: 'simple' | 'stylized' = 'simple') {
   // The soles follow the unspun ollie frame. Only the deck rotates around
   // its center, leaving a short window on either end to pop and catch it.
   const { smoothstep } = T.MathUtils
-  let lift = 0,
+  let switchWeight = 0,
+    switched = false,
+    twist = 0,
+    lift = 0,
     flick = 0
   function poseDeck(m: Controls['motion'], lean: number) {
     const t = m.aerial ? (m.aerialProgress ?? 0) : 0
@@ -201,12 +204,12 @@ export function createRider(profile: 'simple' | 'stylized' = 'simple') {
     const end = new T.Vector3()
     function plant(state: Controls) {
       const { motion: m } = state
-      const rear = s === 1
+      const rear = switched ? s === -1 : s === 1
       const reach = rear ? m.reach : 0
       const heel = rear ? m.heel : 0
       const { z, kick, truck, center } = support
       const onKick = s * z > 0 ? kick : 0
-      const slide = rear ? m.sweep : -0.052 * m.nose * (1 - kick - truck - center)
+      const slide = rear ? s * m.sweep : -0.052 * m.nose * (1 - kick - truck - center)
       // Load the foot over the curved kick. Keep the other near its truck.
       // On the flat middle, widen the stance and turn the shoes outward.
       const widen = 0.021 * kick + 0.119 * onKick + 0.025 * truck + 0.042 * center
@@ -216,7 +219,8 @@ export function createRider(profile: 'simple' | 'stylized' = 'simple') {
         s * (0.223 + widen) + slide,
       )
       const yaw = rear ? 1.38 - 1.34 * reach : 1.09 - 0.52 * m.weight
-      foot.rotation.set(-s * 0.26 * onKick, yaw + (rear ? 0.34 : 0.14) * center, 0)
+      const footYaw = switched ? Math.PI - yaw : yaw
+      foot.rotation.set(-s * 0.26 * onKick, footYaw + (rear ? 0.34 : 0.14) * center, 0)
       if (rear) {
         // Cancel deck roll during contact and fade it back in over the first
         // 65 mm of lift. Even a slight carve can sink the toe at this point.
@@ -229,7 +233,7 @@ export function createRider(profile: 'simple' | 'stylized' = 'simple') {
         // At speed the trailing boot needs more toe-down rotation to keep
         // the ankle entering the collar as the heel swings behind the knee.
         const trailing =
-          T.MathUtils.smoothstep(state.speed, 4.6, 8) * T.MathUtils.smoothstep(slide, 0.025, 0.3)
+          T.MathUtils.smoothstep(state.speed, 4.6, 8) * T.MathUtils.smoothstep(m.sweep, 0.025, 0.3)
         if (!m.planted) foot.rotateX(-(1.36 + 1.3 * trailing) * heel)
       }
       if (m.aerial) {
@@ -273,7 +277,7 @@ export function createRider(profile: 'simple' | 'stylized' = 'simple') {
     function bend(state: Controls, low: number, targets?: RiderTargets) {
       const { motion: m, lean } = state
       hip.y += hips.position.y
-      pole.set(-1, 0, s * 0.47 - m.weight * 0.82)
+      pole.set(-1, 0, s * 0.47 - (1 - 2 * switchWeight) * m.weight * 0.82)
       legIK(hip, ankle, pole, knee, end)
       kneePad.position.copy(knee)
       kneePad.position.x -= 0.062
@@ -326,7 +330,7 @@ export function createRider(profile: 'simple' | 'stylized' = 'simple') {
     hips.position.set(
       0.042 + lean * 0.214 + 0.063 * low - 0.09 * m.weight,
       0.964 - low * 0.344 - 0.045 * center + 0.13 * lift,
-      free * (-0.144 * m.weight - m.nose * 0.172) +
+      free * (-0.144 * (1 - 2 * switchWeight) * m.weight - m.nose * 0.172) +
         kick * (side * 0.277 + m.nose * 0.32) +
         truck * (side * 0.17 + m.nose * 0.22) +
         center * m.nose * 0.18,
@@ -336,9 +340,12 @@ export function createRider(profile: 'simple' | 'stylized' = 'simple') {
         kick * (side * 0.12 + m.nose * 0.56) +
         truck * (side * 0.053 + m.nose * 0.44) +
         center * m.nose * 0.37,
-      1.22 -
-        0.22 * low -
-        0.35 * m.weight +
+      T.MathUtils.lerp(
+        1.22 - 0.22 * low - 0.35 * m.weight,
+        Math.PI - 1.22 + 0.22 * low + 0.35 * m.weight,
+        switchWeight,
+      ) -
+        0.29 * twist +
         0.13 * center * m.noseSlide -
         (m.aerial === 'Shove-it' ? 0.16 * flick : 0),
       -lean * 0.32 + 0.38 * low + 0.025,
@@ -346,7 +353,9 @@ export function createRider(profile: 'simple' | 'stylized' = 'simple') {
     )
     head.rotation.set(
       0.025 - low * 0.22 + 0.21 * m.weight - 0.22 * lift,
-      -1.04 + 0.39 * low + m.weight * 0.31 + 0.47 * m.noseSlide,
+      (1 - 2 * switchWeight) * (-1.04 + 0.39 * low + m.weight * 0.31) +
+        0.47 * m.noseSlide -
+        0.36 * twist,
       lean * 0.1,
     )
     for (const leg of limbs) leg.plant(state)
@@ -362,11 +371,35 @@ export function createRider(profile: 'simple' | 'stylized' = 'simple') {
   const contact = new T.Vector3()
   function pose(state: State, targets?: RiderTargets) {
     if (disposed) throw new Error('Rider disposed')
+    // The board and the whole rig spin inside the travel frame. After a
+    // half-turn, lead with the other shoulder and push with the opposite foot.
+    const air = state.spin
+    switched = air.switched
+    const half = Math.abs(air.active ?? 0) === 180
+    const change = half ? smoothstep(air.progress, 0.3, 0.92) : 0
+    switchWeight = switched ? 1 - change : change
+    twist = Math.sign(air.active ?? 0) * Math.sin(air.progress * Math.PI * 2)
     const turn = state.motion.noseSlide
     root.position.copy(state.position)
     root.quaternion
       .copy(pitch.setFromUnitVectors(up, state.normal))
-      .multiply(spin.setFromAxisAngle(up, state.motion.revert - state.heading - turn * Math.PI * 0.5))
+      .multiply(
+        spin.setFromAxisAngle(up, state.motion.revert - state.heading - air.yaw - turn * Math.PI * 0.5),
+      )
+    // The host names contact points relative to travel. Mirror the deck-local
+    // pivot and pitch together so a switch noseslide still rests on its nose.
+    if (switchWeight) {
+      const m = state.motion
+      state = {
+        ...state,
+        lean: state.lean * (1 - 2 * switchWeight),
+        motion: {
+          ...m,
+          nose: m.nose * (1 - 2 * switchWeight),
+          railPivot: m.railPivot === undefined || switchWeight < 0.5 ? m.railPivot : -m.railPivot,
+        },
+      }
+    }
     controls(state, targets)
     if (support.weight) {
       // Local underside of each deck feature. Keep that point on the bar
