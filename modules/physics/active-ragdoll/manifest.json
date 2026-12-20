@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "id": "active-ragdoll",
+  "name": "Active Ragdoll",
+  "version": "0.1.0",
+  "status": "experimental",
+  "category": "physics",
+  "capability": "active-ragdoll",
+  "tags": ["balance", "ragdoll", "skateboard", "fall", "recovery", "joint motors", "Rapier"],
+  "description": "Knock a skater off balance. Watch the arms brace on impact and the rider get back on the board.",
+  "author": "Open Mechanics Contributors",
+  "contributors": [],
+  "license": "MIT",
+  "assets": [],
+  "dependencies": { "skateboard": "^0.1.0" },
+  "peers": { "three": "^0.187.0", "@dimforge/rapier3d-compat": "^0.21.0" },
+  "runtime": false,
+  "visualProfiles": ["3d-stylized"],
+  "backends": ["webgl2"],
+  "devices": ["desktop", "mobile"],
+  "inputs": ["keyboard", "mouse", "gamepad", "touch"],
+  "api": [
+    "createActiveRagdoll(world, board, rider, settings?)",
+    "fall.advance(seconds, { push?, brake?, steer?, tuck?, ollie?, fall? }?) → state",
+    "fall.configure(settings)",
+    "fall.reset({ x, y, z, heading }?)",
+    "fall.dispose()"
+  ],
+  "parameters": {
+    "force": {
+      "type": "number",
+      "label": "Launch speed",
+      "unit": "m/s",
+      "min": 0,
+      "max": 8,
+      "step": 0.1,
+      "default": 3.4
+    },
+    "balance": {
+      "type": "number",
+      "label": "Brace strength",
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "step": 0.05,
+      "default": 0.75
+    },
+    "recovery": {
+      "type": "number",
+      "label": "Get-up duration",
+      "unit": "s",
+      "min": 0.6,
+      "max": 3,
+      "step": 0.05,
+      "default": 1.35
+    }
+  },
+  "lifecycle": "Initialize Rapier, add static surfaces and step a dedicated world once. Pass a skateboard controller and its Stylized rider. Call only fall.advance each frame. It owns board and pose updates and steps the whole world at 120 Hz during a spill. Dispose the fall controller before the rider, board and world.",
+  "events": [],
+  "outputs": [
+    "state.phase (ride, brace, fall, down or rise)",
+    "state.focus (world metres)",
+    "state.handContact and state.contactPoint (first paw contact in world metres)",
+    "state.peakImpact (peak incoming normal speed in m/s)",
+    "state.bodyCount and state.elapsed (seconds since losing balance)"
+  ],
+  "controls": {
+    "Play fall": "Watch a moving fall and recovery.",
+    "Space": "Trigger a fall. Release and press again after recovery.",
+    "W / S": "Push or brake.",
+    "A / D": "Carve left or right.",
+    "Shift": "Tuck.",
+    "Drag": "Orbit the camera."
+  },
+  "limitations": [
+    "Built for the Stylized skateboard rig at unit scale. Use a dedicated Rapier world with static surfaces. Other dynamic objects would advance only during falls.",
+    "Simplified collision volumes ignore self-collision and contact with the loose deck. The tail is visual.",
+    "Getting up and recalling the deck use a procedural blend. Uneven banks and obstacles can cause clipping.",
+    "A single advance call processes at most 250 ms."
+  ],
+  "compatibility": "Requires the weighted Open Mechanics skateboard rider, Three.js and Rapier WebAssembly. The demo targets WebGL 2. All settings use metres, seconds and a normalized strength."
+}

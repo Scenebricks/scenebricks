@@ -170,7 +170,9 @@ function Reference({ m, catalog, code, history }: Props & { history: ReturnType<
           .filter(
             (a) =>
               a !== m &&
-              (a.category === m.category ||
+              (Object.hasOwn(m.dependencies, a.id) ||
+                Object.hasOwn(a.dependencies, m.id) ||
+                a.category === m.category ||
                 (a.runtime && m.runtime) ||
                 (a.capability && a.capability === m.capability)),
           )
