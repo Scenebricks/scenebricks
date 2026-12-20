@@ -10,6 +10,14 @@ Try a three-trick combo on **Easy** with **Auto catch** on.
 
 Open **Tricks** at the start to launch the approach with an opening move from the grid. This choice applies to the first landing only. **Play grind** demonstrates the preset with corrective steering at 0.85× speed. Steer or jump to take over.
 
+## Coming in from the side
+
+Choose **Side entry** to roll in from the left at 40° and ollie. At default settings, the board curves onto the rail. **Rail assist** appears as the board lines up. You take over on contact. Try it again with **Rail magnet** at zero to see the same line miss by about 44 cm.
+
+When skating freely, approach at speed, ollie toward the bar and tap **Grind** as you leave the ground. You can also press Grind while charging the ollie. Early input gives the rider time to turn and helps low jumps clear the crown. Keep the stick centered for a 50-50 or pick a direction. To jump across without attaching, turn **Auto catch** off and skip Grind.
+
+**Rail magnet** controls approach assistance from 0 to 1. **Catch radius** sets the final tolerance at contact. **Balance assist** affects the rider after landing. With the default magnet of 0.8 and radius of 0.24 m, an automatic ollie can approach at up to 60° and correct a predicted lateral miss of up to 0.64 m. Pressing Grind opens angles up to 90° and a reach of 0.88 m, with extra braking room when crossing the rail. A square approach favors the longer remaining section. These are eligibility limits. Late input, low speed or insufficient height can still produce a miss.
+
 ## Choose a grind
 
 | Action | Keyboard | Standard controller | Touch |
@@ -64,11 +72,11 @@ Changing skateboard speed, impulse or ollie height changes the timing. Reset def
 
 ## Skate Pack
 
-Install Rail Grinding 0.4.0 to get the optional pack, Skateboard 0.1.2 and Active Ragdoll 0.1.1 together. Replace `../game` with the path to the host project. Keep all three modules on one Git revision.
+Install Rail Grinding 0.5.0 to get the optional pack, Skateboard 0.1.2 and Active Ragdoll 0.1.1 together. Replace `../game` with the path to the host project. Keep all three modules on one Git revision.
 
 ```sh
-npm run om -- add rail-grind@0.4.0 --project ../game --dry-run
-npm run om -- add rail-grind@0.4.0 --project ../game
+npm run om -- add rail-grind@0.5.0 --project ../game --dry-run
+npm run om -- add rail-grind@0.5.0 --project ../game
 npm install --prefix ../game --ignore-scripts
 npm run om -- check --project ../game
 ```
@@ -79,7 +87,7 @@ The [standalone example](../modules/vehicles/rail-grind/example.ts) drives a com
 import { createSkatePack } from './open-mechanics/modules/vehicles/rail-grind/pack'
 import type { GrindInput } from './open-mechanics/modules/vehicles/rail-grind'
 
-const pack = createSkatePack(world, rails, { grind: { autoCatch: false } })
+const pack = createSkatePack(world, rails, { grind: { autoCatch: false, magnet: 0.8 } })
 scene.add(pack.root)
 pack.reset({ x: 0, y: 0, z: 17.5 })
 
@@ -135,11 +143,14 @@ Give `grind.advance` exclusive ownership of the simulation and pose updates. It 
 ## Rail contract
 
 - Supply unique IDs and the two endpoints of each bar's **top surface** in world metres. The constructor copies the segments. Rails are straight and static, at least 0.6 m long with a grade up to 50%. Both travel directions work.
-- The probe sweeps the support plane through the rail top on descent. A first catch needs at least 1.25 m/s of horizontal speed. Hopping back onto the same bar allows a slower return, down to 0.42 m/s on a level rail. Every catch needs alignment within 28°, a crossing at least 0.18 m from an end and a lateral miss within Catch radius. The closest candidate wins a simultaneous crossing. A short ballistic prediction sets up the airborne pose. Only an actual crossing attaches the player.
+- The probe sweeps the support plane through the rail top on descent. A first catch needs at least 1.25 m/s horizontal speed. Hopping back onto the same bar allows a slower return, down to 0.42 m/s on a level rail. Every catch needs a crossing at least 0.18 m from an end and a lateral miss within Catch radius. The closest candidate wins a simultaneous crossing. Unassisted catches require alignment within 28°.
+- The [magnet](../modules/vehicles/rail-grind/magnet.ts) predicts a reachable landing and adjusts velocity and heading over successive fixed steps. It can add lift only in the first 180 ms of an ascending ground ollie. A guided catch requires at least 1.25 m/s along the rail in the horizontal plane. The solver reserves 80–150 ms for turning depending on the approach. It leaves deliberate exits and same-rail hops alone. Set `pack.grind.configure({ magnet: 0 })` before takeoff for the 0.4.0 precision approach.
 - The simulation origin follows the centreline 33.5 mm below the rail top along the surface normal. Heading follows travel. In deck-local metres, the kicks touch at (0, 0.10, ±0.40), the trucks at (0, 0.0335, ±0.248) and the middle at (0, 0.075, 0). Negative Z is the nose.
 - Steering changes the balance rate. Gravity along the slope, Rail friction and braking change speed. The demo has an 18 m rail and defaults to 0.23 m/s² friction. `state.hopReady` estimates whether the remaining length allows another landing at the current speed, slope and charge. An Ollie can still overshoot. Exit skips the current bar until the wheels return to terrain.
 
 ### Reading the live state
+
+- `targetRailId` identifies the rail guiding the airborne board. It is null on a direct unassisted line and clears on landing, loss of guidance or reset. Use `phase === 'grind'` to confirm a catch.
 
 - `phase` is ride, grind or bail. `railId` identifies the active rail while attached. `exit` can be end, pop, balance, stall, impact or null. Values update in place. Copy any values you intend to retain.
 - `queued` holds the next trick and nose direction while sliding, or null. `armed` indicates an explicit selection for the current flight.

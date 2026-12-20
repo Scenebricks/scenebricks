@@ -16,6 +16,8 @@ Playwright checks touch interaction in Chromium, including simultaneous contacts
 
 ### Rail combo on a phone
 
+Start with **Side entry** at the default settings. Look for **Rail assist** during the jump, then balance as the rider lands. Reset, set **Rail magnet** to zero and repeat. The unassisted diagonal should miss. Restore defaults and try a free approach from the opposite side. Press Grind as you ollie and watch the board turn onto the bar. With **Auto catch** off, omit Grind to cross the bar without attaching.
+
 1. Open [Rail Grinding](rail-grind.md), select **Easy** and leave **Auto catch** on. Open **Tricks**, then tap ↙ for a left-facing Tailslide. The assisted approach should land on the tail. Look for the vertical gauge on the left, above the stick.
 2. While sliding, hold the stick diagonally up and right and tap **Grind** with your other thumb. Expect **Next** to show Boardslide while the rider stays on the tail. Keep steering and tap **Ollie**. The board should jump along the bar and land across its middle. Look for **2×** and a horizontal meter.
 3. Release the stick, hold **Ollie** briefly and release while there is still room to land. Tap **Grind** in the air with the stick centered. Expect **3×** and a 50-50. Check that both trucks meet the bar and the distance excludes the time in the air.
