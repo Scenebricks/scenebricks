@@ -8,6 +8,7 @@ import { createSkateboard } from './index'
 import { park } from './demo/park'
 import { createRider } from './rider'
 import { createOllieReplay } from './demo/replay'
+import { inspectRig } from './demo/rigView'
 
 const mount: Mount = async ({ canvas, overlay, config, capture, frame, visualProfile }) => {
   await RAPIER.init()
@@ -43,6 +44,15 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame, visualPro
   lines.visible = false
   lines.renderOrder = 99
   view.scene.add(lines)
+  let inspector: ReturnType<typeof inspectRig> | undefined
+  let debug = false
+  function refreshDebug() {
+    inspector?.dispose()
+    const { root, skeleton } = view.skater
+    inspector = debug && skeleton ? inspectRig(overlay, camera, root, skeleton) : undefined
+    lines.visible = debug && !inspector
+    changed = true
+  }
 
   const p = state.position
   const target = new T.Vector3(),
@@ -75,6 +85,7 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame, visualPro
     camera.lookAt(target)
   }
   function recenter() {
+    inspector?.clear()
     input.clear()
     input.yaw = heading = 0
     input.pitch = 0.26
@@ -130,8 +141,9 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame, visualPro
     }
     elapsed += dt
     view.animate?.(capture ? 0 : elapsed)
-    view.skater.pose(state)
+    view.skater.pose(state, inspector?.targets)
     renderer.render(view.scene, camera)
+    inspector?.draw()
     frame(changed || lastPhase !== state.motion.phase || lastReplay !== replay.status)
     changed = false
     lastPhase = state.motion.phase
@@ -145,7 +157,7 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame, visualPro
       view = views.get(profile) ?? makeView(profile)
       views.set(profile, view)
       view.scene.add(lines)
-      changed = true
+      refreshDebug()
     },
     replayPreview: {
       label: 'Play ollie',
@@ -160,10 +172,13 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame, visualPro
       board.configure(c.skateboard)
     },
     debug(show) {
-      lines.visible = show
+      if (debug === show) return
+      debug = show
+      refreshDebug()
     },
     stats() {
       return {
+        ...inspector?.stats(),
         visualProfile: view.profile,
         colliders: world.colliders.len(),
         replay: replay.status,
@@ -179,6 +194,7 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame, visualPro
     reset,
     dispose() {
       cancelAnimationFrame(raf)
+      inspector?.dispose()
       input.dispose()
       overlay.replaceChildren()
       unobserve()
