@@ -26,7 +26,7 @@ import { Code, Verified, label, download, profile, repository, type Entry } from
 import './studio.css'
 
 type Props = { catalog: Entry[]; m: Entry; playground: boolean; code: boolean }
-type Stats = Record<string, number | string>
+type Stats = Record<string, number | string | boolean | null>
 function fields(m: Entry, config: Configuration, update: (v: Configuration) => void) {
   return (
     <div className="fields">
@@ -532,7 +532,7 @@ export default function Studio(props: Props) {
             <div className="stats">
               {Object.entries(stats).map(([key, v]) => (
                 <span key={key}>
-                  {key} {String(v).slice(0, 140)}
+                  {key} {String(v ?? '–').slice(0, 140)}
                 </span>
               ))}
             </div>

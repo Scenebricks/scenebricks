@@ -15,7 +15,7 @@ export interface Demo {
   setVisualProfile?(profile: VisualProfile): void
   dispose(): void
   debug?(visible: boolean): void
-  stats?(): Record<string, number | string | boolean>
+  stats?(): Record<string, number | string | boolean | null>
 }
 export interface Context {
   canvas: HTMLCanvasElement
