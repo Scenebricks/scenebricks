@@ -11,8 +11,8 @@ Try lowering **Brace strength** to zero and replaying. The angular drives switch
 From a reviewed checkout, preview and install both locked modules. Replace `../game` with the project directory.
 
 ```sh
-npm run om -- add active-ragdoll@0.1.0 --project ../game --dry-run
-npm run om -- add active-ragdoll@0.1.0 --project ../game
+npm run om -- add active-ragdoll@0.1.1 --project ../game --dry-run
+npm run om -- add active-ragdoll@0.1.1 --project ../game
 npm install --prefix ../game --ignore-scripts
 npm run om -- check --project ../game
 ```

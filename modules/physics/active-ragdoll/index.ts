@@ -130,7 +130,7 @@ export function createActiveRagdoll(
     state.elapsed = state.peakImpact = progress = 0
     state.handContact = false
     state.contactPoint.set(0, 0, 0)
-    physical = release(world, rider, sample.velocity, parameters.force)
+    physical = release(world, rider, sample.velocity, parameters.force, sample.motion.noseSlide)
     state.bodyCount = physical.count
     state.phase = 'brace'
   }

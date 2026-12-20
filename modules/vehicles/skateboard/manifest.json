@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "skateboard",
   "name": "Skateboard",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "category": "vehicles",
   "capability": "skateboard",
   "visualProfiles": ["3d-stylized", "3d-simple"],
@@ -30,6 +30,7 @@
     "board.dispose()",
     "createRider('simple' | 'stylized') from ./rider",
     "rider.pose(board.state, { frontHand?, rearHand? }?) with Three.js Vector3 targets in skater-local metres",
+    "state.motion.noseSlide is an optional external stance from −1 to +1 quarter turn, cleared on every board step",
     "createTwoBoneIK(upperMetres, lowerMetres) from ./twoBone returns solve(origin, target, poleDirection, jointOut, tipOut)",
     "rider.dispose()"
   ],

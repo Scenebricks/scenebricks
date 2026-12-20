@@ -13,6 +13,9 @@ const rest = {
   sweep: 0,
   heel: 0,
   nose: 0,
+  // Signed fraction of a quarter turn around the front kick. Set by an
+  // external support after stepping, never inherited by ordinary riding.
+  noseSlide: 0,
   tuck: 0,
   spread: 0,
   impact: 0,
@@ -69,6 +72,7 @@ export function createMotion(dt: number, duration: number, gravity: number) {
   }
 
   function step(board: Frame, stroke: number, contact: number, pop: boolean, touchdown: number) {
+    pose.noseSlide = 0
     if (stroke >= 0 && board.grounded) push(stroke, contact, board.speed)
     else {
       pose.planted = false
@@ -116,7 +120,7 @@ export function createMotion(dt: number, duration: number, gravity: number) {
   function release(popSpeed: number) {
     takeoff = popSpeed
     landing = Infinity
-    pose.nose = pose.tuck = pose.impact = 0
+    pose.nose = pose.noseSlide = pose.tuck = pose.impact = 0
     pose.phase = popSpeed > 0 ? 'pop' : 'float'
   }
   return { pose, step, reset, release }

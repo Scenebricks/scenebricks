@@ -53,11 +53,15 @@ function motor() {
 }
 
 /** Create the physical island only during a spill. World coordinates match the scene. */
-export function release(world: RAPIER.World, rider: Rider, velocity: Vector3, speed: number) {
+export function release(world: RAPIER.World, rider: Rider, velocity: Vector3, speed: number, slide = 0) {
   const root = rider.root
   root.updateMatrixWorld(true)
   const frame = root.quaternion.clone()
-  const forward = new Vector3(-0.18, 0, -1).normalize().applyQuaternion(frame)
+  // A sideways stance changes the starting pose, but the launch impulse
+  // stays along travel. Otherwise high force can reverse a balance fall.
+  const forward = slide
+    ? new Vector3(0, 0, -1).applyAxisAngle(axisY, slide * Math.PI * 0.5).applyQuaternion(frame)
+    : new Vector3(-0.18, 0, -1).normalize().applyQuaternion(frame)
   const right = new Vector3(1, 0, 0).applyQuaternion(frame)
   const initial = velocity.clone().clampLength(0, 8)
   const motorStep = motor()

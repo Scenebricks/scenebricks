@@ -160,9 +160,17 @@ export function createRider(profile: 'simple' | 'stylized' = 'simple') {
       const rear = s === 1
       const reach = rear ? m.reach : 0
       const heel = rear ? m.heel : 0
-      const slide = rear ? m.sweep : -0.052 * m.nose
-      foot.position.set(-0.014 - 0.236 * reach, 0.186 - 0.1115 * reach + heel, s * 0.223 + slide)
+      const stance = Math.abs(m.noseSlide)
+      const slide = rear ? m.sweep : -0.052 * m.nose * (1 - stance)
+      // Slide the front sole up over the curved kick. The back foot stays
+      // above the rear truck and controls how far the tail lifts.
+      foot.position.set(
+        -0.014 - 0.236 * reach,
+        0.186 - 0.1115 * reach + heel + (rear ? 0 : 0.021 * stance),
+        s * 0.223 + slide + (rear ? 0.021 : -0.14) * stance,
+      )
       foot.rotation.set(0, rear ? 1.38 - 1.34 * reach : 1.09 - 0.52 * m.weight, 0)
+      if (!rear && stance) foot.rotation.x = stance * 0.26
       if (rear) {
         // Cancel deck roll during contact and fade it back in over the first
         // 65 mm of lift. Even a slight carve can sink the toe at this point.
@@ -218,7 +226,7 @@ export function createRider(profile: 'simple' | 'stylized' = 'simple') {
       // The arms oppose the travelling leg, open on takeoff and settle after impact.
       const counter = m.weight * 0.19 + m.sweep * 0.78
       const wing = m.spread * (1.18 - s * (0.11 + m.nose * 0.31)) + Math.abs(lean) * 0.39 + low * 0.17
-      const angle = 0.26 + wing + s * lean * 0.22
+      const angle = 0.26 + wing + s * lean * 0.22 - s * Math.abs(m.noseSlide) * (m.nose + 0.206)
       dir.set(-0.18 - 0.44 * s * counter, -Math.cos(angle), s * Math.sin(angle) - s * counter)
       elbow.copy(shoulder).addScaledVector(dir.normalize(), 0.285)
       dir.set(
@@ -248,20 +256,21 @@ export function createRider(profile: 'simple' | 'stylized' = 'simple') {
     // Allow the legs to extend at pop and on descent. The torso remains
     // independent of the deck, with the gaze directed along the course.
     const low = m.bend
+    const stance = Math.abs(m.noseSlide)
     hips.position.set(
       0.042 + lean * 0.214 + 0.063 * low - 0.09 * m.weight,
       0.964 - low * 0.344,
-      -0.144 * m.weight - m.nose * 0.172,
+      T.MathUtils.lerp(-0.144 * m.weight - m.nose * 0.172, -0.277 + m.nose * 0.32, stance),
     )
     hips.rotation.set(
-      -0.08 - low * 0.12 - 0.31 * m.weight,
+      T.MathUtils.lerp(-0.08 - low * 0.12 - 0.31 * m.weight, -0.12 + m.nose * 0.56, stance),
       1.22 - 0.22 * low - 0.35 * m.weight,
       -lean * 0.32 + 0.38 * low + 0.025,
       'ZXY',
     )
     head.rotation.set(
       0.025 - low * 0.22 + 0.21 * m.weight,
-      -1.04 + 0.39 * low + m.weight * 0.31,
+      -1.04 + 0.39 * low + m.weight * 0.31 + 0.47 * m.noseSlide,
       lean * 0.1,
     )
     for (const leg of limbs) leg.plant(state)
@@ -274,13 +283,22 @@ export function createRider(profile: 'simple' | 'stylized' = 'simple') {
   const rest = { lean: 0, speed: 0, airTime: 0, motion: restMotion() }
   controls(rest)
   const rig = panda ? bindPanda(root, hips, head, deck, panda, limbs) : undefined
+  const contact = new T.Vector3()
   function pose(state: State, targets?: RiderTargets) {
     if (disposed) throw new Error('Rider disposed')
+    const turn = state.motion.noseSlide
     root.position.copy(state.position)
     root.quaternion
       .copy(pitch.setFromUnitVectors(up, state.normal))
-      .multiply(spin.setFromAxisAngle(up, -state.heading))
+      .multiply(spin.setFromAxisAngle(up, -state.heading - turn * Math.PI * 0.5))
     controls(state, targets)
+    if (turn) {
+      // Keep the underside of the curved kick on the support as the tail
+      // tilts. The simulation origin still follows the hanger plane.
+      contact.set(0, 0.1, -0.4).applyQuaternion(deck.quaternion)
+      contact.y -= 0.0335
+      root.position.addScaledVector(contact.applyQuaternion(root.quaternion), -Math.abs(turn))
+    }
     rig?.update(state)
   }
 
