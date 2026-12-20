@@ -76,11 +76,11 @@ export function addTrack(scene: T.Scene, rail: Rail, takeoffZ: number) {
   }
   bake()
 
-  // A single wide launch mark and two approach chevrons on the concrete.
+  // Leave room for a full charge between either chevron and the release mark.
   box(steel, x, 0.003, takeoffZ, 2.44, 0.004, 0.27)
   box(amber, x, 0.006, takeoffZ, 2.32, 0.004, 0.17)
   for (const side of [-1, 1]) {
-    for (const offset of [0.54, 1.02])
+    for (const offset of [2.2, 2.75])
       box(cream, x + side * 0.25, 0.003, takeoffZ + offset, 0.655, 0.005, 0.12, 0, -side * 0.61)
     for (const z of [start, end]) {
       box(orange, x + side * 0.63, 0.003, z, 0.545, 0.005, 0.086)
