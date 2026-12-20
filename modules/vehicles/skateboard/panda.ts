@@ -138,7 +138,7 @@ function hoodie(ink: Ink, hips: T.Group) {
   )
   p.line(milk, 0.008, [-0.06, 0.123, 0.229], [0, 0.119, 0.24], [0.071, 0.154, 0.23])
   p.box(gold, 0.157, 0.052, 0.157, 0.043, 0.051, 0.015, 0.004, 0, 0.49)
-  p.finish(hips, 'Breaker hoodie')
+  return p.finish(hips, 'Breaker hoodie')
 }
 
 function plume(ink: Ink, root: T.Group) {
@@ -185,7 +185,15 @@ function plume(ink: Ink, root: T.Group) {
     g.setIndex(indices)
     p.add(g, bands[stripe], 0, 0, 0, 0, 0, 0, 0.005)
   }
-  return p.finish(root, 'Ringtail')
+  return {
+    model: p.finish(root, 'Ringtail'),
+    path,
+    // Each separate paint band repeats its boundary ring.
+    along(vertex: number) {
+      const row = Math.floor(vertex / radial)
+      return (row - Math.floor(row / (divisions + 1))) / count
+    },
+  }
 }
 
 function board(ink: Ink, deck: T.Group) {
@@ -376,10 +384,11 @@ function highTops(ink: Ink, foot: T.Group, side: number) {
   shoe.scale.z = 1.09
   shoe.position.x = side > 0 ? -0.018 : -0.02
   shoe.position.z = side > 0 ? -0.024 : -0.039
+  return shoe
 }
 
 function parts(ink: Ink, root: T.Group, foot: T.Group, side: number) {
-  highTops(ink, foot, side)
+  const shoe = highTops(ink, foot, side)
   const p = new Part(ink)
   p.loft(blue, [
     [-0.21, 0.021],
@@ -411,11 +420,11 @@ function parts(ink: Ink, root: T.Group, foot: T.Group, side: number) {
   p.loft('#273554', [
     [-0.2, 0.077],
     [-0.16, 0.117],
-    [-0.093, 0.123, 0.123, 0, 0.012],
-    [-0.069, 0.116, 0.108, 0.009, -0.011],
-    [-0.045, 0.125, 0.122, -0.007, 0.014],
-    [-0.016, 0.116, 0.117, -0.005, 0.013],
-    [0.008, 0.106, 0.102, 0, -0.009],
+    [-0.093, 0.122, 0.119, 0, 0.008],
+    [-0.069, 0.116, 0.113, 0.003, -0.004],
+    [-0.045, 0.119, 0.117, -0.003, 0.007],
+    [-0.016, 0.114, 0.114, -0.003, 0.008],
+    [0.008, 0.106, 0.102, 0, -0.004],
     [0.014, 0.094, 0.098, -0.005],
     [0.025, 0.084],
   ])
@@ -468,14 +477,14 @@ function parts(ink: Ink, root: T.Group, foot: T.Group, side: number) {
     [-0.236, 0.024],
     [-0.218, 0.073],
     [-0.154, 0.122],
-    [-0.094, 0.125, 0.128, 0, 0.014],
-    [-0.055, 0.119, 0.118, 0.007, -0.006],
-    [-0.038, 0.12, 0.117, -0.003, 0.011],
+    [-0.094, 0.125, 0.127, 0, 0.008],
+    [-0.055, 0.12, 0.118, 0.003, -0.004],
+    [-0.038, 0.12, 0.117, -0.003, 0.006],
     [0.024, 0.119],
     [0.117, 0.121],
-    [0.147, 0.122],
-    [0.187, 0.114],
-    [0.215, 0.082],
+    [0.147, 0.119],
+    [0.187, 0.108],
+    [0.215, 0.073],
     [0.231, 0.026],
   ])
   p.dye(
@@ -515,12 +524,12 @@ function parts(ink: Ink, root: T.Group, foot: T.Group, side: number) {
   const upper = p.finish(root, 'Raglan')
   p.loft(sea, [
     [-0.215, 0.065],
-    [-0.163, 0.106],
+    [-0.163, 0.113],
     [-0.121, 0.114],
-    [-0.046, 0.12, 0.112, -0.003, 0.011],
-    [-0.016, 0.11, 0.108, 0.002, -0.012],
-    [0.021, 0.116, 0.119, -0.004, 0.016],
-    [0.044, 0.121, 0.122, 0, 0.01],
+    [-0.046, 0.116, 0.112, -0.003, 0.005],
+    [-0.016, 0.113, 0.112, 0.002, -0.004],
+    [0.021, 0.116, 0.116, -0.002, 0.009],
+    [0.044, 0.118, 0.119, 0, 0.006],
     [0.059, 0.117],
     [0.07, 0.105],
     [0.074, 0.093],
@@ -570,7 +579,7 @@ function parts(ink: Ink, root: T.Group, foot: T.Group, side: number) {
   }
   p.oval('#622727', -0.079, -0.019, -0.021 * side, 0.041, 0.056, 0.041, -side * 0.73, 0, 0, 12, 0.003)
   const glove = p.finish(root, 'Paw')
-  return { glove, kneePad, upper, lower, thigh, shin }
+  return { glove, kneePad, upper, lower, thigh, shin, shoe }
 }
 
 /** Optional original avatar. One material pair and one light ramp per rider. */
@@ -578,16 +587,26 @@ export function createPanda(root: T.Group, hips: T.Group, head: T.Group, deck: T
   const ink = makeInk()
   head.position.set(0, 0.673, -0.034)
   head.scale.setScalar(1.045)
-  const eyes = portrait(ink, head)
-  hoodie(ink, hips)
+  const { eyes, face } = portrait(ink, head)
+  const jersey = hoodie(ink, hips)
   board(ink, deck)
-  const tail = plume(ink, root)
+  const brush = plume(ink, root)
+  const tail = brush.model
   const socket = new T.Vector3()
   return {
+    jersey,
+    brush,
+    eyes,
+    face,
     limb(foot: T.Group, side: number) {
       return parts(ink, root, foot, side)
     },
-    pose({ lean, motion: m, speed, airTime }: ReturnType<typeof createSkateboard>['state']) {
+    pose({
+      lean,
+      motion: m,
+      speed,
+      airTime,
+    }: Pick<ReturnType<typeof createSkateboard>['state'], 'lean' | 'motion' | 'speed' | 'airTime'>) {
       // Secondary motion follows the same immutable sample as the feet.
       head.rotation.y += 0.322
       head.rotation.x += 0.137

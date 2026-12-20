@@ -1,5 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat'
-import { Scene } from 'three'
+import { Scene, Vector3 } from 'three'
 import { createSkateboard } from './index'
 import { createRider } from './rider'
 
@@ -11,9 +11,11 @@ const board = createSkateboard(world, { grip: 11 })
 const scene = new Scene() // Or use your existing lit scene.
 const rider = createRider('stylized')
 scene.add(rider.root)
+// Optional reach target in metres relative to rider.root. Omit it to resume arm swing.
+const reach = { frontHand: new Vector3(-0.35, 1.29, -0.42) }
 for (let frame = 0; frame < 120; frame++) {
   const state = board.advance(1 / 60, { push: frame < 80 ? 1 : 0, ollie: frame >= 80 && frame < 110 })
-  rider.pose(state) // Render after posing. Use state.motion to drive your own rig.
+  rider.pose(state, frame < 18 ? reach : undefined) // Render after posing.
   if (frame === 119) console.log(state.position, state.motion.phase)
 }
 rider.dispose()

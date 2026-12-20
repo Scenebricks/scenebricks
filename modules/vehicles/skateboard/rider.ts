@@ -2,8 +2,17 @@ import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import type { createSkateboard } from './index'
 import { createPanda } from './panda'
+import { createTwoBoneIK } from './twoBone'
+import { bindPanda } from './pandaRig'
+import { restMotion } from './motion'
 
 type State = ReturnType<typeof createSkateboard>['state']
+type Controls = Pick<State, 'lean' | 'motion' | 'speed' | 'airTime'>
+/** Optional reach points in metres, relative to the skater root, before heading and bank. */
+export interface RiderTargets {
+  frontHand?: T.Vector3
+  rearHand?: T.Vector3
+}
 const orange = '#ff5309',
   cream = '#fff7df',
   navy = '#15213a',
@@ -99,14 +108,17 @@ export function createRider(profile: 'simple' | 'stylized' = 'simple') {
   }
   const up = new T.Vector3(0, 1, 0),
     dir = new T.Vector3()
-  // Extend rounded pieces between posed joints without a skeleton asset.
+  const down = new T.Vector3(0, -1, 0)
+  const flip = new T.Quaternion(1, 0, 0, 0)
+  // The groups are construction frames for the panda and rigid pieces for Simple.
   function segment(color: string, width: number, depth: number, model?: T.Group) {
     const piece = model ?? box(root, color, 0, 0, 0, width, 0.34, depth, 0.069)
     return (from: T.Vector3, to: T.Vector3) => {
       dir.subVectors(to, from)
       piece.position.lerpVectors(from, to, 0.5)
       piece.scale.y = model ? dir.length() / 0.34 : (dir.length() + 0.066) / 0.34
-      piece.quaternion.setFromUnitVectors(up, dir.normalize())
+      // Neutral limbs hang down. Keep the swing singularity above the shoulder.
+      piece.quaternion.setFromUnitVectors(down, dir.normalize()).multiply(flip)
     }
   }
   const limbs = [-1, 1].map((s) => {
@@ -140,7 +152,10 @@ export function createRider(profile: 'simple' | 'stylized' = 'simple') {
     // Determine both foot targets before setting hip height. Neither leg can stretch
     // to compensate for the other when the deck rotates under the rider.
     const bone = 0.416
-    function plant(state: State) {
+    const legIK = createTwoBoneIK(bone, bone)
+    const armIK = createTwoBoneIK(0.285, 0.27)
+    const end = new T.Vector3()
+    function plant(state: Controls) {
       const { motion: m } = state
       const rear = s === 1
       const reach = rear ? m.reach : 0
@@ -155,6 +170,20 @@ export function createRider(profile: 'simple' | 'stylized' = 'simple') {
       } else if (rear) foot.rotateX(-1.36 * heel)
       ankle.copy(foot.position).applyQuaternion(deck.quaternion)
       hip.set(-s * 0.125, 0, 0).applyQuaternion(hips.quaternion)
+      // At the fastest push settings the returning leg can out-reach a
+      // stationary pelvis, even at ankle height. Follow it in the surface plane
+      // before solving both vertical limits. Keep the shoe's path untouched.
+      const dx = ankle.x - hip.x - hips.position.x
+      const dz = ankle.z - hip.z - hips.position.z
+      const horizontal = Math.hypot(dx, dz)
+      const dy = Math.max(0, Math.min(hips.position.y, 0.52) + hip.y - ankle.y)
+      const limit = Math.sqrt(Math.max(0, (2 * bone - 0.006) ** 2 - dy * dy))
+      if (horizontal > limit) {
+        hips.position.x += dx * (1 - limit / horizontal)
+        hips.position.z += dz * (1 - limit / horizontal)
+      }
+    }
+    function lowerPelvis() {
       hip.x += hips.position.x
       hip.z += hips.position.z
       const horizontalSq = (hip.x - ankle.x) ** 2 + (hip.z - ankle.z) ** 2
@@ -162,21 +191,15 @@ export function createRider(profile: 'simple' | 'stylized' = 'simple') {
       hips.position.y = Math.min(hips.position.y, ankle.y + maxHeight - hip.y)
     }
 
-    function bend(state: State, low: number) {
+    function bend(state: Controls, low: number, targets?: RiderTargets) {
       const { motion: m, lean } = state
       hip.y += hips.position.y
-      // Two equal links. Project the preferred knee direction onto the plane
-      // normal to the hip-ankle line to solve the bend without a rig dependency.
-      dir.subVectors(ankle, hip)
-      const radius = Math.sqrt(Math.max(0, bone * bone - dir.lengthSq() * 0.25))
-      dir.normalize()
       pole.set(-1, 0, s * 0.47 - m.weight * 0.82)
-      pole.addScaledVector(dir, -pole.dot(dir)).normalize()
-      knee.lerpVectors(hip, ankle, 0.5).addScaledVector(pole, radius)
+      legIK(hip, ankle, pole, knee, end)
       kneePad.position.copy(knee)
       kneePad.position.x -= 0.062
       thigh(hip, knee)
-      shin(knee, ankle)
+      shin(knee, end)
 
       shoulder
         .set(-s * 0.226, 0.383, 0)
@@ -194,22 +217,22 @@ export function createRider(profile: 'simple' | 'stylized' = 'simple') {
         s * Math.sin(angle - 0.13) - s * counter * 1.9,
       )
       glove.position.copy(elbow).addScaledVector(dir.normalize(), 0.27)
+      const target = s < 0 ? targets?.frontHand : targets?.rearHand
+      if (target) {
+        pole.set(0.36, -1, s * 0.72)
+        armIK(shoulder, target, pole, elbow, glove.position)
+      }
       upper(shoulder, elbow)
       lower(elbow, glove.position)
     }
-    return { plant, bend }
+    return { plant, lowerPelvis, bend, parts, foot, hip, knee, shoulder, elbow }
   })
   const pitch = new T.Quaternion(),
     spin = new T.Quaternion(),
     dirRotation = new T.Quaternion()
   let disposed = false
-  function pose(state: State) {
-    if (disposed) throw new Error('Rider disposed')
+  function controls(state: Controls, targets?: RiderTargets) {
     const { motion: m, lean } = state
-    root.position.copy(state.position)
-    root.quaternion
-      .copy(pitch.setFromUnitVectors(up, state.normal))
-      .multiply(spin.setFromAxisAngle(up, -state.heading))
     deck.rotation.set(m.nose, 0, -0.042 * lean)
     // Allow the legs to extend at pop and on descent. The torso remains
     // independent of the deck, with the gaze directed along the course.
@@ -231,8 +254,23 @@ export function createRider(profile: 'simple' | 'stylized' = 'simple') {
       lean * 0.1,
     )
     for (const leg of limbs) leg.plant(state)
-    for (const leg of limbs) leg.bend(state, low)
+    for (const leg of limbs) leg.lowerPelvis()
+    for (const leg of limbs) leg.bend(state, low, targets)
     panda?.pose(state)
+  }
+
+  // Always bind in the same local rest stance, even when switching looks in midair.
+  const rest = { lean: 0, speed: 0, airTime: 0, motion: restMotion() }
+  controls(rest)
+  const rig = panda ? bindPanda(root, hips, head, deck, panda, limbs) : undefined
+  function pose(state: State, targets?: RiderTargets) {
+    if (disposed) throw new Error('Rider disposed')
+    root.position.copy(state.position)
+    root.quaternion
+      .copy(pitch.setFromUnitVectors(up, state.normal))
+      .multiply(spin.setFromAxisAngle(up, -state.heading))
+    controls(state, targets)
+    rig?.update(state)
   }
 
   function dispose() {
@@ -245,7 +283,8 @@ export function createRider(profile: 'simple' | 'stylized' = 'simple') {
         if (!panda) node.material.dispose()
       }
     })
+    rig?.skeleton.dispose()
     panda?.dispose()
   }
-  return { root, pose, dispose }
+  return { root, pose, dispose, skeleton: rig?.skeleton }
 }

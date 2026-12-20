@@ -1,6 +1,6 @@
 import { beforeAll, expect, it } from 'vitest'
 import RAPIER from '@dimforge/rapier3d-compat'
-import { Box3, Mesh, MeshToonMaterial, Scene, Vector3 } from 'three'
+import { Mesh, MeshToonMaterial, Scene, SkinnedMesh, Vector3 } from 'three'
 import { createRider } from './rider'
 import { createSkateboard } from './index'
 import { portraitMeshes } from './portraitMeshes'
@@ -53,7 +53,7 @@ it('squints on a hard landing and restores open eyes on reset without carrying p
   const board = createSkateboard(world)
   const panda = createRider('stylized')
   try {
-    const eyes = panda.root.getObjectByName('Amber eyes')!
+    const eyes = panda.skeleton!.getBoneByName('eyes')!
     let smallest = 1
     for (let i = 0; i < 180; i++) {
       const state = board.advance(1 / 120, { ollie: i < 60 })
@@ -95,8 +95,19 @@ it('uses the same push and ollie targets on either visual profile and supports s
       panda.pose(state)
       phases.add(state.motion.phase)
       if (state.motion.planted) {
-        const sole = new Box3().setFromObject(panda.root.getObjectByName('Rear foot')!, true)
-        expect(sole.min.y).toBeCloseTo(0, 3)
+        // Inspect the actual sole after skinning. The control position alone
+        // would still pass if a boot were bound to the wrong joint.
+        panda.root.updateMatrixWorld(true)
+        const foot = panda.skeleton!.bones.findIndex((b) => b.name === 'foot_rear')
+        const skin = panda.root.getObjectByName('Panda') as SkinnedMesh
+        const { skinIndex, skinWeight } = skin.geometry.attributes
+        let bottom = Infinity
+        for (let i = 0; i < skinIndex.count; i++) {
+          if (skinIndex.getX(i) !== foot || skinWeight.getX(i) !== 1) continue
+          const y = skin.getVertexPosition(i, point).applyMatrix4(skin.matrixWorld).y
+          bottom = Math.min(y, bottom)
+        }
+        expect(bottom).toBeCloseTo(0, 5)
         samples++
       }
       for (const target of [
@@ -125,9 +136,120 @@ it('uses the same push and ollie targets on either visual profile and supports s
   }
 })
 
-it('batches the avatar and releases all geometry, materials and the toon ramp exactly once', () => {
+it('binds ink and cloth to a common skeleton with normalized blended weights', () => {
+  const rider = createRider('stylized')
+  try {
+    const skeleton = rider.skeleton!
+    const skins = rider.root.children.filter((m): m is SkinnedMesh => m instanceof SkinnedMesh)
+    expect(skins).toHaveLength(2)
+    expect(skeleton.bones).toHaveLength(25)
+    expect(new Set(skeleton.bones.map((b) => b.name)).size).toBe(skeleton.bones.length)
+    for (const skin of skins) {
+      expect(skin.skeleton).toBe(skeleton)
+      const { skinIndex, skinWeight, position } = skin.geometry.attributes
+      expect(skinIndex.count).toBe(position.count)
+      expect(skinWeight.count).toBe(position.count)
+      const blended = new Set<string>()
+      for (let i = 0; i < position.count; i++) {
+        let total = 0
+        for (let k = 0; k < 4; k++) {
+          const joint = skeleton.bones[skinIndex.getComponent(i, k)]
+          const w = skinWeight.getComponent(i, k)
+          if (!joint || !(w >= 0 && w <= 1)) throw Error('Invalid vertex influence')
+          if (w > 0.05 && w < 0.95) blended.add(joint.name)
+          total += w
+        }
+        if (Math.abs(total - 1) > 1e-6) throw Error('Unnormalized vertex')
+      }
+      for (const joint of [
+        'spine',
+        'forearm_rear',
+        'upperArm_front',
+        'shin_front',
+        'thigh_rear',
+        'tail_3',
+      ]) {
+        expect(blended.has(joint)).toBe(true)
+      }
+    }
+  } finally {
+    rider.dispose()
+  }
+})
+
+it('lets either paw reach a local point independently on a bank and resets without drift', () => {
+  const world = new RAPIER.World({ x: 0, y: -14, z: 0 })
+  const board = createSkateboard(world)
+  const rider = createRider('stylized')
+  const parent = new Scene()
+  parent.position.set(10, 3, -8)
+  parent.rotation.y = 1.24
+  parent.add(rider.root)
+  const local = (id: string) =>
+    rider.root.worldToLocal(rider.skeleton!.getBoneByName(id)!.getWorldPosition(new Vector3()))
+  try {
+    const state = board.state
+    state.position.set(2, 1, 4)
+    state.normal.set(0.15, 1, -0.35).normalize()
+    state.heading = -0.91
+    rider.pose(state)
+    const before = local('hand_front')
+    const other = local('hand_rear')
+    const shoulder = local('upperArm_front')
+    const target = shoulder.clone().add(new Vector3(-0.34, 0.16, -0.14))
+    const saved = target.clone()
+    rider.pose(state, { frontHand: target })
+    expect(local('hand_front').distanceTo(saved)).toBeLessThan(1e-7)
+    expect(local('hand_rear').distanceTo(other)).toBeLessThan(1e-7)
+    expect(target.equals(saved)).toBe(true)
+    const rearHand = local('upperArm_rear').add(new Vector3(0.17, 0.1, 0.37))
+    rider.pose(state, { frontHand: new Vector3(4, 4, 4), rearHand })
+    expect(local('hand_front').distanceTo(shoulder)).toBeCloseTo(0.555, 6)
+    expect(local('hand_rear').distanceTo(rearHand)).toBeLessThan(1e-7)
+    expect(() => rider.pose(state, { rearHand: new Vector3(NaN, 1, 2) })).toThrow(/finite/)
+    rider.pose(state)
+    expect(local('hand_front').distanceTo(before)).toBeLessThan(1e-7)
+    expect(local('hand_rear').distanceTo(other)).toBeLessThan(1e-7)
+  } finally {
+    rider.dispose()
+    board.dispose()
+    world.free()
+  }
+})
+
+it('keeps both legs within reach on the fastest repeated pushes', () => {
+  const world = new RAPIER.World({ x: 0, y: -14, z: 0 })
+  world.createCollider(RAPIER.ColliderDesc.cuboid(1000, 1, 1000).setTranslation(0, -1, 0))
+  world.step()
+  const board = createSkateboard(world, { pushSpeed: 12, pushImpulse: 4 })
+  const rider = createRider('stylized')
+  try {
+    let error = 0,
+      top = 0
+    const legs = ['shin_front', 'foot_front', 'shin_rear', 'foot_rear'].map((id) =>
+      rider.skeleton!.getBoneByName(id)!,
+    )
+    for (let i = 0; i < 540; i++) {
+      const state = board.advance(1 / 120, { push: 1, steer: i < 260 ? 0 : Math.sin(i * 0.05) })
+      rider.pose(state)
+      top = Math.max(top, state.speed)
+      for (const bone of legs) error = Math.max(error, Math.abs(bone.position.length() - 0.416))
+    }
+    expect(top).toBeGreaterThan(11.9)
+    expect(error).toBeLessThan(1e-7)
+  } finally {
+    rider.dispose()
+    board.dispose()
+    world.free()
+  }
+})
+
+it('batches the avatar and releases all geometry, materials, the palette and the toon ramp exactly once', () => {
   const scene = new Scene()
   const rider = createRider('stylized')
+  rider.skeleton!.computeBoneTexture()
+  let paletteDisposals = 0
+  rider.skeleton!.boneTexture!.addEventListener('dispose', () => paletteDisposals++)
   scene.add(rider.root)
   const materials = new Set()
   let draws = 0,
@@ -146,7 +268,7 @@ it('batches the avatar and releases all geometry, materials and the toon ramp ex
     if (mesh.material instanceof MeshToonMaterial)
       mesh.material.gradientMap!.addEventListener('dispose', () => rampDisposals++)
   })
-  expect(draws).toBeLessThanOrEqual(40)
+  expect(draws).toBe(4)
   expect(triangles).toBeLessThan(45_000)
   rider.dispose()
   rider.dispose()
@@ -154,4 +276,5 @@ it('batches the avatar and releases all geometry, materials and the toon ramp ex
   expect(geometryDisposals).toBe(draws)
   expect(materialDisposals).toBe(2)
   expect(rampDisposals).toBe(1)
+  expect(paletteDisposals).toBe(1)
 })

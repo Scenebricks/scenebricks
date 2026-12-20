@@ -6,7 +6,7 @@
   "category": "vehicles",
   "capability": "skateboard",
   "visualProfiles": ["3d-stylized", "3d-simple"],
-  "tags": ["skating", "rapier", "ollie", "ramps", "procedural animation"],
+  "tags": ["skating", "rapier", "ollie", "ramps", "procedural animation", "inverse kinematics", "skinning"],
   "description": "Push, carve and pop ollies. Switch between a red panda on the coast and a city skater mid-ride.",
   "author": "Open Mechanics Contributors",
   "contributors": [],
@@ -28,7 +28,8 @@
     "board.reset({ x, y, z, heading }?)",
     "board.dispose()",
     "createRider('simple' | 'stylized') from ./rider",
-    "rider.pose(board.state)",
+    "rider.pose(board.state, { frontHand?, rearHand? }?) with Three.js Vector3 targets in skater-local metres",
+    "createTwoBoneIK(upperMetres, lowerMetres) from ./twoBone returns solve(origin, target, poleDirection, jointOut, tipOut)",
     "rider.dispose()"
   ],
   "parameters": {
@@ -93,7 +94,9 @@
     "state.pushPhase",
     "state.airTime",
     "state.motion (phase, planted, weight, reach, sweep, heel, nose, tuck, spread, impact, bend)",
-    "rider.root (Three.js Group)"
+    "rider.root (Three.js Group)",
+    "rider.skeleton (Three.js Skeleton for Stylized, undefined for Simple)",
+    "solve returns true if reachable, otherwise writes the nearest reachable tip and returns false"
   ],
   "controls": {
     "Play ollie": "Watch the push, pop and landing at 0.6× speed. Move or drag to take over.",
@@ -102,13 +105,15 @@
     "S": "Brake",
     "Space": "Hold and release to ollie",
     "Shift": "Tuck",
-    "Drag": "Orbit camera"
+    "Drag": "Orbit camera",
+    "Debug": "In 3D Stylized, drag either paw ring or focus it and use the arrow keys. Release to return to the riding pose."
   },
   "limitations": [
     "Static skateable surfaces only. Ray probes approximate board clearance and can miss narrow or overhanging geometry.",
     "Street skating only. No grinds, full vert, tricks or ragdoll crashes. A blocked approach redirects the rider.",
     "The internal 120 Hz clock drops frame time above 250 ms.",
-    "The optional rider has fixed proportions. Foot contact is approximate on curves and uneven terrain."
+    "The optional rider has fixed proportions. Foot contact is approximate on curves and uneven terrain.",
+    "Hand targets respect arm length. They do not resolve body collisions, finger poses or grip orientation."
   ],
   "compatibility": "Three.js and Rapier with WebAssembly. The WebGL 2 demo opens in 3D Stylized. In your project createRider() defaults to Simple. Push and brake range from 0 to 1, steering from −1 to 1. Hold ollie or tuck as booleans.",
   "status": "experimental"

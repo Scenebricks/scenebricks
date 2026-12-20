@@ -19,6 +19,8 @@ const rest = {
   bend: 0,
 }
 
+export const restMotion = () => ({ ...rest })
+
 // The acceleration pulse and the foot plant share one contact window.
 export const plantStart = (duration: number, contact: number) => (duration - contact) * 0.39
 
@@ -33,7 +35,7 @@ interface Frame {
 }
 
 export function createMotion(dt: number, duration: number, gravity: number) {
-  const pose = { ...rest }
+  const pose = restMotion()
   let distance = 0
   let takeoff = 0
   let landing = Infinity

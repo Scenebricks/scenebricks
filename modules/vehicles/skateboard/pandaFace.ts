@@ -152,7 +152,7 @@ function markings(p: Part, crown: T.BufferGeometry) {
 export function portrait(ink: Ink, head: T.Group) {
   const p = new Part(ink)
   markings(p, sculpt(p))
-  p.finish(head, 'Red panda', 0.52)
+  const face = p.finish(head, 'Red panda', 0.52)
   for (const s of [-1, 1]) {
     const yaw = -s * 0.49
     p.oval('#241118', s * 0.108, 0, -0.252, 0.055, 0.068, 0.024, s * 0.04, yaw, 0, 18, 0.003)
@@ -166,5 +166,5 @@ export function portrait(ink: Ink, head: T.Group) {
   }
   const eyes = p.finish(head, 'Amber eyes', 0.08)
   eyes.position.y = -0.042
-  return eyes
+  return { eyes, face }
 }
