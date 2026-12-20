@@ -10,6 +10,22 @@ Try a three-trick combo on **Easy** with **Auto catch** on.
 
 Open **Tricks** at the start to launch the approach with an opening move from the grid. This choice applies to the first landing only. **Play grind** demonstrates the preset with corrective steering at 0.85× speed. Steer or jump to take over.
 
+## Flip in, switch and flip out
+
+Use **F**, the west face button (**□ / X**) or **Flip**. Choose the direction at the instant you press. You can let go before taking off.
+
+| Direction with Flip | Board movement |
+| --- | --- |
+| Center | Kickflip, one full roll off the front toe |
+| ← | Heelflip, one full roll the other way |
+| → | Shove-it, a 180° spin under the rider |
+
+1. Start **Side entry**. Tap **F** while rolling in. With the default preset the kickflip ends in a Noseslide. On a phone, **Tricks → Kickflip** starts a straight approach with the flip already selected.
+2. On the bar, press **← + F** and release. Then choose **↗ + G**, release and tap **Space**. The deck does a heelflip on its way to a Boardslide.
+3. Press **→ + F**, release, then press **E** for a shove-it out. On touch, aim the stick right, tap **Flip**, center it and tap **Exit**. Hold a direction again at Exit to control the landing side.
+
+Flip selects the air trick. Grind selects contact. Each can be queued separately, and the latest flip choice before takeoff wins. You can also flick during the first 200 ms after popping if the board has enough flight time left. One flip is allowed per pop. With **Auto catch** disabled, use Grind to request the landing. A flip alone cannot attach you to a rail.
+
 ## Coming in from the side
 
 Choose **Side entry** to roll in from the left at 40° and ollie. At default settings, the board curves onto the rail. **Rail assist** appears as the board lines up. You take over on contact. Try it again with **Rail magnet** at zero to see the same line miss by about 44 cm.
@@ -24,6 +40,7 @@ When skating freely, approach at speed, ollie toward the bar and tap **Grind** a
 | --- | --- | --- | --- |
 | Direction | Arrows or WASD | D-pad or left stick | Stick |
 | Grind | G | △ or Y | Grind |
+| Flip | F | □ or X | Flip |
 | Hop along the rail | Space | × or A | Ollie |
 | Jump off | E | ○ or B | Exit |
 
@@ -72,11 +89,11 @@ Changing skateboard speed, impulse or ollie height changes the timing. Reset def
 
 ## Skate Pack
 
-Install Rail Grinding 0.5.0 to get the optional pack, Skateboard 0.1.2 and Active Ragdoll 0.1.1 together. Replace `../game` with the path to the host project. Keep all three modules on one Git revision.
+Install Rail Grinding 0.6.0 to get the optional pack, Skateboard 0.1.3 and Active Ragdoll 0.1.1 together. Replace `../game` with the path to the host project. Keep all three modules on one Git revision.
 
 ```sh
-npm run om -- add rail-grind@0.5.0 --project ../game --dry-run
-npm run om -- add rail-grind@0.5.0 --project ../game
+npm run om -- add rail-grind@0.6.0 --project ../game --dry-run
+npm run om -- add rail-grind@0.6.0 --project ../game
 npm install --prefix ../game --ignore-scripts
 npm run om -- check --project ../game
 ```
@@ -107,7 +124,9 @@ Pass plain inputs to the pack. It needs no DOM or React.
 
 - Send `grind: true` with `grindX` and `grindZ` in [−1, 1]. Right is positive X and up is negative Z. The axes default to `steer` and zero respectively. Both magnitudes below 0.35 select 50-50. For a right-facing Boardslide send `{ grind: true, grindX: 1, grindZ: -1 }`.
 - Keep `steer` separate for balance. Holding Grind to queue a trick suppresses steering and braking while you choose. On landing, the controller gives you up to 220 ms to release the selection direction. Countersteering works immediately.
-- Send `ollie: true` while charging, then release it to hop. Send `exitRail: true` to jump off on press, using `steer` for the exit side. The shared bindings are opt-in through `createInput(canvas, { grind: ['KeyG'], exitRail: ['KeyE'] })`. Map the sampled `jump` to `ollie` and forward `grind`, `grindX`, `grindZ` and `exitRail`.
+- Send `ollie: true` while charging, then release it to hop. Send `exitRail: true` to jump off on press, using `steer` for the exit side. The shared bindings are opt-in through `createInput(canvas, { grind: ['KeyG'], exitRail: ['KeyE'], flip: ['KeyF'] })`. Map the sampled `jump` to `ollie` and forward `grind`, `grindX`, `grindZ` and `exitRail`.
+- Import `flipFor` from Skateboard and send `flip: input.flip ? flipFor(input.flipX) : undefined`. A host can also send a named action such as `{ flip: 'Shove-it', exitRail: true }` on one frame. Use `pack.board.state.air` for the air trick and its landing count. The pack's `state.combo` still counts rail catches.
+- A predicted rail crossing shortens the remaining animation time. A credit requires actual contact after the board completes the spin. Unexpected early impacts can cut a flip short. See [the motion and camera contracts](skateboard.md#flips-and-follow-camera) for custom riders.
 
 ## Supply existing controllers
 

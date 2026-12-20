@@ -9,16 +9,28 @@ The owner’s existing local project contains both a Rust / Bevy / Rapier contro
 ## Behavior to retain
 
 * A 120 Hz physics clock, gravity of 14 m/s² and speed-sensitive steering. Short taps release quickly. The stance tightens the turn in a crouch.
-* A push every 0.48 s, adding up to 2.48 m/s. Auto-pushing stops at 8.25 m/s and resumes below 7.30 m/s. Holding the brake adds 10 m/s² deceleration.
+* A push every 0.48 s, adding up to 2.48 m/s. At the current defaults, auto-pushing stops at 9 m/s and resumes below 8 m/s. Keep pushing to accelerate through turns and tucks. Cornering grip defaults to 13.8 m/s². Holding the brake adds 10 m/s² deceleration.
 * Hold to load an ollie, release to pop. Charge saturates at 0.46 s, raising takeoff from 3.10 to 5.32 m/s. Momentum carries the board up a bank and off its lip.
 
 These numbers are game tuning. They have no experimental or engineering validation.
 
 ## Using the module
 
-Call `createSkateboard(world)` after stepping a Rapier world containing static, non-sensor terrain. See [the standalone example](../modules/vehicles/skateboard/example.ts). The ground probe expects continuous banks with an upward normal component of at least 0.55. Narrow obstacles, moving surfaces and overhead obstructions are outside its scope. The browser demo includes a jump ramp, two funboxes and curved banks. The street subset omits scoring, slides, grinds, grabs, flips and the vert controls from the reference.
+Call `createSkateboard(world)` after stepping a Rapier world containing static, non-sensor terrain. See [the standalone example](../modules/vehicles/skateboard/example.ts). The ground probe expects continuous banks with an upward normal component of at least 0.55. Narrow obstacles, moving surfaces and overhead obstructions are outside its scope. The browser demo includes a jump ramp, two funboxes and curved banks. The street subset omits scoring, grinds, grabs and full vert controls.
 
 Advance with seconds and analog `push` and `brake` in [0, 1], `steer` in [−1, 1], plus `tuck` and `ollie` booleans. Use positive steering for right turns, starting toward −Z. Heading is clockwise in radians. `state.position` is the contact point in metres. Copy it each frame rather than mutating state. Align the board's up vector to `state.normal`. `state.lean`, `state.pushPhase`, `state.charge` and `state.airTime` drive animation. The controller never advances or frees the host world.
+
+## Flips and follow camera
+
+Tap **F** or **Flip** before releasing an ollie. Center chooses Kickflip, left Heelflip and right Shove-it. The west face button (**□ / X**) works with the D-pad or left stick. Use **Play ollie** and tap Flip during the approach to study the motion at 0.6× speed.
+
+Pass `flip: 'Kickflip'`, `'Heelflip'` or `'Shove-it'` once on press. The [aerial controller](../modules/vehicles/skateboard/aerial.ts) stores the choice through the load and consumes it on pop. During flight a first selection is accepted for up to 200 ms with at least 220 ms left on the trick clock. It ignores further presses until landing. The clock allows at most 590 ms to complete the trick. The deck rotates independently of both boots. The pop and landing trajectories are unchanged.
+
+- Read `state.air.queued`, `active`, `landed` and `count` for the current session. The last landed trick clears on the next pop. Count increments on support contact after the spin finishes. Reset clears the count.
+- Sample `motion.aerial` and `motion.aerialProgress` (0–1) on the board's clock. A landed shove-it toggles `motion.deckReversed`. Apply that half turn locally to the deck after the animated spin to keep asymmetric artwork facing the correct end.
+- For external supports, use `board.air.select(name)` to queue a flick while the board clock is paused. Use `board.releaseSupport(true)` to launch, `board.air.anticipate(secondsToContact)` to shorten the animation for a raised landing and `board.air.land()` once the host confirms contact. [Rail Grinding](rail-grind.md#flip-in-switch-and-flip-out) handles this automatically.
+- Import `createSkateChase` from [./chase](../modules/vehicles/skateboard/chase.ts). Call `chase.follow(seconds, state, orbit)` each render to get a right-positive heading in radians. Subtract `orbit.yaw` when positioning the camera. The optional mutable orbit uses `yaw`, `pitch` and `looking`. Active dragging and stationary views hold their angle. After 750 ms without camera input while moving, yaw eases toward center. For independent orbit control omit this argument. Call `chase.reset()` on respawn.
+- The camera follows horizontal velocity. It holds through a stall, waits for sustained reverse travel above 0.55 m/s for 80 ms and then turns at up to 7 rad/s. On the next push while coasting backward on level ground, a 275 ms sliding turn lets the skater face forward again. Custom rigs can subtract `motion.revert` from `state.heading` for the same transition.
 
 ## Rider animation
 
@@ -95,7 +107,7 @@ An AI coding assistant reviewed stills sampled locally from seven synthetic Mini
 * **Landing.** The wheels meet the surface around 1.4 s. The knees keep bending briefly, then the arms settle as the rider stands up. The simulated impact reaches its peak after contact.
 * **Other studies.** The heelflip shows a longer outward leg extension than the kickflip. The grab folds the torso toward the deck with one hand low and the opposite arm high. The rail clip starts already balanced with small corrections at the knees and shoulders. These four tricks remain outside this test.
 
-For a rig with independently licensed clips, orient its parent from the board normal and heading. Keep the feet relative to the deck. Sample the push clip at `pushPhase`, blend the riding pose by `lean` and `crouch`, and use `charge` to anticipate an ollie. Detect takeoff and touchdown from changes in `grounded`. Compare the velocity just before contact to vary landing compression. Reset the prior contact state when resetting the board. The street controller does not signal a fall or trick sequence.
+For a rig with independently licensed clips, orient its parent from the board normal and heading. Keep the feet relative to the stance so that only the deck spins. Sample the push clip at `pushPhase`, blend the riding pose by `lean` and `crouch`, and use `charge` to anticipate an ollie. Detect takeoff and touchdown from changes in `grounded`. Compare the velocity just before contact to vary landing compression. Reset the prior contact state when resetting the board. Active Ragdoll handles falls separately.
 
 The private reference project can rebuild its authored poses without motion transfer using its Blender builder's `--authored` option. A rebuild rewrites files, so use an isolated copy. Excluding transferred motion still leaves the authorship and distribution of each rig, mesh, clip and texture to review.
 

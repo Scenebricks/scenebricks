@@ -31,9 +31,9 @@ In **Playground**, click **Play route** to watch real simulated input traverse t
 | [swimming](modules/movement/swimming) | Water volumes, surface damping and diving | Dive and use the exit ramp |
 | [stylized-water](modules/water/stylized-water) | Three.js TSL waves and foam | Change the shore color, toggle low detail |
 | [realistic-water](modules/water/realistic-water) | Fresnel shading, planar reflections and refraction | Orbit past the sun and vary roughness |
-| [skateboard](modules/vehicles/skateboard) | Push, turn, brake, crouch and ollie | Hold W to push, charge and release Space |
+| [skateboard](modules/vehicles/skateboard) | Carve, ollie and flip with a camera that follows rollbacks | Hold W, load Space, tap F and release Space |
 | [active-ragdoll](modules/physics/active-ragdoll) | Brace for impact, fall and remount the board | Choose **Play fall** or press Space while riding |
-| [rail-grind](modules/vehicles/rail-grind) | Link six tricks with adjustable rail magnet and balance | Try **Side entry**, then queue a Boardslide with ↗ + G and tap Space to switch |
+| [rail-grind](modules/vehicles/rail-grind) | Link six grinds and slides with three air tricks, rail magnet and balance | Try **Tricks → Kickflip**, then ← + F followed by E to heelflip out |
 
 The two water surfaces render visual effects. They do not simulate fluids. Swimming samples volumes independently. The [skateboard adaptation](docs/skateboard.md) preserves selected street behavior from a local prototype using original source and procedural assets.
 
