@@ -246,6 +246,44 @@ test('Ridiculous hides balance during play and 50-50 restores a horizontal meter
 
 test.describe('grinding on a phone', () => {
   test.use({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } })
+  test('Side entry curves onto the bar with the magnet and misses when the slider is zero', async ({
+    page,
+  }) => {
+    await page.clock.install()
+    const { demo, stats, errors } = await openGrind(page)
+    const side = demo.getByRole('button', { name: 'Side entry', exact: true })
+    const magnet = page.getByRole('slider', { name: 'Rail magnet' })
+    await expect(magnet).toHaveValue('0.8')
+    const frames = await pauseGame(page)
+    await side.tap()
+    await frames(21)
+    const air = await stats()
+    expect(air).toMatchObject({ phase: 'ride', targetRailId: 'pier', railId: null, grounded: false })
+    expect(air.x).toBeLessThan(-0.3)
+    await expect(demo.getByText('Rail assist', { exact: true })).toBeVisible()
+    await frames(8)
+    expect(await stats()).toMatchObject({
+      phase: 'grind',
+      targetRailId: null,
+      railId: 'pier',
+      x: 0,
+      replay: 'idle',
+    })
+    await page.getByLabel('Reset simulation').tap()
+    await frames(2)
+    await magnet.press('Home')
+    await expect(magnet).toHaveValue('0')
+    await side.tap()
+    await frames(36)
+    expect(await stats()).toMatchObject({
+      phase: 'ride',
+      combo: 0,
+      grounded: true,
+      targetRailId: null,
+      railId: null,
+    })
+    expect(errors).toEqual([])
+  })
   test('a short Ollie catches the same rail again and Exit jumps off on touch', async ({ page }) => {
     await page.clock.install()
     const { demo, play, stats, initial, errors } = await openGrind(page)

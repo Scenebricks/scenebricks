@@ -10,6 +10,10 @@ export const bar: Rail = {
 }
 export const takeoff = 13.05
 const spawn = { x: 0, y: 0, z: 17.5 }
+// At the default push speed the same ollie descends 44 cm left of the
+// bar. Only the controller's rail assist can bring this line into contact.
+const sideSpawn = { x: -4.95, y: 0, z: 15.1, heading: (40 * Math.PI) / 180 }
+export type Approach = 'straight' | 'side'
 const dt = 1 / 120
 
 /** Drive ordinary inputs. A change to speed, friction or balance can change the outcome. */
@@ -23,8 +27,8 @@ export function createGrindReplay(
   let tick = 0,
     remainder = 0,
     stopped = 0
-  function reset() {
-    grind.reset(spawn)
+  function reset(entry: Approach = 'straight') {
+    grind.reset(entry === 'side' ? sideSpawn : spawn)
     status = 'idle'
     approachOnly = false
     pendingChoice = undefined
@@ -60,9 +64,9 @@ export function createGrindReplay(
   }
   return {
     reset,
-    start(practice = false, choice?: Direction) {
-      reset()
-      approachOnly = practice
+    start(practice?: Approach, choice?: Direction) {
+      reset(practice)
+      approachOnly = practice !== undefined
       pendingChoice = choice
       status = 'running'
     },

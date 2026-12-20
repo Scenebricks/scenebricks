@@ -35,6 +35,8 @@ export function grindCamera(
   }
   function follow(dt: number, preview: number | undefined, capture: boolean) {
     const small = compact.matches && camera.aspect < 1.5
+    // Start behind the chosen approach. Smooth only turns made during the run.
+    if (init) heading = board.heading
     const delta = board.heading - heading
     heading += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-dt * 9))
     const blend = init ? 1 : 1 - Math.exp(-dt * 4.5)

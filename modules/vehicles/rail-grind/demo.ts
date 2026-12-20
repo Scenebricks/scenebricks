@@ -57,10 +57,10 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
     : undefined
   const hud = capture
     ? undefined
-    : grindHud(overlay, (choice) => {
+    : grindHud(overlay, (approach, choice) => {
         recenter()
         canvas.focus({ preventScroll: true })
-        replay.start(true, choice)
+        replay.start(approach, choice)
       })
   const view = grindCamera(camera, world, input, board.state, state, fall.state)
   let skeleton: T.SkeletonHelper | undefined
@@ -103,6 +103,7 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
     const phase = state.phase,
       fallPhase = fall.state.phase,
       preview = replay.status,
+      target = state.targetRailId,
       armed = state.armed,
       queued = state.queued,
       ready = state.hopReady
@@ -118,6 +119,7 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
         phase !== state.phase ||
         fallPhase !== fall.state.phase ||
         preview !== replay.status ||
+        target !== state.targetRailId ||
         armed !== state.armed ||
         queued !== state.queued ||
         ready !== state.hopReady,
@@ -162,6 +164,7 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
         phase: state.phase,
         replay: replay.status,
         railId: state.railId,
+        targetRailId: state.targetRailId,
         trick: state.trick,
         noseSide: state.noseSide,
         autoCatch: state.autoCatch,

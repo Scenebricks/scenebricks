@@ -1,11 +1,15 @@
 import type { createSkateboard } from '../../skateboard'
 import type { GrindState } from '../index'
 import { liftSign, trickFor, moves, type Direction, type Stance } from '../tricks'
-import { takeoff } from './replay'
+import { takeoff, type Approach } from './replay'
 
 /** Keep the central drag surface, the stick and the trick button unobstructed. */
-export function grindHud(overlay: HTMLElement, practice: (choice?: Direction) => void) {
+export function grindHud(
+  overlay: HTMLElement,
+  practice: (approach: Approach, choice?: Direction) => void,
+) {
   const touch = matchMedia('(any-pointer: coarse)')
+  const compact = matchMedia('(max-width: 420px)')
   const exit = overlay.querySelector<HTMLButtonElement>('[data-action="exitRail"]')
   const tuck = overlay.querySelector<HTMLButtonElement>('[data-action="sprint"]')
   const panel = document.createElement('div')
@@ -25,9 +29,16 @@ export function grindHud(overlay: HTMLElement, practice: (choice?: Direction) =>
   ride.textContent = 'Ride rail'
   ride.title = 'Automatic approach and ollie. Choose a trick in the air and balance when you land.'
   ride.style.cssText = `
-    min-height:44px;background:#80f3d6;border:none;border-radius:8px;pointer-events:auto;
-    padding:0 14px;color:#072e31;font:700 13px system-ui`
-  ride.onclick = () => practice()
+    min-width:44px;min-height:44px;background:#80f3d6;border:none;border-radius:8px;pointer-events:auto;
+    padding:0 clamp(8px,3vw,14px);color:#072e31;font:700 13px system-ui`
+  ride.onclick = () => practice('straight')
+  const side = document.createElement('button')
+  side.type = 'button'
+  side.textContent = 'Side entry'
+  side.title = 'Ollie in from the left. Use rail assist to land on the bar.'
+  side.style.cssText =
+    ride.style.cssText + ';background:#153e44;color:#85ffda;border:1px solid #80f3d67a'
+  side.onclick = () => practice('side')
   const guide = document.createElement('button')
   guide.type = 'button'
   guide.textContent = 'Tricks'
@@ -69,11 +80,11 @@ export function grindHud(overlay: HTMLElement, practice: (choice?: Direction) =>
     button.append(icon, trick)
     button.onclick = () => {
       expand(false)
-      practice(choice)
+      practice('straight', choice)
     }
     grid.append(button)
   }
-  row.append(ride, guide, title, value)
+  row.append(ride, side, guide, title, value)
   panel.append(row)
   panel.append(menu)
   const hint = document.createElement('div')
@@ -196,7 +207,8 @@ export function grindHud(overlay: HTMLElement, practice: (choice?: Direction) =>
       state.phase === 'ride' &&
       z > 16 &&
       Math.abs(board.position.x) < 0.7
-    guide.hidden = ride.hidden = !offer
+    guide.hidden = side.hidden = ride.hidden = !offer
+    title.hidden = offer && compact.matches
     if (!offer && !menu.hidden) expand(false)
     const chain = state.combo > 1 ? state.combo + '×  ' : ''
     const distance = state.comboDistance.toFixed(2) + ' m'
@@ -225,6 +237,8 @@ export function grindHud(overlay: HTMLElement, practice: (choice?: Direction) =>
       else help()
     } else if (state.phase === 'bail') {
       show(state.exit === 'balance' ? 'Lost balance' : state.exit === 'stall' ? 'Stalled' : 'Bail')
+    } else if (state.targetRailId) {
+      show(name(state), 'Rail assist')
     } else if (state.armed) {
       show(name(state), 'Ready')
     } else if (!board.grounded && !state.exit && (practicing || !state.autoCatch)) {
