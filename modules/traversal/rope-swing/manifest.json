@@ -18,6 +18,7 @@
     "@dimforge/rapier3d-compat": "^0.21.0"
   },
   "runtime": true,
+  "visualProfiles": ["3d-simple"],
   "backends": ["webgl2"],
   "devices": ["desktop", "mobile"],
   "inputs": ["keyboard", "mouse", "gamepad", "touch"],

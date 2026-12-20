@@ -29,10 +29,25 @@ Use [the sample manifest](../templates/module/manifest.json) as a minimal starti
 | `dependencies`, `peers` | Map module IDs and reviewed npm package names, respectively, to semver ranges. Use empty objects if none. The initial peer allowlist includes `three` and `@dimforge/rapier3d-compat`. |
 | `conflicts`, `runtime` | List incompatible IDs in the optional conflicts array. Set runtime to true only for modules needing `packages/core`. Name a conflict explicitly when two implementations require exclusive control. |
 | `backends`, `devices`, `inputs` | Declare the demo's actual target renderer backends, devices and controls. Distinguish fallback support from measured browser evidence. |
+| `visualProfiles` | Optional ordered list of distinct visual styles available in the live demo. The first entry is the default preview. |
 | `api`, `lifecycle` | List typed public calls and detail setup, update order, reset, disposal and ownership. Document the coordinate frame and time base. |
 | `parameters` | Use the same names and defaults as the implementation. Parameter keys begin with a letter and contain letters, digits and underscores. |
 | `events`, `outputs`, `controls` | Document emitted event names and outputs as arrays. Map control labels to instructions. Empty collections are valid where inapplicable. |
 | `compatibility`, `limitations`, `status` | Include version or hardware caveats, performance cost and unsupported cases. Allowed maturity values are `experimental`, `beta` and `stable`. Maintainers decide promotion. |
+
+### Visual styles
+
+Use `"visualProfiles": ["3d-stylized", "3d-simple"]` when a demo opens in a stylized scene and also offers a simplified view. Each entry must correspond to an implemented preview. A single style needs just one entry. Omit the field when the demo has no declared style. Explore lists only styles present in the catalog and matches any entry in a module's list. Modules without this field remain discoverable when the style filter is clear.
+
+| ID | Label | What the preview shows |
+| --- | --- | --- |
+| `2d` | 2D | A flat presentation using sprites, layers or planar artwork. |
+| `3d-simple` | 3D Simple | Simplified geometry and a scene designed to make the behavior easy to see. |
+| `3d-stylized` | 3D Stylized | A distinctive art direction carried through the shapes, palette and setting. |
+| `realism-1` | Realism 1 | Natural-looking material or lighting cues on the subject, with simplified surrounding geometry. Realistic Water demonstrates this through surface ripples, reflections and refraction. |
+| `realism-2` | Realism 2 | Detailed naturalistic forms, materials and lighting across both the subject and its environment. |
+
+These labels describe appearance. A change of character rig, animation clip, camera, shader backend or mesh resolution can preserve the same visual style. Document animation methods such as procedural posing, inverse kinematics or clip blending in the API and example. Keep visual choices separate from simulation parameters and dependency resolution. Measure performance independently on the target device. Neither realism label implies physical accuracy, hardware requirements or an FPS target.
 
 ### Parameter variants
 

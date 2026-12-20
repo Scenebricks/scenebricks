@@ -159,6 +159,16 @@
     "runtime": {
       "type": "boolean"
     },
+    "visualProfiles": {
+      "description": "Available visual styles for this demo, with the default preview first.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5,
+      "uniqueItems": true,
+      "items": {
+        "enum": ["2d", "3d-simple", "3d-stylized", "realism-1", "realism-2"]
+      }
+    },
     "backends": {
       "type": "array",
       "items": {

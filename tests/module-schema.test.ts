@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { defaults, validateParameters, validatePreset } from '../packages/module-schema/config'
 import { resolveModules, validateManifest, validateSlug } from '../packages/module-schema/validate'
+import { visualProfileLabels } from '../packages/module-schema/types'
 import template from '../templates/module/manifest.json'
 
 const base = validateManifest(template)
@@ -8,6 +9,32 @@ const dependent = validateManifest({ ...base, id: 'orbiter', dependencies: { 'sa
 const pair = [base, dependent]
 
 describe('module contract', () => {
+  it('accepts the five visual profiles in preview order and leaves older manifests unclassified', () => {
+    expect(base.visualProfiles).toBeUndefined()
+    const profiles = ['3d-stylized', '3d-simple', '2d', 'realism-2', 'realism-1']
+    const variants = validateManifest({ ...base, visualProfiles: profiles })
+    expect(variants.visualProfiles).toEqual(profiles)
+    expect(variants.visualProfiles?.map((id) => visualProfileLabels[id])).toEqual([
+      '3D Stylized',
+      '3D Simple',
+      '2D',
+      'Realism 2',
+      'Realism 1',
+    ])
+    const single = validateManifest({ ...base, visualProfiles: ['3d-simple'] })
+    expect(single.visualProfiles).toEqual(['3d-simple'])
+    expect(defaults(single)).toEqual(defaults(base))
+    expect(() => validateParameters(single, { visualProfiles: '3d-simple' })).toThrow(
+      /Unknown parameter/,
+    )
+  })
+
+  it('rejects empty, duplicate and unsupported visual profile declarations', () => {
+    for (const visualProfiles of [[], ['2d', '2d'], ['4d'], ['3d-simple', '3D Stylized'], '2d', null]) {
+      expect(() => validateManifest({ ...base, visualProfiles })).toThrow(/visualProfiles/)
+    }
+  })
+
   it('reserves the shared demo routes and checks public attribution syntax', () => {
     for (const id of ['hero', 'playground']) expect(() => validateManifest({ ...base, id })).toThrow()
     expect(() => validateManifest({ ...base, author: 'user@example.org' })).toThrow()

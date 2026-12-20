@@ -15,6 +15,7 @@ import {
   Box,
 } from 'lucide-react'
 import { Category, label, Verified, type Entry } from './common'
+import { visualProfileLabels } from '../../packages/module-schema/types'
 
 // A curated order is optional. New entries are surfaced without updating this list.
 const highlights = ['third-person', 'realistic-water', 'skateboard', 'rope-swing']
@@ -125,9 +126,18 @@ function Card({ m }: { m: Entry }) {
     </a>
   )
 }
-const empty = { backends: '', devices: '', inputs: '', tags: '', runtime: '', verification: '' }
+const empty = {
+  visualProfiles: '',
+  backends: '',
+  devices: '',
+  inputs: '',
+  tags: '',
+  runtime: '',
+  verification: '',
+}
 type Filters = typeof empty
 const names = {
+  visualProfiles: 'Visual style',
   backends: 'Backend',
   devices: 'Device',
   inputs: 'Input',
@@ -147,11 +157,20 @@ export function Explore({ catalog }: { catalog: Entry[] }) {
     (a, b) => (order.indexOf(a.id) + 1 || 99) - (order.indexOf(b.id) + 1 || 99),
   )
   function choices(m: Entry, k: keyof Filters): string[] {
+    if (k === 'visualProfiles') return m.visualProfiles ?? []
     if (k === 'runtime') return [m.runtime ? 'shared-runtime' : 'standalone']
     if (k === 'verification') return [m.verification]
     return m[k]
   }
-  const keys = Object.keys(empty) as (keyof Filters)[]
+  function filterOptions(k: keyof Filters): [string, string][] {
+    const available = new Set(entries.flatMap((m) => choices(m, k)))
+    if (k === 'visualProfiles')
+      return Object.entries(visualProfileLabels).filter(([id]) => available.has(id))
+    return [...available].sort().map((v) => [v, label(v)])
+  }
+  const keys = (Object.keys(empty) as (keyof Filters)[]).filter(
+    (k) => k !== 'visualProfiles' || entries.some((m) => m.visualProfiles?.length),
+  )
   const count = Object.values(filters).filter(Boolean).length
   const results = entries.filter((m) => {
     if (cat !== 'all' && m.category !== cat) return false
@@ -165,6 +184,7 @@ export function Explore({ catalog }: { catalog: Entry[] }) {
       ...m.contributors,
       m.capability,
       ...m.tags,
+      ...(m.visualProfiles ?? []).flatMap((id) => [id, visualProfileLabels[id]]),
       ...m.backends,
       ...m.inputs,
       ...Object.keys(m.peers),
@@ -254,9 +274,9 @@ export function Explore({ catalog }: { catalog: Entry[] }) {
                     onChange={(e) => change({ ...filters, [k]: e.target.value })}
                   >
                     <option value="">Any</option>
-                    {[...new Set(entries.flatMap((m) => choices(m, k)))].sort().map((v) => (
+                    {filterOptions(k).map(([v, text]) => (
                       <option key={v} value={v}>
-                        {label(v)}
+                        {text}
                       </option>
                     ))}
                   </select>

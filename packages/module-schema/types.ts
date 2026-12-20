@@ -16,6 +16,17 @@ export type Parameter =
 
 export type Values = Record<string, number | string | boolean>
 
+/** Visual treatment of the demonstrated subject, independent of animation and simulation. */
+export type VisualProfile = '2d' | '3d-simple' | '3d-stylized' | 'realism-1' | 'realism-2'
+
+export const visualProfileLabels: Record<VisualProfile, string> = {
+  '2d': '2D',
+  '3d-simple': '3D Simple',
+  '3d-stylized': '3D Stylized',
+  'realism-1': 'Realism 1',
+  'realism-2': 'Realism 2',
+}
+
 export interface Asset {
   file: string
   author: string
@@ -40,6 +51,8 @@ export interface Manifest {
   peers: Record<string, string>
   conflicts?: string[]
   runtime: boolean
+  /** Ordered, implemented demo variants. The first entry is the default preview. */
+  visualProfiles?: VisualProfile[]
   backends: ('webgl2' | 'webgpu')[]
   devices: ('desktop' | 'mobile' | 'tablet' | 'xr')[]
   inputs: ('keyboard' | 'mouse' | 'gamepad' | 'touch' | 'pointer' | 'xr')[]
