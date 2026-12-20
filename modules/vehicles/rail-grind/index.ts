@@ -2,11 +2,22 @@ import { MathUtils, Vector3 } from 'three'
 import type { createActiveRagdoll } from '../../physics/active-ragdoll'
 import type { createSkateboard, SkateInput, Spawn } from '../skateboard'
 import type { createRider } from '../skateboard/rider'
-import { createProbe, hanger, inset, prepareRails, type Rail, type Track } from './rail'
+import {
+  createProbe,
+  hanger,
+  inset,
+  prepareRails,
+  railFrame,
+  sampleRail,
+  type Rail,
+  type Track,
+} from './rail'
+import { createTransfers } from './transfer'
 import { createMagnet } from './magnet'
 import { moves, tricks, trickFor, directionFor, type Direction, type Stance } from './tricks'
 
 export type { Rail }
+export { prepareRails, sampleRail }
 const choices = {
   trick: tricks,
   noseSide: ['Right', 'Left'],
@@ -19,6 +30,7 @@ export interface GrindSettings extends Selection {
   catchRadius: number
   drag: number
   assist: number
+  transferReach: number
 }
 export const defaults: GrindSettings = {
   autoCatch: true,
@@ -29,19 +41,25 @@ export const defaults: GrindSettings = {
   catchRadius: 0.24,
   drag: 0.23,
   assist: 0.65,
+  transferReach: 2.6,
 }
 /** Direction at press time is independent of the steering used for balance.
- * Grind on the rail queues a trick. Ollie always jumps along the rail. */
+ * Grind queues a trick. A centered ollie stays on the same line. */
 export interface GrindInput extends SkateInput {
   grind?: boolean
   grindX?: number
   grindZ?: number
   exitRail?: boolean
+  /** Single press to hop to the next reachable bar on the rider's left or right. */
+  transfer?: -1 | 1
 }
 export interface GrindState extends Selection {
   phase: 'ride' | 'grind' | 'bail'
   railId: string | null
   targetRailId: string | null
+  leftRailId: string | null
+  rightRailId: string | null
+  transfers: number
   hopReady: boolean
   autoCatch: boolean
   armed: boolean
@@ -54,7 +72,13 @@ export interface GrindState extends Selection {
 }
 const dt = 1 / 120
 const clamp = MathUtils.clamp
-const bounds = { catchRadius: [0.06, 0.5], drag: [0, 4], assist: [0, 1], magnet: [0, 1] }
+const bounds = {
+  catchRadius: [0.06, 0.5],
+  drag: [0, 4],
+  assist: [0, 1],
+  magnet: [0, 1],
+  transferReach: [0, 4],
+}
 const tuning = {
   Easy: { support: 1, sway: 0.7, limit: 1, grace: Infinity },
   Normal: { support: 1, sway: 1, limit: 0.94, grace: 0.17 },
@@ -75,6 +99,9 @@ function freshState({ trick, noseSide, difficulty, autoCatch }: GrindSettings): 
     phase: 'ride',
     railId: null,
     targetRailId: null,
+    leftRailId: null,
+    rightRailId: null,
+    transfers: 0,
     hopReady: false,
     balance: 0,
     distance: 0,
@@ -104,6 +131,11 @@ export function createRailGrind(
     )
   const tracks = prepareRails(rails)
   const probe = createProbe(tracks)
+  const surface = railFrame()
+  const gaps = createTransfers(tracks, dt)
+  let transfer: -1 | 0 | 1 = 0
+  let jumpSide = 0
+  let landingTime = 0
   const sample = board.state
   const magnet = createMagnet(tracks, sample, dt)
   let ollieFlight = false
@@ -140,6 +172,7 @@ export function createRailGrind(
     if (disposed) throw Error('Rail grind disposed')
   }
   function clearTarget() {
+    landingTime = 0
     state.targetRailId = null
     magnet.reset()
   }
@@ -204,6 +237,7 @@ export function createRailGrind(
     clearTarget()
     ollieFlight = false
     track = undefined
+    transfer = jumpSide = 0
     skipped = null
     bufferedGrind = undefined
     selectionAxis = 0
@@ -228,15 +262,17 @@ export function createRailGrind(
     state.phase = 'ride'
     state.railId = null
     state.hopReady = false
+    state.leftRailId = state.rightRailId = null
     sample.charge = 0
     track = undefined
+    jumpSide = 0
     holding = false
     selectStance()
   }
   function bail(reason: 'impact' | 'stall' | 'balance') {
     // Carry the rail velocity into the dynamic release. Tip to the side
     // that lost balance so the legs and loose board clear the bar.
-    if (track) velocity.addScaledVector(track.side, direction * (state.balance < 0 ? -2.4 : 2.4))
+    if (track) velocity.addScaledVector(surface.side, direction * (state.balance < 0 ? -2.4 : 2.4))
     // Seed the physical bodies from the last slide pose before releaseSupport
     // resets the deck for flight.
     fall.advance(dt, { fall: true })
@@ -250,7 +286,9 @@ export function createRailGrind(
   }
   function contactTime() {
     return state.targetRailId
-      ? magnet.remaining
+      ? landingTime
+        ? Math.max(0, landingTime - sample.airTime)
+        : magnet.remaining
       : probe.approach(position, velocity, settings.catchRadius, skipped, dt, linking)
   }
   function poseFlight() {
@@ -283,9 +321,14 @@ export function createRailGrind(
     const remaining = direction > 0 ? rail.length - along : along
     const range = speed * (hopImpulse() / 7 - dt)
     state.hopReady = remaining >= range + inset && speed >= 0.42
-    position.copy(rail.start).addScaledVector(rail.axis, along).addScaledVector(rail.normal, -hanger)
-    normal.copy(rail.normal)
-    velocity.copy(rail.axis).multiplyScalar(direction * speed)
+    sampleRail(rail, along, surface)
+    position.copy(surface.position).addScaledVector(surface.normal, -hanger)
+    normal.copy(surface.normal)
+    velocity.copy(surface.axis).multiplyScalar(direction * speed)
+    gaps.predict(rail, position, velocity, surface.side, direction, hopImpulse(), settings.transferReach)
+    state.leftRailId = gaps.left.id || null
+    state.rightRailId = gaps.right.id || null
+    if (rail.spans.length > 1 && settings.magnet) state.hopReady = !!gaps.same.id
     sample.speed = Math.hypot(velocity.x, velocity.z)
     sample.heading = Math.atan2(velocity.x, -velocity.z)
     sample.airTime = 0
@@ -345,10 +388,13 @@ export function createRailGrind(
     state.balance = clamp(state.balance + angular * dt, -cap, cap)
     if (Math.abs(state.balance) === cap && angular * state.balance > 0) angular = 0
     outside = Math.abs(state.balance) > mode.limit ? outside + dt : 0
+    if (input.ollie || holding) {
+      if (Math.abs(steer) > 0.58 && !input.grind) jumpSide = Math.sign(steer)
+    }
     const pop = exit || (holding && !input.ollie)
     holding = !!input.ollie
     if (holding) sample.charge = Math.min(1, sample.charge + dt / 0.36)
-    const acceleration = -14 * rail.axis.y * direction - drag - brake * 6.5
+    const acceleration = -14 * surface.axis.y * direction - drag - brake * 6.5
     const next = clamp(speed + acceleration * dt, easy ? 1.25 : 0, 17)
     const travel = (speed + next) * 0.5 * dt
     const remaining = direction > 0 ? rail.length - along : along
@@ -359,26 +405,33 @@ export function createRailGrind(
     along += direction * travelOnBar
     place(rail)
     if (outside >= mode.grace) return bail('balance')
-    if (pop) {
+    const gap = (transfer || jumpSide) < 0 ? gaps.left : gaps.right
+    if (pop || (transfer && gap.id)) {
       const queued = state.queued
+      const crossing = !exit && (transfer || jumpSide) && gap.id
+      const guide = crossing ? gap : !exit && settings.magnet && gaps.same.id ? gaps.same : undefined
       // Vertical lift preserves the existing tangent velocity. The rail
       // grade cancels out of the arc, including on slow uphill combos.
       velocity.y += hopImpulse()
       if (exit) {
         const side = Math.abs(steer) > 0.08 ? Math.sign(steer) : -turn() || (state.balance < 0 ? -1 : 1)
-        velocity.addScaledVector(rail.side, direction * side * 1.25)
+        velocity.addScaledVector(surface.side, direction * side * 1.25)
       }
+      if (guide) velocity.addScaledVector(surface.side, direction * guide.lateral)
       leave('pop')
       linking = exit ? null : rail.id
-      // Balance and trick directions must never push an ollie off the rail.
       if (!exit) {
-        skipped = null
+        if (!crossing) skipped = null
+        if (guide) {
+          state.targetRailId = guide.id
+          landingTime = guide.seconds
+        }
         if (queued) {
           chooseInAir(directionFor(queued))
           selecting = !!choice
         }
       }
-      sample.heading = Math.atan2(velocity.x, -velocity.z)
+      if (!guide) sample.heading = Math.atan2(velocity.x, -velocity.z)
     } else if (travel >= remaining) leave('end')
     else if (speed < 0.42) bail('stall')
   }
@@ -417,7 +470,7 @@ export function createRailGrind(
       return
     }
     if (wasGrounded) ollieFlight = sample.motion.phase === 'pop'
-    if (skipped === null) chooseInAir(choice)
+    if (skipped === null || linking) chooseInAir(choice)
     if (!state.autoCatch && !state.armed) return
     const hit = probe.catchRail(
       previous,
@@ -454,13 +507,14 @@ export function createRailGrind(
     along = hit.along
     holding = false
     time = outside = releaseTurn = releasePivot = 0
-    const lateral = velocity.dot(track.side) * direction
+    const lateral = velocity.dot(sampleRail(track, along, surface).side) * direction
     angular = (guided ? clamp(lateral, -1.25, 1.25) : lateral) * 0.38
     state.balance = ((direction * hit.offset) / settings.catchRadius) * 0.52
     if (!linking) {
       state.combo = 0
       state.comboDistance = 0
-    }
+      state.transfers = 0
+    } else if (linking !== track.id) state.transfers++
     state.combo++
     linking = null
     state.distance = 0
@@ -475,11 +529,12 @@ export function createRailGrind(
     motion.nose = motion.tuck = motion.impact = 0
     place(track)
   }
-  function advance(seconds: number, { flip, spin, ...input }: GrindInput = {}) {
+  function advance(seconds: number, { flip, spin, transfer: side, ...input }: GrindInput = {}) {
     check()
     if (!Number.isFinite(seconds) || seconds < 0)
       throw RangeError('Expected nonnegative elapsed seconds')
     if (
+      (side !== undefined && side !== 1 && side !== -1) ||
       ![input.push ?? 0, input.brake ?? 0, input.steer ?? 0].every(Number.isFinite) ||
       [input.grindX, input.grindZ].some((v) => v !== undefined && !Number.isFinite(v)) ||
       [input.ollie, input.tuck, input.grind, input.exitRail].some(
@@ -492,8 +547,11 @@ export function createRailGrind(
     if (spin !== undefined && state.phase !== 'bail') board.spin.select(spin)
     if (flip !== undefined && state.phase !== 'bail') board.air.select(flip)
     // Keep a tap that starts and ends between two 120 Hz steps.
+    if (track && input.ollie && !input.grind && Math.abs(input.steer ?? 0) > 0.58)
+      jumpSide = Math.sign(input.steer!)
     buffered ||= !!input.ollie
     bufferedExit ||= !!input.exitRail
+    if (side && track) transfer = side
     const choice = input.grind
       ? { x: clamp(input.grindX ?? input.steer ?? 0, -1, 1), z: clamp(input.grindZ ?? 0, -1, 1) }
       : undefined
@@ -505,6 +563,7 @@ export function createRailGrind(
       tick(buffered && !input.ollie ? { ...input, ollie: true } : input, active, exit && !exitHeld)
       grindHeld = !!active
       exitHeld = exit
+      transfer = 0
       bufferedExit = false
       buffered = false
       bufferedGrind = undefined

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "rail-grind",
   "name": "Rail Grinding",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "status": "experimental",
   "category": "vehicles",
   "capability": "rail-grind",
@@ -22,17 +22,24 @@
     "heelflip",
     "shove-it",
     "balance",
-    "tricks",
-    "rail",
-    "ragdoll"
+    "ragdoll",
+    "curved rails",
+    "transfer",
+    "stairs"
   ],
-  "description": "Spin and flip into six rail tricks, balance, hop to a new grind and pop back out.",
+  "description": "Ride curved rails, jump across a gap and link spins and flips with six grinds and slides.",
   "author": "Open Mechanics Contributors",
   "contributors": [],
   "license": "MIT",
   "assets": [],
-  "dependencies": { "skateboard": "^0.1.4", "active-ragdoll": "^0.1.1" },
-  "peers": { "three": "^0.187.0", "@dimforge/rapier3d-compat": "^0.21.0" },
+  "dependencies": {
+    "skateboard": "^0.1.5",
+    "active-ragdoll": "^0.1.1"
+  },
+  "peers": {
+    "three": "^0.187.0",
+    "@dimforge/rapier3d-compat": "^0.21.0"
+  },
   "runtime": false,
   "visualProfiles": ["3d-stylized"],
   "backends": ["webgl2"],
@@ -41,13 +48,15 @@
   "api": [
     "createSkatePack(world, rails, { skateboard?, spin?, fall?, grind? }?) from ./pack returns root, state, advance, reset, dispose and the individual controllers",
     "createRailGrind(board, fall, rider, rails, settings?)",
-    "Rail = { id: string, start: Vector3, end: Vector3 }",
-    "grind.advance(seconds, { push?, brake?, steer?, ollie?, tuck?, flip?, spin?, grind?, grindX?, grindZ?, exitRail? }?) → state",
+    "Rail = { id: string, start: Vector3, via?: Vector3[], end: Vector3 }",
+    "grind.advance(seconds, { push?, brake?, steer?, ollie?, tuck?, flip?, spin?, grind?, grindX?, grindZ?, exitRail?, transfer? }?) → state",
     "Send flip once with Kickflip, Heelflip or Shove-it before a pop or early in flight. Grind selects the landing independently.",
     "Send spin once with ±180 or ±360 alongside flip. Read pack.board.state.spin for rotation and switch stance.",
     "grind.configure(settings)",
     "grind.reset({ x, y, z, heading }?)",
-    "grind.dispose()"
+    "grind.dispose()",
+    "prepareRails(rails) builds arc lengths. sampleRail(track, metres) returns position, axis, side and normal.",
+    "Send transfer: -1 or 1 once to jump left or right. Check state.leftRailId and rightRailId for reachable bars."
   ],
   "parameters": {
     "trick": {
@@ -108,6 +117,15 @@
       "max": 4,
       "step": 0.01,
       "default": 0.23
+    },
+    "transferReach": {
+      "type": "number",
+      "label": "Transfer reach",
+      "unit": "m",
+      "min": 0,
+      "max": 4,
+      "step": 0.05,
+      "default": 2.6
     }
   },
   "lifecycle": "Use one Skate Pack per rider or pass the same board and Stylized rider used by Active Ragdoll. Rail endpoints mark the top of each bar in world metres. Step only pack.advance or grind.advance each frame. Dispose the pack or its separate controllers before freeing the host world.",
@@ -122,9 +140,12 @@
     "state.queued (trick and noseSide for the next hop, or null), state.combo (linked catches) and state.comboDistance (total metres in contact)",
     "state.distance (metres on this or the last grind)",
     "pack.board.state.air (queued, active, landed and count of completed aerials)",
-    "state.exit (end, pop, balance, stall, impact or null)"
+    "state.exit (end, pop, balance, stall, impact or null)",
+    "state.leftRailId, state.rightRailId, state.transfers"
   ],
   "controls": {
+    "Park": "Choose Twin curves, Stairs, Big air, Bowl or Halfpipe to try another line.",
+    "Transfer": "On a rail, steer towards a reachable bar and tap Ollie, or tap the indicated arrow. Center for a regrind.",
     "Ride rail": "Start with an automatic ollie. Choose a trick in the air and balance on landing.",
     "Side entry": "Practice an angled ollie. Press Grind during the jump to get extra reach.",
     "Tricks": "Start with a grind from the direction grid or choose a flip into the rail.",
@@ -138,7 +159,7 @@
     "Rail magnet": "Steer toward a nearby rail during an ollie. Press Grind early for steeper entries. Set to zero for precision landings.",
     "Play grind": "Watch a run. Steer or jump to take over.",
     "A / D": "Balance with short taps or the left stick. Lean toward the nose to raise the tail.",
-    "Space / Ollie": "Tap to hop straight along the rail. Hold and release for a higher jump. Steer without jumping sideways.",
+    "Space / Ollie": "Hop along the rail with the stick centered. Hold and release for a higher jump.",
     "E / Exit": "Jump off the rail. Hold left or right to choose a side. On a gamepad use ○ / B.",
     "W / S": "Push or brake. To start manually, hold Ollie at the arrows and release at the yellow line.",
     "Difficulty": "Easy prevents falls on the bar. Ridiculous hides the meter. Read the rider and board.",
@@ -146,7 +167,7 @@
     "Drag": "Orbit the camera."
   },
   "limitations": [
-    "Straight, stationary rails at least 0.6 m long with a maximum grade of 50%. All tricks work in either travel direction.",
+    "Open stationary rails, at least 0.6 m long with up to 50% grade. Use separated knots with gentle bends. Avoid self-intersections.",
     "Assisted deck alignment and balance. Visual rails and physical fall colliders belong to the host.",
     "Magnetic assistance is limited by reach, takeoff height and time to turn. It requires a descending crossing and cannot guarantee a landing.",
     "Easy protects an attached skater. Missing the jump or hitting a rail on approach can still cause a fall. Regrinds need enough bar left for a descending catch.",

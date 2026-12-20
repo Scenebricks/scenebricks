@@ -235,7 +235,13 @@ export function createSkateboard(world: RAPIER.World, options: Partial<SkateSett
     const ground = groundAt(position.x, oldY, position.z, Math.max(0.08, oldY - position.y + 0.02))
     // Leave a crest on the incoming tangent. Descending a bank does not
     // grant a jump if there is still continuous contact under the trucks.
-    const departing = state.grounded && velocity.y > 0.5 && ground && ground.normal.y > normal.y + 0.015
+    // A tessellated bowl changes normal slightly on every strip. Only a sharp lip releases support.
+    const departing =
+      state.grounded &&
+      velocity.y > 0.5 &&
+      ground &&
+      ground.normal.y > normal.y + 0.015 &&
+      normal.dot(ground.normal) < 0.986
     if (departing || (state.grounded && !ground && velocity.y > 0.5)) {
       // Launch from a bank lip using the tangent and the drop to fixed terrain.
       const floor = ground ?? groundAt(position.x, position.y, position.z, 10)

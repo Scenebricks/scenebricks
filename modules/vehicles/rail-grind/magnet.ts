@@ -1,6 +1,6 @@
 import { MathUtils, Vector3 } from 'three'
 import type { createSkateboard } from '../skateboard'
-import { hanger, inset, type Track } from './rail'
+import { hanger, onSpan, railSpans, type Span, type Track } from './rail'
 
 type Board = ReturnType<typeof createSkateboard>['state']
 
@@ -9,7 +9,8 @@ export function createMagnet(tracks: Track[], board: Board, dt: number) {
   const { position, velocity } = board
   const relative = new Vector3()
   const expected = new Vector3()
-  let target: Track | undefined
+  const spans = railSpans(tracks)
+  let target: Span | undefined
   let time = 0,
     duration = 0,
     initialSpeed = 0,
@@ -28,8 +29,9 @@ export function createMagnet(tracks: Track[], board: Board, dt: number) {
     const alignment = Math.cos(MathUtils.degToRad(angle))
     let best = Infinity,
       lift = 0
-    for (const rail of tracks) {
-      const { normal, axis, side, start, length } = rail
+    for (const rail of spans) {
+      const { normal, axis, side, start } = rail
+      const length = rail.rail.length
       relative.subVectors(position, start)
       const forward = velocity.x * side.z - velocity.z * side.x
       if (Math.abs(forward) + 1e-8 < speed * alignment) continue
@@ -67,11 +69,11 @@ export function createMagnet(tracks: Track[], board: Board, dt: number) {
       // Redirect a portion of sideways momentum into the run. For a square
       // approach, prefer the direction with more rail remaining.
       const along = relative.dot(axis) + velocity.dot(axis) * t + axis.y * t * (boost - 7 * (t + dt))
-      const sign = Math.abs(forward) < 0.08 ? (along < length / 2 ? 1 : -1) : Math.sign(forward)
+      const sign =
+        Math.abs(forward) < 0.08 ? (along + rail.offset < length / 2 ? 1 : -1) : Math.sign(forward)
       const endSpeed = sign * Math.max(1.25, MathUtils.lerp(Math.abs(forward), speed, 0.8))
       const landing = along + ((endSpeed - forward) * t * 0.5) / normal.y
-      if (along < inset || along > length - inset || landing < inset || landing > length - inset)
-        continue
+      if (!onSpan(rail, landing) || (rail.rail.spans.length === 1 && !onSpan(rail, along))) continue
       const score = miss + boost * 0.2 + t * 0.1
       if (score >= best) continue
       best = score
