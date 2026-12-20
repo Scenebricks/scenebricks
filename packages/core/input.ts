@@ -7,6 +7,7 @@ const bindings = {
   forward: ['KeyW', 'ArrowUp'],
   back: ['KeyS', 'ArrowDown'],
   jump: ['Space'],
+  flip: [] as string[],
   grind: [] as string[],
   exitRail: [] as string[],
   sprint: ['ShiftLeft', 'ShiftRight'],
@@ -22,13 +23,16 @@ type Mapping = Partial<Record<Action, readonly string[]>>
 
 /**
  * Sample once per frame. Use bindButton and bindStick for on-screen controls.
- * Opt into grind for two-axis trick selection and D-pad steering, and
- * exitRail for a separate release button. Both accept custom key bindings.
+ * Opt into grind for two-axis trick selection, exitRail for a separate
+ * release button and flip for one aerial press per tap. For example,
+ * { flip: ['KeyF'] } reserves F and the west face button for skating.
  */
 export function createInput(element: HTMLElement, mapping: Mapping = {}) {
   const keys = { ...bindings, ...mapping }
   const rails = mapping.grind !== undefined
   const exitRail = mapping.exitRail !== undefined
+  const flips = mapping.flip !== undefined
+  if (flips && !mapping.reelOut) keys.reelOut = keys.reelOut.filter((code) => !keys.flip.includes(code))
   const actions = Object.keys(keys) as Action[]
   const bound = new Set(Object.values(keys).flat())
   const down = new Set<string>()
@@ -46,7 +50,9 @@ export function createInput(element: HTMLElement, mapping: Mapping = {}) {
     exitPulse = false
   // A quick chord can be released before the next sample. Keep its direction
   // separate from the live steering axis used to balance after contact.
-  let grindPulse: ReturnType<typeof grindAxes> | undefined
+  let grindPulse: ReturnType<typeof trickAxes> | undefined
+  let flipPulse: ReturnType<typeof trickAxes> | undefined
+  let padFlipHeld = false
   let padAllowed = true
   let pointer: number | undefined
   let px = 0,
@@ -62,7 +68,7 @@ export function createInput(element: HTMLElement, mapping: Mapping = {}) {
     virtual.clear()
     pointer = undefined
     jumpPulse = exitPulse = false
-    grindPulse = undefined
+    flipPulse = grindPulse = undefined
     touchX = touchZ = 0
   }
   function held(action: Action) {
@@ -80,7 +86,7 @@ export function createInput(element: HTMLElement, mapping: Mapping = {}) {
   function arrow(action: Action) {
     return Number(keys[action].some((code) => code.startsWith('Arrow') && down.has(code)))
   }
-  function grindAxes() {
+  function trickAxes() {
     // Use the arrow cluster as a separate trick selector while pushing on W.
     // A direction on the D-pad takes the same precedence over the left stick.
     const x = arrow('right') - arrow('left')
@@ -90,11 +96,12 @@ export function createInput(element: HTMLElement, mapping: Mapping = {}) {
   function pressed(action: Action) {
     if (action === 'jump') jumpPulse = true
     if (exitRail && action === 'exitRail') exitPulse = true
+    if (flips && action === 'flip') flipPulse = trickAxes()
     if (
       rails &&
       (action === 'grind' || (held('grind') && ['forward', 'back', 'left', 'right'].includes(action)))
     )
-      grindPulse = grindAxes()
+      grindPulse = trickAxes()
   }
   window.addEventListener(
     'keydown',
@@ -106,6 +113,7 @@ export function createInput(element: HTMLElement, mapping: Mapping = {}) {
       )
         return
       e.preventDefault()
+      if (down.has(e.code)) return
       down.add(e.code)
       if (!e.repeat) {
         for (const action of actions) if (keys[action].includes(e.code)) pressed(action)
@@ -157,6 +165,10 @@ export function createInput(element: HTMLElement, mapping: Mapping = {}) {
   const controls = {
     yaw: 0,
     pitch: 0.26,
+    /** True while a pointer owns the camera, including when held still. */
+    get looking() {
+      return pointer !== undefined
+    },
     clear,
     /** Bind a dedicated hold button. Call the returned function before replacing it. */
     bindButton(target: HTMLElement, action: Action) {
@@ -187,6 +199,7 @@ export function createInput(element: HTMLElement, mapping: Mapping = {}) {
       return own(bindHold(target, drag, () => set(0, 0), drag))
     },
     press(action: Action, active: boolean) {
+      if (active === virtual.has(action)) return
       if (active) {
         virtual.add(action)
         pressed(action)
@@ -195,7 +208,7 @@ export function createInput(element: HTMLElement, mapping: Mapping = {}) {
     move(x: number, z: number) {
       touchX = x
       touchZ = z
-      if (rails && held('grind') && (x || z)) grindPulse = grindAxes()
+      if (rails && held('grind') && (x || z)) grindPulse = trickAxes()
     },
     sample(dt = 1 / 60): Input {
       let pad: Gamepad | null | undefined
@@ -211,10 +224,17 @@ export function createInput(element: HTMLElement, mapping: Mapping = {}) {
         return Math.abs(x) < 0.16 ? 0 : x
       }
       const button = (i: number) => !!pad?.buttons[i]?.pressed
-      const dpadX = rails ? Number(button(15)) - Number(button(14)) : 0
-      const dpadZ = rails ? Number(button(13)) - Number(button(12)) : 0
+      const dpadX = rails || flips ? Number(button(15)) - Number(button(14)) : 0
+      const dpadZ = rails || flips ? Number(button(13)) - Number(button(12)) : 0
       const padX = dpadX || axis(0)
       const padZ = dpadZ || axis(1)
+      function trickDirection(intent = trickAxes()) {
+        if (dpadX || dpadZ) return { x: dpadX, z: dpadZ }
+        return {
+          x: clamp(intent.x + (intent.arrows ? 0 : padX), -1, 1),
+          z: clamp(intent.z + (intent.arrows ? 0 : padZ), -1, 1),
+        }
+      }
       look(-axis(2) * dt * 2.8, axis(3) * dt * 2.8)
       const jump = jumpPulse || held('jump') || button(0)
       jumpPulse = false
@@ -225,22 +245,27 @@ export function createInput(element: HTMLElement, mapping: Mapping = {}) {
         jump,
         sprint: held('sprint') || button(10),
         walk: held('walk') || button(4),
-        climb: held('climb') || button(2),
+        climb: held('climb') || (!flips && button(2)),
         grapple: held('grapple') || button(5),
         reel: clamp(direction('reelIn', 'reelOut') + Number(button(7)) - Number(button(6)), -1, 1),
         dive: held('dive') || button(1),
       }
+      if (flips) {
+        const padFlip = button(2)
+        input.flip = flipPulse !== undefined || (padFlip && !padFlipHeld)
+        if (input.flip) {
+          const { x } = trickDirection(flipPulse)
+          input.flipX = x <= -0.4 ? -1 : x >= 0.4 ? 1 : 0
+        }
+        flipPulse = undefined
+        padFlipHeld = padFlip
+      }
       if (rails) {
         input.grind = grindPulse !== undefined || held('grind') || button(3)
         if (input.grind) {
-          const intent = grindPulse ?? grindAxes()
-          if (dpadX || dpadZ) {
-            input.grindX = dpadX
-            input.grindZ = dpadZ
-          } else {
-            input.grindX = clamp(intent.x + (intent.arrows ? 0 : padX), -1, 1)
-            input.grindZ = clamp(intent.z + (intent.arrows ? 0 : padZ), -1, 1)
-          }
+          const { x, z } = trickDirection(grindPulse)
+          input.grindX = x
+          input.grindZ = z
         }
         grindPulse = undefined
       }

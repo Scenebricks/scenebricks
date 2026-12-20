@@ -22,6 +22,9 @@ export interface Input {
   z: number
   yaw: number
   jump: boolean
+  /** Optional one-sample aerial press. flipX captures left, neutral or right at press time. */
+  flip?: boolean
+  flipX?: -1 | 0 | 1
   /** Optional rail controls. Both axes preserve the direction of a short tap.
    * grindX is right and grindZ is back, with the same signs as movement. */
   grind?: boolean

@@ -102,13 +102,16 @@ test('key remap, short virtual tap and analog touch share one input snapshot', (
 
 test('camera drag ignores secondary pointer input and stops at capture loss', () => {
   const { controls, pointer } = setup()
+  expect(controls.looking).toBe(false)
   pointer('pointerdown', 1, 100, 100)
+  expect(controls.looking).toBe(true)
   pointer('pointermove', 2, 120, 0)
   expect(controls.yaw).toBe(0)
   pointer('pointermove', 1, 150, 500)
   expect(controls.yaw).toBeCloseTo(-0.25)
   expect(controls.pitch).toBe(1.3)
   pointer('lostpointercapture', 1, 150, 500)
+  expect(controls.looking).toBe(false)
   pointer('pointermove', 1, 0, 0)
   expect(controls.yaw).toBeCloseTo(-0.25)
   controls.dispose()
@@ -120,6 +123,79 @@ test('standard gamepad axes, dead zone, actions and reel triggers', () => {
   const input = controls.sample(0.1)
   expect(input).toMatchObject({ x: 0, z: -0.92, jump: true, climb: true, grapple: true, reel: 1 })
   expect(input.yaw).toBeCloseTo(-0.112)
+  controls.dispose()
+})
+
+test('Flip captures its own tap direction independently of the next grind and steering', () => {
+  const { controls, key, blur } = setup(undefined, { grind: ['KeyG'], flip: ['KeyF'] })
+  key('keydown', 'KeyD')
+  key('keydown', 'ArrowLeft')
+  key('keydown', 'KeyF')
+  key('keyup', 'ArrowLeft')
+  key('keydown', 'KeyG')
+  expect(controls.sample()).toMatchObject({
+    x: 1,
+    flip: true,
+    flipX: -1,
+    grind: true,
+    grindX: 1,
+    reel: 0,
+  })
+  key('keydown', 'KeyF')
+  expect(controls.sample()).toMatchObject({ flip: false, grind: true })
+  key('keyup', 'KeyF')
+  key('keydown', 'KeyF')
+  key('keyup', 'KeyF')
+  key('keyup', 'KeyD')
+  expect(controls.sample()).toMatchObject({ x: 0, flip: true, flipX: 1 })
+  expect(controls.sample()).not.toHaveProperty('flipX')
+  key('keydown', 'KeyF')
+  blur()
+  expect(controls.sample().flip).toBe(false)
+  controls.dispose()
+})
+
+test('a touch Flip uses the stick at press time and fires only once until released', () => {
+  const { controls } = setup(undefined, { flip: [] })
+  const stick = touchTarget()
+  const flip = touchTarget()
+  controls.bindStick(stick.element)
+  controls.bindButton(flip.element, 'flip')
+  stick.send('pointerdown', 1, 35, 45)
+  flip.send('pointerdown', 2)
+  stick.send('pointerup', 1)
+  flip.send('pointerup', 2)
+  expect(controls.sample()).toMatchObject({ x: 0, z: 0, flip: true, flipX: -1 })
+  stick.send('pointerdown', 1, 70, 25)
+  flip.send('pointerdown', 2)
+  stick.send('pointermove', 1, 100, 60)
+  expect(controls.sample()).toMatchObject({ x: 1, flip: true, flipX: 0 })
+  expect(controls.sample().flip).toBe(false)
+  flip.send('pointercancel', 2)
+  flip.send('pointerdown', 3)
+  expect(controls.sample()).toMatchObject({ flip: true, flipX: 1 })
+  controls.dispose()
+})
+
+test('west face button and F stay climb and reel unless the host opts into Flip', () => {
+  const buttons = Array.from({ length: 16 }, (_, i) => ({ pressed: i === 2 || i === 15 }))
+  const pad = () => [{ mapping: 'standard', axes: [-0.75, 0], buttons }]
+  const ordinary = setup(pad, { grind: [] })
+  ordinary.key('keydown', 'KeyF')
+  const plain = ordinary.controls.sample()
+  expect(plain).toMatchObject({ climb: true, reel: -1 })
+  expect(plain).not.toHaveProperty('flip')
+  expect(plain).not.toHaveProperty('flipX')
+  ordinary.controls.dispose()
+
+  const { controls } = setup(pad, { flip: ['KeyF'] })
+  expect(controls.sample()).toMatchObject({ flip: true, flipX: 1, climb: false })
+  buttons[15].pressed = false
+  expect(controls.sample().flip).toBe(false)
+  buttons[2].pressed = false
+  controls.sample()
+  buttons[2].pressed = true
+  expect(controls.sample()).toMatchObject({ flip: true, flipX: -1 })
   controls.dispose()
 })
 
