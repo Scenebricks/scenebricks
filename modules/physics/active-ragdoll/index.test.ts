@@ -4,6 +4,7 @@ import { beforeAll, expect, it, onTestFinished } from 'vitest'
 import { createSkateboard } from '../../vehicles/skateboard'
 import { createRider } from '../../vehicles/skateboard/rider'
 import { createActiveRagdoll } from './index'
+import { createFallReplay } from './demo/replay'
 
 beforeAll(async () => {
   await RAPIER.init()
@@ -113,6 +114,22 @@ it('keeps the knees, boots and deck above the landing plane and remounts before 
   for (let i = 0; i < 80; i++) fall.advance(dt, { steer: 1, push: 1 })
   expect(Math.abs(board.state.heading)).toBeGreaterThan(0.05)
   expect(deck.position).toEqual(origin)
+})
+
+it('samples the thumbnail on the same input sequence used in the portable clip', () => {
+  const { fall, bone } = setup()
+  const replay = createFallReplay(fall)
+  replay.thumbnail()
+  const hand = bone('hand_front')
+  const approach = replay.approach
+  expect(fall.state.phase).toBe('fall')
+  replay.start()
+  for (let i = 0; i < 64; i++) replay.advance(1 / 30)
+  expect(replay.approach).toEqual(approach)
+  expect(bone('hand_front').distanceTo(hand)).toBeLessThan(1e-5)
+  for (let i = 0; i < 120; i++) replay.advance(1 / 30)
+  expect(replay.status).toBe('done')
+  expect(fall.state).toMatchObject({ phase: 'ride', handContact: true, bodyCount: 0 })
 })
 
 it('keeps the rider aboard on a low-speed bump but triggers a fall on a hard collision', () => {

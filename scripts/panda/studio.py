@@ -8,8 +8,9 @@ from pathlib import Path
 import bpy
 from mathutils import Matrix, Vector
 
-OUT = Path(__file__).resolve().parents[2] / ".dream-loop" / "rig"
-NAME = "Open-Mechanics-Panda-Rig"
+FALL = "--fall" in sys.argv
+OUT = Path(__file__).resolve().parents[2] / ".dream-loop" / ("active-ragdoll" if FALL else "rig")
+NAME = "Open-Mechanics-Panda-Fall" if FALL else "Open-Mechanics-Panda-Rig"
 
 
 def triples(data):
@@ -299,12 +300,12 @@ def studio(scene, frames):
     cam = create("Tracking camera", bpy.data.cameras.new("Portrait 45"), stage)
     cam.data.lens = 45
     scene.camera = cam
-    direction = Vector((-3.85, 2.03, 0.38))
+    direction = Vector((3.64, 2.34, 0.63)) if FALL else Vector((-3.85, 2.03, 0.38))
     cam.rotation_euler = (-direction).to_track_quat("-Z", "Y").to_euler()
     start = Vector(z_up(*frames[0]["path"]))
     for n, sample in enumerate(frames, 1):
         p = Vector(z_up(*sample["path"])) - start
-        cam.location = direction + Vector((0, p.y, 0.92 + 0.72 * p.z))
+        cam.location = direction + Vector((p.x, p.y, (0.82 if FALL else 0.92) + 0.72 * p.z))
         cam.keyframe_insert(data_path="location", frame=n)
 
     # Continuous sweep into a cool infinity wall, with a board-length cadence on the runway.
@@ -319,7 +320,7 @@ def studio(scene, frames):
         shade_flat=False,
     )
     sweep.materials.append(paint("Haze", (0.26, 0.54, 0.66)))
-    create("Cyclorama", sweep, stage)
+    create("Cyclorama", sweep, stage).rotation_euler.z = pi if FALL else 0
     for color, x in [((0.97, 0.88, 0.63), -0.93), ((0.06, 0.48, 0.5), 0.92)]:
         markings = bpy.data.meshes.new("Runway")
         vertices, faces = [], []
@@ -355,7 +356,7 @@ def main():
     data = json.loads((OUT / "motion.json").read_text(encoding="utf8"))
     parts, frames = data["parts"], data["frames"]
     scene = bpy.context.scene
-    scene.name = "Coast • Ollie"
+    scene.name = "Coast • Active Ragdoll" if FALL else "Coast • Ollie"
     for obj in list(scene.objects):
         bpy.data.objects.remove(obj, do_unlink=True)
     scene.render.fps = data["fps"]
@@ -370,9 +371,10 @@ def main():
     export_clip([rig.parent, rig, board, *meshes])
     check_ik(scene, rig, frames, ik_controls(scene, rig, data))
     studio(scene, frames)
-    # Inspect the rig near the apex. The render still uses the tracking camera.
-    airborne = [i for i, frame in enumerate(frames, 1) if frame["phase"] == "float"]
-    scene.frame_set(airborne[len(airborne) // 2])
+    # Inspect the bracing pose or the ollie apex.
+    cue = "fall" if FALL else "float"
+    airborne = [i for i, frame in enumerate(frames, 1) if frame["phase"] == cue]
+    scene.frame_set(airborne[2 if FALL else len(airborne) // 2])
     for area in bpy.context.screen.areas:
         if area.type == "VIEW_3D":
             view = area.spaces.active
@@ -390,7 +392,7 @@ def main():
     bpy.context.view_layer.objects.active = rig
     scene.render.filepath = "//renders/frame-"
     bpy.ops.wm.save_as_mainfile(filepath=str(OUT / (NAME + ".blend")), compress=True)
-    scene.render.filepath = str(OUT / "ollie.png")
+    scene.render.filepath = str(OUT / ("fall.png" if FALL else "ollie.png"))
     bpy.ops.render.render(write_still=True)
 
 

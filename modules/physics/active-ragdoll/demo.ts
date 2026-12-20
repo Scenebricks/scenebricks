@@ -9,6 +9,7 @@ import { park } from '../../vehicles/skateboard/demo/park'
 import { createRider } from '../../vehicles/skateboard/rider'
 import { createActiveRagdoll } from './index'
 import { followRider } from './demo/camera'
+import { createFallReplay } from './demo/replay'
 import { controls, impact } from './demo/feedback'
 
 const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
@@ -34,65 +35,50 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
   const follow = followRider(camera, world, rider.skeleton!, input, board.state, state)
   const flash = impact(scene)
   let skeleton: T.SkeletonHelper | undefined
-  let replay: 'idle' | 'running' | 'done' = 'idle'
-  let tick = 0,
-    remainder = 0,
-    elapsed = 0,
+  const replay = createFallReplay(fall)
+  let elapsed = 0,
     changed = true
-  function reset() {
-    replay = 'idle'
-    tick = remainder = elapsed = 0
+  function resetView() {
+    elapsed = 0
     input.clear()
-    fall.reset({ x: 0, y: 0, z: 11.5 })
     follow.reset()
     changed = true
   }
-  // Drive the real controls on fixed ticks, including the thumbnail's approach and spill.
-  const step = 1 / 120
-  const launch = 132
-  function previewTick() {
-    fall.advance(step, { push: tick < 114 ? 1 : 0, fall: tick === launch })
-    if (tick > launch && state.phase === 'ride') replay = 'done'
-    tick++
+  function reset() {
+    resetView()
+    replay.reset()
   }
   function advance(dt: number) {
     const { x, z, jump, sprint } = input.sample(dt)
-    if (x || z || jump || sprint) replay = 'idle'
-    if (replay === 'running') {
-      remainder += dt * 0.65
-      while (remainder + 1e-12 >= step && replay === 'running') {
-        previewTick()
-        remainder -= step
-      }
-    } else {
-      fall.advance(dt, { push: -z, brake: z, steer: x, tuck: sprint, fall: jump })
-    }
+    if (x || z || jump || sprint) replay.stop()
+    if (replay.status === 'running') replay.advance(dt)
+    else fall.advance(dt, { push: -z, brake: z, steer: x, tuck: sprint, fall: jump })
     if (p.y < -4 || Math.abs(p.x) > 18 || Math.abs(p.z) > 24) reset()
   }
-  reset()
-  if (capture) {
-    while (tick < launch + 34) previewTick()
-  }
+  resetView()
+  if (capture) replay.thumbnail()
+  else replay.reset()
   let raf = 0,
     last = performance.now()
   function render(now: number) {
     const dt = T.MathUtils.clamp((now - last) / 1000, 0, 0.1)
     last = now
     const { phase, handContact } = state
-    const previousReplay = replay
+    const previousReplay = replay.status
     if (!capture) advance(dt)
     elapsed += dt
     animate?.(capture ? 0 : elapsed)
     rider.root.updateMatrixWorld(true)
     follow.update(
       dt,
-      capture || replay === 'running' ? tick / launch : undefined,
+      capture || replay.status === 'running' ? replay.approach : undefined,
       !capture && coarse.matches && canvas.clientHeight < 500,
     )
     flash(camera, state.handContact, state.contactPoint, state.elapsed)
     renderer.render(scene, camera)
-    changed ||= phase !== state.phase || handContact !== state.handContact || previousReplay !== replay
-    if (changed) hud?.update(state.phase, replay === 'running')
+    changed ||=
+      phase !== state.phase || handContact !== state.handContact || previousReplay !== replay.status
+    if (changed) hud?.update(state.phase, replay.status === 'running')
     frame(changed)
     changed = false
     if (!capture) raf = requestAnimationFrame(render)
@@ -104,8 +90,8 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
       title: 'Watch a fall and recovery at 0.65× speed. Drag to orbit or move to take over.',
     },
     replay() {
-      reset()
-      replay = 'running'
+      resetView()
+      replay.start()
     },
     configure(c) {
       if (c.skateboard) board.configure(c.skateboard)
@@ -128,7 +114,7 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
         mode: state.phase,
         phase: state.phase,
         fallPhase: state.phase,
-        replay,
+        replay: replay.status,
         handContact: state.handContact,
         peakImpact: +state.peakImpact.toFixed(2),
         bodyCount: state.bodyCount,

@@ -37,6 +37,18 @@ node --import tsx scripts/panda/check-clip.ts
 2. Blender rebuilds an armature from the bind pose, aligns each limb to its next joint and converts each transform to a local pose key. It assigns matching vertex groups to both the colored surface and its ink outline. The rigid skateboard has one animated parent. Before saving, the script moves each hand and foot target 45 mm toward its chain root, checks the endpoint and restores the pose in each motion phase.
 3. The export contains the rigged rider, board and one baked clip in `Open-Mechanics-Panda-Rig.glb`. The check plays it through Three.js, matches vertices by rest position and joint weights, and compares every exported vertex in every frame to the original deformation. The distance tolerance is 0.1 mm. The check accounts for Blender 5.0's pruning of weights at or below 0.0001 when identifying vertices. Expected positions use the full original weights.
 
+## Export a fall
+
+For the [Active Ragdoll](../../docs/active-ragdoll.md) preview, run all three commands with the fall option. This uses the [same input sequence](../../modules/physics/active-ragdoll/demo/replay.ts) as **Play fall**, at 0.65× speed, on a flat test surface. It writes to `.dream-loop/active-ragdoll/`. Save any manual edits elsewhere before regenerating.
+
+```sh
+node --import tsx scripts/panda/export-motion.ts --fall
+blender --background --factory-startup --disable-autoexec --python-exit-code 2 --python scripts/panda/studio.py -- --fall
+node --import tsx scripts/panda/check-clip.ts --fall
+```
+
+Open `Open-Mechanics-Panda-Fall.blend` and scrub the Brace, Fall, Down and Rise markers. The camera follows the rider as the board slides away. The four IK targets work as described below. The GLB contains one baked take, with the same timing and bone hierarchy. Install the TypeScript module for live responses to speed, surface and input. The scene file, GLB and PNG stay outside the web build.
+
 ## Edit the armature in Blender
 
 Open `.dream-loop/rig/Open-Mechanics-Panda-Rig.blend` and press Space to play. Timeline markers identify the motion phases. Press F12 to render the current frame. The initial still is saved alongside the scene as `ollie.png`. The camera, lights, backdrop and optional IK offsets stay in the Blender file. The GLB travels forward and stops. Play it once to avoid snapping back to the origin.

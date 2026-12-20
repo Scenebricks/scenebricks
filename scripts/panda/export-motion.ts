@@ -6,8 +6,13 @@ import { BackSide, Bone, Matrix4, Mesh, MeshBasicMaterial, type Skeleton, Skinne
 import { createSkateboard } from '../../modules/vehicles/skateboard/index'
 import { createOllieReplay } from '../../modules/vehicles/skateboard/demo/replay'
 import { createRider } from '../../modules/vehicles/skateboard/rider'
+import { createActiveRagdoll } from '../../modules/physics/active-ragdoll/index'
+import { createFallReplay } from '../../modules/physics/active-ragdoll/demo/replay'
 
-const folder = fileURLToPath(new URL('../../.dream-loop/rig/', import.meta.url))
+const spill = process.argv.includes('--fall')
+const folder = fileURLToPath(
+  new URL(spill ? '../../.dream-loop/active-ragdoll/' : '../../.dream-loop/rig/', import.meta.url),
+)
 const fps = 30
 
 function meshData(node: Mesh) {
@@ -37,6 +42,7 @@ async function sample() {
   world.step()
   const board = createSkateboard(world)
   const rider = createRider('stylized')
+  const fall = spill ? createActiveRagdoll(world, board, rider) : undefined
   try {
     const skeleton: Skeleton | undefined = rider.skeleton
     if (!skeleton) throw Error('Expected a rigged rider')
@@ -53,28 +59,33 @@ async function sample() {
     }))
     const parts = meshes.map(meshData)
     const frames = []
-    const replay = createOllieReplay(board)
+    const replay = fall ? createFallReplay(fall) : createOllieReplay(board)
     replay.start()
     for (let i = 0; i < fps * 10; i++) {
       if (i > 0) replay.advance(1 / fps)
-      rider.pose(board.state)
+      if (!fall) rider.pose(board.state)
       rider.root.updateMatrixWorld(true)
       frames.push({
-        phase: board.state.motion.phase,
-        path: board.state.position.toArray(),
+        phase: fall?.state.phase ?? board.state.motion.phase,
+        path: rider.root.position.toArray(),
         joints: skeleton.bones.map((bone) => bone.matrixWorld.toArray()),
         world: meshes.map((part) => part.matrixWorld.toArray()),
       })
       if (replay.status === 'done') break
     }
     const phases = new Set<string>(frames.map((f) => f.phase))
-    for (const key of ['ride', 'push', 'load', 'pop', 'float', 'descend', 'land']) {
+    const required = fall
+      ? ['ride', 'brace', 'fall', 'down', 'rise']
+      : ['ride', 'push', 'load', 'pop', 'float', 'descend', 'land']
+    for (const key of required) {
       if (!phases.has(key)) throw Error('Missing motion cue ' + key)
     }
-    if (replay.status !== 'done') throw Error('Incomplete ollie preview')
+    if (replay.status !== 'done' || (fall && !fall.state.handContact))
+      throw Error('Incomplete rider preview')
     console.log(frames.length, 'frames at', fps, 'fps,', parts.length, 'meshes,', bones.length, 'bones')
     return { fps, bones, parts, frames }
   } finally {
+    fall?.dispose()
     rider.dispose()
     board.dispose()
     world.free()
