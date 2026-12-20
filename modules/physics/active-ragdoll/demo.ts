@@ -120,6 +120,7 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
         bodyCount: state.bodyCount,
         colliders: world.colliders.len(),
         speed: +board.state.speed.toFixed(2),
+        cameraHeading: +follow.heading.toFixed(3),
         x: +p.x.toFixed(2),
         y: +p.y.toFixed(2),
         z: +p.z.toFixed(2),

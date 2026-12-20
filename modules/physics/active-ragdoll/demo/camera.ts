@@ -2,6 +2,7 @@ import * as T from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
 import type { createInput } from '../../../../packages/core/input'
 import type { createSkateboard } from '../../../vehicles/skateboard'
+import { createSkateChase } from '../../../vehicles/skateboard/chase'
 import type { createActiveRagdoll } from '../index'
 
 /** Follow the rider even when the deck rolls away. Only park geometry blocks the shot. */
@@ -19,25 +20,28 @@ export function followRider(
   const desired = new T.Vector3()
   const ray = new RAPIER.Ray(target, direction)
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
-  let heading = 0,
+  const travel = createSkateChase()
+  let coast = 0,
     chase = 0,
     arc = 0,
     distance = 0
 
   function reset() {
-    heading = chase = arc = distance = input.yaw = 0
+    travel.reset()
+    coast = chase = arc = distance = input.yaw = 0
     input.pitch = 0.095
   }
   function update(dt: number, approach: number | undefined, compact: boolean) {
     const riding = fall.phase === 'ride'
-    const delta = board.heading - heading
-    heading += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-dt * 8))
+    const manual = approach === undefined && riding
+    const heading = travel.follow(dt, board, manual ? input : undefined)
     // During the two pushes, dolly around to show the deck getting away from the skater.
     // Return to face the rider on recovery. A drag always adds to the shot.
-    const moving = approach === undefined && riding && board.speed > 0.4
+    // Hold the chase view through the brief stop at the top of a rollback.
+    coast = manual && board.speed > 0.4 ? 0.55 : Math.max(0, coast - dt)
     if (approach !== undefined && fall.phase !== 'rise') arc = Math.min(1, approach)
     else arc = Math.max(0, arc - dt * 0.72)
-    chase = T.MathUtils.damp(chase, moving ? 1 : 0, 2.4, dt)
+    chase = T.MathUtils.damp(chase, manual && coast > 0 ? 1 : 0, 2.4, dt)
     const angle = 2.43 + (reducedMotion.matches ? 0 : 1.72 * T.MathUtils.smoothstep(arc, 0, 1))
     const yaw = heading - input.yaw + T.MathUtils.lerp(angle, 0.14, chase)
     const pitch = T.MathUtils.clamp(input.pitch + chase * 0.18, 0.035, 1.23)
@@ -86,5 +90,11 @@ export function followRider(
     camera.position.copy(target).addScaledVector(direction, range)
     camera.lookAt(target)
   }
-  return { reset, update }
+  return {
+    reset,
+    update,
+    get heading() {
+      return Math.atan2(-direction.x, direction.z)
+    },
+  }
 }
