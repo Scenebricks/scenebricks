@@ -28,6 +28,9 @@ In **Playground**, click **Play route** to watch real simulated input traverse t
 | [double-jump](modules/movement/double-jump) | Buffered takeoff, coyote time and extra jumps | Change the allowed jump count |
 | [wall-climb](modules/traversal/wall-climb) | Detect a wall, move sideways and mantle | Hold E and steer up to the lip |
 | [rope-swing](modules/traversal/rope-swing) | Pendulum constraint and release velocity | Hold Q, reel with R or F, then release |
+| [rope-climb](modules/traversal/rope-climb) | Climb and swing across a row of suspended ropes | W to climb, A / D to swing and Space to leap |
+| [net-climb](modules/traversal/net-climb) | Plant hands and feet on a cargo net and mantle onto the roof | Move diagonally, hop with Space and descend with S |
+| [spiral-gravity](modules/movement/spiral-gravity) | Run and jump upside down on a twisting track | Choose **Side view** and **Run spiral** |
 | [swimming](modules/movement/swimming) | Water volumes, surface damping and diving | Dive and use the exit ramp |
 | [stylized-water](modules/water/stylized-water) | Three.js TSL waves and foam | Change the shore color, toggle low detail |
 | [realistic-water](modules/water/realistic-water) | Fresnel shading, planar reflections and refraction | Orbit past the sun and vary roughness |
@@ -35,14 +38,18 @@ In **Playground**, click **Play route** to watch real simulated input traverse t
 | [air-spin](modules/movement/air-spin) | Turn 180° or 360° around the travel heading, land switch and keep momentum | Choose **180° Heelflip** or **360° Kickflip** |
 | [active-ragdoll](modules/physics/active-ragdoll) | Brace for impact, fall and remount the board | Choose **Play fall** or press Space while riding |
 | [rail-grind](modules/vehicles/rail-grind) | Combine spins and flips with six grinds and slides, rail magnet and balance | Choose **Side entry**, tap X twice, then F to 360° kickflip in |
+| [skate-park](modules/environment/skate-park) | Ride two curved rails, stairs, a high drop, a concrete bowl and a halfpipe | Choose **Ride curves**, hop right, then hop left |
+| [halfpipe](modules/vehicles/halfpipe) | Pump through vertical transitions and land on the same lip | Pump with W and tap Space before the lip |
 
 The two water surfaces render visual effects. They do not simulate fluids. Swimming samples volumes independently. The [skateboard adaptation](docs/skateboard.md) preserves selected street behavior from a local prototype using original source and procedural assets.
 
 [Active Ragdoll](docs/active-ragdoll.md) adds a fall controller to the skateboard's Stylized rider. The [optional Blender export](scripts/panda/README.md#export-a-fall) lets you inspect the same motion frame by frame.
 
-[Rail Grinding](docs/rail-grind.md) includes an optional [Skate Pack](docs/rail-grind.md#skate-pack) that assembles the board, stylized rider, falls and rails in one call. Choose an opening move in **Tricks**. Press **Grind** with a direction to queue your next trick or change it in the air. **Ollie** jumps along the rail, even while steering. Use **Exit** or E to jump off. Disable **Auto catch** to require a selection for every landing. The [50-50 export](scripts/panda/README.md#export-the-50-50) includes the stationary bar for checking truck placement.
+[Rail Grinding](docs/rail-grind.md) includes an optional [Skate Pack](docs/rail-grind.md#skate-pack) that assembles the board, stylized rider, falls and rails in one call. Choose an opening move in **Tricks**. Press **Grind** with a direction to queue your next trick or change it in the air. Center the stick to hop along a rail. Steer toward a reachable neighbor and tap **Ollie** to switch rails. Use **Exit** or E to jump off. Disable **Auto catch** to require a selection for every landing. The [50-50 export](scripts/panda/README.md#export-the-50-50) includes the stationary bar for checking truck placement.
 
-For spins, tap Z or X once for 180° and twice for 360°. Select PS5 or Xbox below the demo for button tips. See the [controls and combo guide](docs/skate-controls.md), [Air Spin integration](docs/skateboard.md#air-spin) and [design proposal for curved rails, jumps and a separate halfpipe](docs/skate-park.md).
+For spins, tap Z or X once for 180° and twice for 360°. Select PS5 or Xbox below the demo for button tips. See the [controls and combo guide](docs/skate-controls.md), [Air Spin integration](docs/skateboard.md#air-spin), [Skate Park lines](docs/skate-park.md) and [Halfpipe integration](docs/halfpipe.md).
+
+Use [Rope Climb and Cargo Net](docs/climb-lines.md) for suspended ropes and wall traversal. [Spiral Gravity](docs/spiral-gravity.md) shows how to map a runner and camera onto a gravity-aligned track. Each is independently installable.
 
 ## Install from source
 

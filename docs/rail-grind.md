@@ -80,7 +80,8 @@ Difficulty changes take effect immediately. The selected trick and side apply to
 | To try | Action |
 | --- | --- |
 | Balance | Tap A or D, or nudge the left stick sideways. Steer back toward the green band. The Balance assist slider adjusts damping and self-centering outside Easy. |
-| Jump back on | Tap Space or Ollie for a short hop. Hold and release for more height. Either follows the rail, even while steering. A higher jump needs more rail ahead. |
+| Jump back on | Center the stick and tap Space or Ollie for a short hop. Hold and release for more height. A higher jump needs more rail ahead. |
+| Switch bars | Choose **Park → Twin curves** and start **Ride curves**. When an arrow appears, steer toward that bar and tap Ollie. You can also tap the arrow directly. |
 | Jump off | Press E or Exit to pop out immediately. Hold left or right as you press it to choose the exit side. |
 | Recover | After a fall the rider gets back up in the park. Push forward and skate away. Reset takes you back to the approach when you want another run. |
 
@@ -92,11 +93,11 @@ Changing skateboard speed, impulse or ollie height changes the timing. Reset def
 
 ## Skate Pack
 
-Install Rail Grinding 0.7.0 to get the optional pack, Skateboard 0.1.4, Air Spin 0.1.0 and Active Ragdoll 0.1.1 together. Replace `../game` with the path to the host project. Keep all four modules on one Git revision.
+Install Rail Grinding 0.8.0 to get the optional pack, Skateboard 0.1.5, Air Spin 0.1.0 and Active Ragdoll 0.1.1 together. Replace `../game` with the path to the host project. Keep all four modules on one Git revision.
 
 ```sh
-npm run om -- add rail-grind@0.7.0 --project ../game --dry-run
-npm run om -- add rail-grind@0.7.0 --project ../game
+npm run om -- add rail-grind@0.8.0 --project ../game --dry-run
+npm run om -- add rail-grind@0.8.0 --project ../game
 npm install --prefix ../game --ignore-scripts
 npm run om -- check --project ../game
 ```
@@ -168,11 +169,38 @@ Give `grind.advance` exclusive ownership of the simulation and pose updates. It 
 
 ## Rail contract
 
-- Supply unique IDs and the two endpoints of each bar's **top surface** in world metres. The constructor copies the segments. Rails are straight and static, at least 0.6 m long with a grade up to 50%. Both travel directions work.
+- Supply unique IDs and the two endpoints of each bar's **top surface** in world metres. Static bars work in both directions. Provide optional interior points in `via` for an open centripetal Catmull-Rom curve. The constructor copies the points. Keep consecutive points at least 0.1 m apart, use at most 128 interior knots, and keep the total knot polygon within 2 km. Paths must be at least 0.6 m long with a grade up to 50%. Sharp bends can fail validation. Avoid self-intersections.
 - The probe sweeps the support plane through the rail top on descent. A first catch needs at least 1.25 m/s horizontal speed. Hopping back onto the same bar allows a slower return, down to 0.42 m/s on a level rail. Every catch needs a crossing at least 0.18 m from an end and a lateral miss within Catch radius. The closest candidate wins a simultaneous crossing. Unassisted catches require alignment within 28°.
 - The [magnet](../modules/vehicles/rail-grind/magnet.ts) predicts a reachable landing and adjusts velocity and heading over successive fixed steps. It can add lift only in the first 180 ms of an ascending ground ollie. A guided catch requires at least 1.25 m/s along the rail in the horizontal plane. The solver reserves 80–150 ms for turning depending on the approach. It leaves deliberate exits and same-rail hops alone. Set `pack.grind.configure({ magnet: 0 })` before takeoff for the 0.4.0 precision approach.
 - The simulation origin follows the centreline 33.5 mm below the rail top along the surface normal. Heading follows travel. In deck-local metres, the kicks touch at (0, 0.10, ±0.40), the trucks at (0, 0.0335, ±0.248) and the middle at (0, 0.075, 0). Negative Z is the nose.
 - Steering changes the balance rate. Gravity along the slope, Rail friction and braking change speed. The demo has an 18 m rail and defaults to 0.23 m/s² friction. `state.hopReady` estimates whether the remaining length allows another landing at the current speed, slope and charge. An Ollie can still overshoot. Exit skips the current bar until the wheels return to terrain.
+
+### Curved rails and transfers
+
+Use the same points for support and rendering. For example, generate two curves 1.8 m apart and sample their frames halfway along each bar.
+
+```ts
+import { Vector3 } from 'three'
+import { prepareRails, sampleRail } from './open-mechanics/modules/vehicles/rail-grind'
+
+function curve(id: string, x: number) {
+  const p = (dx: number, z: number) => new Vector3(x + dx, 0.57, z)
+  return { id, start: p(0, 11), via: [p(0, 7), p(1, 2), p(4, -3), p(5, -8)], end: p(5, -13) }
+}
+const rails = [curve('port', 0), curve('starboard', 1.8)]
+for (const track of prepareRails(rails)) {
+  const { position, axis, side, normal } = sampleRail(track, track.length / 2)
+  console.log(track.id, position, axis, side, normal)
+}
+```
+
+Pass the original `rails` array to `createSkatePack`. The [sampler](../modules/vehicles/rail-grind/rail.ts) measures distance along chords with a target spacing of 18 cm on curves. The interpolated tangent turns the board smoothly. Only the outer ends have a landing exclusion zone.
+
+The [transfer solver](../modules/vehicles/rail-grind/transfer.ts) predicts where a descending ballistic arc can meet a nearby bar. It preserves forward speed at release, tests the target grade and supplies a sideways impulse. Reach defaults to 2.6 m and lateral launch speed is capped at 6.1 m/s. A curve bending away can also receive a same-bar correction with the magnet enabled. The final catch still needs a swept contact.
+
+- Read `leftRailId` and `rightRailId` relative to travel. Send `{ transfer: 1, spin: 180, flip: 'Kickflip' }` once for a right transfer. Use −1 to go left. With Auto catch off, also request a grind. The controller ignores an explicit transfer with no reachable target.
+- Alternatively, steer past 0.58 while charging or releasing Ollie. Choose the landing trick separately with Grind. With no eligible bar on that side this is an ordinary hop. On a lone straight bar, steering still lets you balance while hopping.
+- Set `transferReach` to zero to remove assisted transfers. This also limits curved same-rail correction. `magnet` controls ground approaches and enables curved regrinds. A deliberate transfer uses its own reach limit.
 
 ### Reading the live state
 
@@ -181,16 +209,16 @@ Give `grind.advance` exclusive ownership of the simulation and pose updates. It 
 - `phase` is ride, grind or bail. `railId` identifies the active rail while attached. `exit` can be end, pop, balance, stall, impact or null. Values update in place. Copy any values you intend to retain.
 - `queued` holds the next trick and nose direction while sliding, or null. `armed` indicates an explicit selection for the current flight.
 - `balance` spans −1 left to +1 right. Import `liftSign` from [tricks.ts](../modules/vehicles/rail-grind/tricks.ts) for the gauge. When `liftSign(state)` is nonzero, use `liftSign(state) * state.balance` for normalized lift of the free end. Otherwise use `state.balance` on a horizontal meter.
-- `distance` measures metres since the latest catch. `combo` counts catches linked by hops before touching the ground. `comboDistance` adds only metres in contact with the rail. Both totals remain readable after landing and start over on the next independent catch or reset.
+- `distance` measures metres since the latest catch. `combo` counts catches linked by hops before touching the ground. `transfers` counts changes of rail within that combo. `comboDistance` adds only metres in contact with the rail. These totals remain readable after landing and start over on the next independent catch or reset.
 
-When upgrading from 0.3.0, bind `exitRail` explicitly. Short taps and steering during an Ollie now keep the rider on the rail line. Use `npm run om -- history rail-grind` to inspect earlier behavior and install a historical revision into a separate project.
+When upgrading from 0.3.0, bind `exitRail` explicitly. Starting with 0.8.0, a directional Ollie can transfer to a neighboring rail. Use `npm run om -- history rail-grind` to inspect earlier behavior and install a historical revision into a separate project.
 
-The host supplies visible meshes. The demo adds a kinematic Rapier bar and posts for dynamic falls, keeping them out of the skateboard's fixed-ground queries. Adding the rail as fixed terrain can make the board treat it as a ramp. See [the demo](../modules/vehicles/rail-grind/demo.ts) and [track geometry](../modules/vehicles/rail-grind/demo/track.ts).
+The host supplies visible meshes. The demo adds kinematic Rapier bars and posts for dynamic falls, keeping them out of the skateboard's fixed-ground queries. Adding a rail as fixed terrain can make the board treat it as a ramp. See [the demo](../modules/vehicles/rail-grind/demo.ts) and [track geometry](../modules/environment/skate-park/terrain.ts).
 
 ## Limits and verification
 
-Deck and truck alignment use an assisted constraint. The approach detector handles rolling impacts and descending catches. It can miss slow bumps and airborne side strikes. There is no detailed wheel contact, moving bar or curved path. The [fall controller's limitations](active-ragdoll.md#limits-and-checks) still apply. High drag or a low ollie can stop the preview early.
+Deck and truck alignment use an assisted constraint. The approach detector handles rolling impacts and descending catches. It can miss slow bumps and airborne side strikes. A rigid board can leave a small gap at the trucks on a curve. Detailed wheel contact and moving bars remain unsupported. The [fall controller's limitations](active-ragdoll.md#limits-and-checks) still apply. High drag or a low ollie can stop the preview early.
 
-See [skate park extensions](skate-park.md) for the proposed curved rails, ramp jumps and separate halfpipe module.
+See [Skate Park](skate-park.md) for connected lines, ramp jumps and the separate halfpipe module.
 
 Run `npm test -- modules/vehicles/rail-grind` and `npm run verify`. Repeat the [phone combo](playtesting.md#rail-combo-on-a-phone) in portrait and landscape. With a production build and local Chrome, `npm run profile -- --grind` measures the replay and the idle period at the end. Follow the [offline export](../scripts/panda/README.md#export-the-50-50) to review the contact in Blender or load the baked take in a GLB viewer.

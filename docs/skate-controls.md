@@ -9,6 +9,8 @@ In **Air Spin**, choose **Play spin** to watch a 360° Kickflip at 0.6× speed. 
 | Tuck | L3 | Click left stick | Shift | Tuck |
 | Orbit | Right stick | Right stick | Drag | Drag the scene |
 | Ollie / hop along rail | × | A | Space | Ollie |
+| Transfer left or right | Steer + × | Steer + A | A or D + Space | Tap the Hop arrow |
+| Pump / boost in pipe | Stick ↑ / × | Stick ↑ / A | W / Space | Stick ↑ / Boost or Ollie |
 | Spin left / right | L1 / R1 | LB / RB | Z / X | ↶ / ↷ above stick |
 | Flip | □ | X | F | Flip |
 | Grind | △ | Y | G | Grind |
@@ -27,6 +29,12 @@ Start on **Easy** with **Auto catch** on. Release each direction after choosing 
 Swap either spin or flip independently. See [all grind directions](rail-grind.md#choose-a-grind) for other landings.
 
 The spin is measured relative to travel. A sideways slide adds a quarter turn to line up the board. Leaving one slide and entering another can add to or offset the visible spin. Try 50-50 for a clear view of the rotation by itself.
+
+## Cross the gap
+
+Open [Skate Park](skate-park.md) and choose **Ride curves**. On contact tap the right shoulder and the west face button with the stick centered. Then steer right and tap Ollie. Land a 180° Kickflip on the turquoise rail. Release the stick before picking another flip. Hop back left while the arrow is visible.
+
+The arrows show reachable bars relative to travel. Use a centered Ollie to stay on the current rail and Exit to jump clear. **Transfer reach** sets the maximum sideways gap in metres. With **Auto catch** off in Rail Grinding, choose the next trick with Grind before landing.
 
 ## Controller support
 

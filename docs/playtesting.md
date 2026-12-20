@@ -90,6 +90,14 @@ Use the state and event assertions for regression testing. A good screenshot alo
 - **Composition.** Disable an active extension and check for stuck input or a stale attachment. Restore defaults, reset, export a configuration and compare the saved identifiers, exact versions and parameters against the UI.
 - **Input.** With a touch screen, move using the stick and use action buttons with a second finger. Try releasing outside the control. With a standard gamepad the left stick moves and the right stick orbits. Use the bottom face button to jump, left face button to climb, right face button to dive, right bumper to grapple and triggers to reel. Check the host permits gamepad access.
 
+## Park and traversal
+
+1. In [Skate Park](skate-park.md), start **Ride curves**. Use D + Space to transfer right and A + Space to return. Check that both transfers register, the rider turns smoothly through the bend and no second catch occurs at an interior knot. Try a centered hop, then set reach to zero. Repeat with the Hop buttons on a phone in both orientations.
+2. Choose **Park → Stairs**. Check speed increases downhill and the skater rolls out below all 16 steps. Play **Big air**. Check for a completed 360° Kickflip beyond the gap. In **Bowl** compare the rolling lane with **Spine air**. Add a flip and turn to the latter. Check that the roll-through stays grounded.
+3. In [Halfpipe](halfpipe.md) pump for several passes. Choose a spin and flip on each wall. Try slowing to a reversal below the lip. Steer out on the flat, skate into the pipe again and reset in midair.
+4. In [Rope Climb](climb-lines.md) shorten the line, swing and leap between all three ropes. Try with Auto grab off. In Cargo Net watch the planted limbs in a diagonal transfer, hop two knots, mantle onto the deck and climb down.
+5. In [Spiral Gravity](spiral-gravity.md) switch to Side view. Sprint to the crown, jump upside down and check that the runner lands on the same surface. Compare with Follow view and reset while inverted.
+
 ## Limits and reporting
 
 - This is an experimental static course. Only solid boxes and X-axis ramps collide. Scenery such as trees and flags is decorative. The 1.8 m capsule has a small contact margin. Clear headroom and a sufficiently wide landing are required for climbing. The camera checks a center ray, so corners can clip at close range.

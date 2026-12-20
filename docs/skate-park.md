@@ -1,45 +1,68 @@
-# Skate park extensions
+# Skate Park
 
-**Design proposal.** Curved rails, reusable jump profiles and a dedicated halfpipe are planned. The names and data below describe future work. For the current public API, see [Skateboard](skateboard.md) and [Rail Grinding](rail-grind.md).
+![Two curving bars on the harbour plaza](../apps/website/public/thumbnails/skate-park.jpg)
 
-## One rider and one contact decision
+Open **Skate Park** and choose **Ride curves**. The rider pushes, ollies and hands control to you on the coral rail. Tap **Hop right** to land on the turquoise rail. Tap **Hop left** to return. On a phone those buttons read **Hop →** and **← Hop**. On a keyboard hold D for the first jump and A for the return, tapping Space each time. Try X followed by F before a jump to add a 180° Kickflip.
 
-Keep [Skate Pack](rail-grind.md#skate-pack) in charge of the 120 Hz update. The host supplies one input sample, world and camera. Each terrain or rail query should report a candidate contact with a stable feature ID, fraction of the tick, world point in metres, unit normal and tangent. Resolve the earliest valid contact along the board's path. For simultaneous hits, prefer an explicitly requested and reachable grind, then the smallest contact error, then a stable ID. Commit the result once.
+## Six starts, one park
 
-This requires a change at the boundary between the [board](../modules/vehicles/skateboard/index.ts) and the [grind controller](../modules/vehicles/rail-grind/index.ts). Today a ground landing can finish the airborne tick before the rail probe runs. Test a rail just above a landing ramp so a fast descent cannot skip it or count two landings.
+Use **Park** to change the start. **Reset** takes you back to that start. **Play line** previews the current route with recorded inputs. Steering or jumping takes over. Rail Grinding opens this same park at **Pier** and labels the preview **Play grind**. Rail Grinding starts on Normal. Skate Park starts on Easy.
 
-During free flight, pass the estimated time to the next reachable contact to Air Spin and the flip animation. If the target changes, adjust the remaining rotation without rewinding it. Only a confirmed landing can complete a trick. Keep rider yaw, deck roll and travel velocity separate so a 360° kickflip leaves the camera following the jump.
-
-## 1. Curved rails
-
-Keep the straight `Rail` input with `id`, `start` and `end` and its [existing limits](rail-grind.md#rail-contract). Add a separate path input for an open, static curve along the top of the bar. Start with a level circular arc, then test an S-bend before adding changes in grade.
-
-- Build a table of cumulative distances at setup. Sample the point, tangent and local side at distance `s` in metres. Advance along the curve by signed distance. A 90° turn of radius 4 m should cover about 6.28 m from end to end in either direction.
-- Use one rail ID throughout the curve. Apply endpoint clearance only at the two physical ends. Passing an internal sample must preserve the balance, combo and contact distance.
-- Sweep nearby spans with the [probe](../modules/vehicles/rail-grind/rail.ts). Refine the landing on the curve and aim [assistance](../modules/vehicles/rail-grind/magnet.ts) along the tangent there. Reject duplicate points, sharp reversals and ambiguous self-intersections in the first version.
-- On pop, release along the current tangent. A curved rail can turn away underneath the rider. Predict the actual return crossing before showing that a regrind is possible. Exit should skip the entire bar until ground contact.
-- Derive [visible metal and sparks](../modules/vehicles/rail-grind/demo/track.ts) and [kinematic fall colliders](../modules/vehicles/rail-grind/demo.ts) from the same path. Check that both trucks clear nearby posts on tight bends. Keep bars out of the board's fixed terrain queries.
-
-## 2. Ramp jumps
-
-The [demo park](../modules/vehicles/skateboard/demo/park.ts) already extrudes distance and height pairs across a width and uses the resulting vertices for a Rapier triangle mesh. Extract this into a reusable profile with an ID, origin, heading, width, ordered knots and explicit lip and landing spans. Use metres and radians. Build the Three.js surface and fixed collider from one transformed profile.
-
-| Practice line | What to verify |
+| Line | Try this |
 | --- | --- |
-| Bank | Roll partway up and back down. Preserve contact through the stall and turn the camera once. |
-| Kicker to flat | Carry the incoming tangent velocity off the lip. Compare coasting, an early ollie and a charged ollie at the lip. Apply lift once. |
-| Tabletop | Keep slow riders rolling across the deck. Check a faster jump that clears the deck and lands on the downslope. |
-| Gap to bank | Try a short landing, a clean transition and an overshoot. The prediction must respect the width and ends of the receiving ramp. |
-| Kicker to rail | Spin and flip onto the rail, then jump to the bank. Verify the order of contacts and repeat with assistance off. |
+| Twin curves | Switch between the two S bends. Center the stick for a same-rail hop. Queue a new grind before you jump. |
+| Stairs | Start on the 3.2 m deck. **Ride stairs** lines up the middle of three rails over 16 steps. Use the banks on either side to get back up. |
+| Big air | **Start run** drops from 9.4 m to the kicker. Tap X twice and F to take a 360° Kickflip over the gap. Let the ramp launch you. |
+| Bowl | **Drop in** uses the open lane to the left of the low rail. Keep pushing through the far bank. **Spine air** takes the other lane over the mound and up the curved wall. Queue a spin and flip before the lip. |
+| Halfpipe | Hold W to pump at the bottom, tap Space for extra lift and press Flip or Spin on the way up. Let the board come back down. Steer out through either side on the flat. |
+| Pier | Try **Side entry** or open the **Tricks** grid. This is the original straight 18 m bar. |
 
-## 3. Halfpipe as a separate module
+The 88 × 82 m park has eight bars. Its [layout](../modules/environment/skate-park/layout.ts) exports the starts and rail coordinates. Use the adjacent roll-ins or ride the full arc through either end of the 3.1 m deep concrete bowl. To enter the pipe from the street, roll across the flat between Z = 5 and 19 at X = −37 or −15. For a dedicated practice session with adjustable starting speed, use the separate [Halfpipe](halfpipe.md) module.
 
-The street probe requires an upward normal component of at least 0.55. Its front bumper treats steeper faces as obstacles. A vertical transition also breaks the assumption that landing time can be estimated by dividing by the upward normal component.
+## Install in a Three.js project
 
-Give a future `halfpipe` module its own profile and support calculation. Define flat length, transition radius, vertical extension, width and deck depth in metres. Track distance along the cross-section and distance parallel to the coping. Use the local tangent and inward normal on the walls. Project gravity onto the tangent and preserve speed along the coping. Suspend the street probes only for the wall under active support.
+From this checkout, review the plan first. Keep the six modules on one revision. For just the curved rails or halfpipe, install [Rail Grinding](rail-grind.md#skate-pack) or [Halfpipe](halfpipe.md#integration) directly.
 
-Start with an unpowered run between the two walls. The rider should reverse below the lip at low speed, with no speed gain over repeated passes. Then add a lip release with world velocity and a swept return to the finite surface. Handle the deck, the open ends and a missed return explicitly. Treat coping grinds as an optional handoff to Rail Grinding. Keep the halfpipe independently installable and give it its own demo and tests.
+```sh
+npm run om -- add skate-park@0.1.0 --project ../game --dry-run
+npm run om -- add skate-park@0.1.0 --project ../game
+npm install --prefix ../game --ignore-scripts
+npm run om -- check --project ../game
+```
 
-## Verification and cleanup
+Supply your lit scene, camera, renderer and input sample. Set up a dedicated world for one rider as in the [standalone example](../modules/environment/skate-park/example.ts).
 
-Repeat each line with identical input timing at 30, 60, 120 and 240 Hz. Record contact IDs, speed, heading, landing count and position. Inspect the actual board, camera and support geometry in the browser. Reset mid-turn and mid-flight to clear pending contacts and trick choices. On disposal, remove only the meshes, colliders and listeners created by the extension. Check that the host world remains usable and that the original straight-rail tests still pass.
+```ts
+import RAPIER from '@dimforge/rapier3d-compat'
+import { createSkatePark } from './open-mechanics/modules/environment/skate-park'
+import type { GrindInput } from './open-mechanics/modules/vehicles/rail-grind'
+
+await RAPIER.init()
+const world = new RAPIER.World({ x: 0, y: -14, z: 0 })
+const park = createSkatePark(world, { difficulty: 'Easy', transferReach: 2.6 })
+scene.add(park.root)
+park.reset('Twin curves')
+
+function update(seconds: number, input: GrindInput) {
+  park.advance(seconds, input)
+  camera.lookAt(park.pack.board.state.position)
+}
+
+function unmount() {
+  park.dispose()
+  world.free()
+}
+```
+
+## Contact and ownership
+
+- Advance only the park. The [park controller](../modules/environment/skate-park/index.ts) routes each sample to the skate pack or halfpipe. Both borrow the same board, spin and flip state. Track the active contact with `park.pipe.state.phase` and `park.state.phase`. The pipe owns the board until its phase is `exit`.
+- The [terrain builder](../modules/environment/skate-park/terrain.ts) uses the same triangle positions for the rendered concrete and Rapier ground. On street surfaces the board launches on the incoming tangent at a sharp crest. Gentle changes between triangles keep support. The separate pipe profile handles vertical transitions and returns to the same lip.
+- [Rail Grinding](rail-grind.md#rail-contract) samples the top of the steel in metres along each bar. Rendered metal and simplified fall colliders follow that path. Use `park.state.rightRailId` and `leftRailId` for prompts, send `{ transfer: 1 }` once to hop right and read `transfers` on landing. Pass a signed spin in degrees and a flip name on the same tick to combine them.
+- Set `difficulty`, `pushSpeed`, `pump` and `transferReach` with `park.configure`. For advanced tuning, the third factory argument accepts the [Skate Pack options](../modules/vehicles/rail-grind/pack.ts). The controls, camera, sky, harbour scenery and assisted approaches belong to the demo. The installable park owns the rider, geometry and physics objects.
+
+## Limits and checks
+
+The course has static surfaces. The board uses a centre support probe, simplified bumpers and assisted rail alignment. Tight turns can separate a truck from the top of a curved rail. Sharp obstacles and stair edges can stop the rider. The halfpipe has decorative decks and coping. Return to the street through the flat openings. The scripted previews assume default values. A slow approach, extra friction or late input can miss a landing.
+
+Run `npm test -- modules/environment/skate-park modules/vehicles/rail-grind modules/vehicles/halfpipe` and `npm run verify`. The [park browser tests](../tests/skate-park.spec.ts) compare contact IDs, positions, trick outcomes and control sizes. Also follow the [manual checks](playtesting.md#park-and-traversal) on real devices.
