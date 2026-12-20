@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "id": "spiral-gravity",
+  "name": "Spiral Gravity",
+  "version": "0.1.0",
+  "category": "movement",
+  "capability": "surface-gravity",
+  "tags": [
+    "gravity",
+    "spiral",
+    "loop",
+    "runner",
+    "character",
+    "upside-down",
+    "jump",
+    "rapier",
+    "corkscrew"
+  ],
+  "description": "Sprint up a wall, run upside down and jump back onto the ceiling of a corkscrew track.",
+  "author": "Open Mechanics Contributors",
+  "contributors": [],
+  "license": "MIT",
+  "assets": [],
+  "dependencies": {},
+  "peers": {
+    "three": "^0.187.0",
+    "@dimforge/rapier3d-compat": "^0.21.0"
+  },
+  "runtime": false,
+  "visualProfiles": ["3d-simple"],
+  "backends": ["webgl2"],
+  "devices": ["desktop", "mobile"],
+  "inputs": ["keyboard", "mouse", "gamepad", "touch"],
+  "api": [
+    "createSpiralTrack({ radius?, pitch?, width?, turns?, lead? }) returns a finite path in metres",
+    "track.sample(distance, lane?, output?) returns the surface position, rotation and local axes",
+    "createSpiralGravity(track?, settings?) after await RAPIER.init()",
+    "runner.advance(seconds, { forward?, right?, jump?, sprint? }) returns the current pose",
+    "runner.configure(settings), runner.reset(distance?, lane?), runner.dispose()"
+  ],
+  "parameters": {
+    "runSpeed": {
+      "type": "number",
+      "label": "Run speed",
+      "unit": "m/s",
+      "min": 3,
+      "max": 11,
+      "step": 0.25,
+      "default": 7
+    },
+    "sprintMultiplier": {
+      "type": "number",
+      "label": "Sprint multiplier",
+      "unit": "×",
+      "min": 1,
+      "max": 2,
+      "step": 0.05,
+      "default": 1.6
+    },
+    "acceleration": {
+      "type": "number",
+      "label": "Acceleration",
+      "unit": "m/s²",
+      "min": 10,
+      "max": 80,
+      "step": 1,
+      "default": 38
+    },
+    "gravity": {
+      "type": "number",
+      "label": "Local gravity",
+      "unit": "m/s²",
+      "min": 8,
+      "max": 40,
+      "step": 1,
+      "default": 22
+    },
+    "jumpHeight": {
+      "type": "number",
+      "label": "Jump height",
+      "unit": "m",
+      "min": 0.4,
+      "max": 3,
+      "step": 0.05,
+      "default": 1.65
+    }
+  },
+  "lifecycle": "Create a track, initialize Rapier, construct one controller per runner and advance once per frame. Copy the returned position and rotation onto a foot-origin model. Dispose to free the private physics world.",
+  "events": [],
+  "outputs": [
+    "state.position, rotation and gravity in world space",
+    "state.surface (track frame with angle in radians), state.distance, lane, speed, lift, height and time",
+    "state.grounded, inverted, jumps and landings"
+  ],
+  "controls": {
+    "Play loop": "Sprint through two turns with a jump at each crown. Move to take over.",
+    "W / S": "Run forward or reverse. On touch use the stick.",
+    "A / D": "Move across the track. Controls stay relative to the track as you invert.",
+    "Shift": "Sprint. Hold Sprint on touch.",
+    "Space": "Jump away from the track, even upside down.",
+    "Side view": "Keep the horizon level. Follow view rolls with the track. Drag to orbit in Follow view.",
+    "Debug": "Show the local direction of gravity at your feet.",
+    "PS5": "Use the left stick to run, L3 to sprint, × to jump and the right stick to orbit.",
+    "Xbox": "Use the left stick to run, click it to sprint, A to jump and the right stick to orbit."
+  },
+  "limitations": [
+    "Analytic spiral ribbon only. Motion is constrained to the strip and stops at its edges and ends.",
+    "Rapier simulates the capsule and floor in an unrolled coordinate system. Unrelated world-space objects do not collide with the runner. Jumps stay attached to the local gravity field.",
+    "Physics runs at 120 Hz and caps elapsed time at 250 ms per call. Use Side view to avoid a rolling camera."
+  ],
+  "compatibility": "Three.js and Rapier WebAssembly. The demo uses WebGL 2. Gamepad support requires a standard browser mapping. Reduced-motion mode starts in Side view.",
+  "status": "experimental"
+}
