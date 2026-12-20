@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "id": "halfpipe",
+  "name": "Halfpipe",
+  "version": "0.1.0",
+  "category": "vehicles",
+  "capability": "halfpipe",
+  "tags": [
+    "skateboard",
+    "vert",
+    "halfpipe",
+    "air",
+    "pumping",
+    "kickflip",
+    "heelflip",
+    "air-spin",
+    "transitions"
+  ],
+  "description": "Pump through concrete transitions, launch a spin and flip above the coping, then carry speed to the opposite wall.",
+  "author": "Open Mechanics Contributors",
+  "contributors": [],
+  "license": "MIT",
+  "assets": [],
+  "dependencies": { "skateboard": "^0.1.4" },
+  "peers": { "three": "^0.187.0", "@dimforge/rapier3d-compat": "^0.21.0" },
+  "runtime": false,
+  "backends": ["webgl2"],
+  "visualProfiles": ["3d-stylized"],
+  "devices": ["desktop", "mobile"],
+  "inputs": ["keyboard", "mouse", "gamepad", "touch"],
+  "api": [
+    "createHalfpipe(board, dimensions?, settings?) borrows one Skateboard. The origin is the bottom centre. X follows the coping. Z crosses the flat.",
+    "pipe.reset(speed = 14.8) places the rider at centre. Positive speed in m/s starts towards −Z.",
+    "pipe.canEnter() tests the flat. pipe.enter() takes over a grounded board there and preserves its velocity.",
+    "pipe.advance(seconds, {push?, brake?, steer?, ollie?, tuck?, spin?, flip?}) returns pipe.state and updates board.state",
+    "pipe.configure(settings). pipe.release() before teleporting the board. pipe.dispose() leaves the host board alive.",
+    "createProfile({x?, y?, z?, width?, flat?, radius?, vert?, deck?}). profile.sample(s) gives local y, z and pitch at signed distance s.",
+    "createPipeMesh(pipe.profile) from ./mesh returns a Three.js mesh. followPipe(camera, pipe, orbit?) from ./camera updates perspective framing."
+  ],
+  "parameters": {
+    "pump": {
+      "type": "number",
+      "label": "Pump acceleration",
+      "unit": "m/s²",
+      "min": 0,
+      "max": 12,
+      "default": 9.5,
+      "step": 0.1
+    },
+    "speedLimit": {
+      "type": "number",
+      "label": "Pump target at bottom",
+      "unit": "m/s",
+      "min": 8,
+      "max": 18,
+      "default": 15.1,
+      "step": 0.1
+    },
+    "pop": {
+      "type": "number",
+      "label": "Lip boost",
+      "unit": "m/s",
+      "min": 0,
+      "max": 3,
+      "default": 1.8,
+      "step": 0.1
+    },
+    "friction": {
+      "type": "number",
+      "label": "Rolling resistance",
+      "unit": "m/s²",
+      "min": 0,
+      "max": 1,
+      "default": 0.16,
+      "step": 0.01
+    }
+  },
+  "lifecycle": "Create with one existing board. Take control with reset or enter, then advance only the pipe until phase is exit. Pose the rider after advancing. Dispose the pipe before the board. The host owns the optional mesh, camera, rider and world.",
+  "events": [],
+  "outputs": [
+    "state.phase (ride, air or exit), wall (−1, 0, 1), distance in metres",
+    "state.axialSpeed, lateralSpeed in m/s, launches, landings, boost, height and bestAir above the coping in metres",
+    "board.state with position, normal, velocity, motion, spin and air"
+  ],
+  "controls": {
+    "Ride halfpipe": "Start at speed. Hold W or push the stick up to keep pumping. The board rolls back automatically.",
+    "Play line": "Watch a 360° Kickflip and a 180° Heelflip on opposite walls at default settings. Move or select a trick to take over.",
+    "W / S": "Pump / brake. Lower the pump target to practise rolling back below the lip.",
+    "Space / Boost": "Tap once before a launch for extra lift at the coping.",
+    "Z / X": "Spin left or right. Tap twice for 360°. Combine with a flip on approach or early in flight.",
+    "F / Flip": "Neutral Kickflip, left Heelflip, right Shove-it. Try pressing just as the wheels clear the wall.",
+    "A / D": "Move along the coping. Exit at either open end of the flat.",
+    "PS5": "Left stick up to pump, × boost, □ flip, L1 / R1 spin. Hold left and press □ for a Heelflip.",
+    "Xbox": "Left stick up to pump, A boost, X flip, LB / RB spin. Double tap RB for 360°.",
+    "Drag": "Orbit the camera. Shift or Tuck crouches on the transition.",
+    "Debug": "Inspect the support normal and velocity."
+  },
+  "limitations": [
+    "The profile is stationary and aligned to world X and Z. The rider follows a constrained transition with gravity 14 m/s². Steering along the coping is assisted.",
+    "Air returns to the same lip. A guard keeps the rider inside the lane on transitions and during flight. Deck drops, coping grinds and missed catches are outside this model.",
+    "Boost adds lift at the lip only. One flip and one signed spin per jump. Very short flights can interrupt a trick.",
+    "The host must provide street terrain at the bottom height beyond the open ends. Elapsed time above 250 ms per frame is discarded."
+  ],
+  "compatibility": "Uses the existing Three.js board and its Rapier street world. The pipe support itself is analytical. Demo requires WebGL 2 and WebAssembly. Gamepad controls assume the browser standard mapping.",
+  "status": "experimental"
+}
