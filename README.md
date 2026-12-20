@@ -33,10 +33,13 @@ In **Playground**, click **Play route** to watch real simulated input traverse t
 | [realistic-water](modules/water/realistic-water) | Fresnel shading, planar reflections and refraction | Orbit past the sun and vary roughness |
 | [skateboard](modules/vehicles/skateboard) | Push, turn, brake, crouch and ollie | Hold W to push, charge and release Space |
 | [active-ragdoll](modules/physics/active-ragdoll) | Brace for impact, fall and remount the board | Choose **Play fall** or press Space while riding |
+| [rail-grind](modules/vehicles/rail-grind) | Land a 50-50, balance and exit on either end of a rail | Choose **Play grind**, then tap Space or lean with A and D |
 
 The two water surfaces render visual effects. They do not simulate fluids. Swimming samples volumes independently. The [skateboard adaptation](docs/skateboard.md) preserves selected street behavior from a local prototype using original source and procedural assets.
 
 [Active Ragdoll](docs/active-ragdoll.md) adds a fall controller to the skateboard's Stylized rider. The [optional Blender export](scripts/panda/README.md#export-a-fall) lets you inspect the same motion frame by frame.
+
+[Rail Grinding](docs/rail-grind.md) combines both controllers. Follow the painted arrows, land on the metal bar and tap toward the middle of the balance meter. The [50-50 export](scripts/panda/README.md#export-the-50-50) includes the stationary bar for checking truck placement.
 
 ## Install from source
 

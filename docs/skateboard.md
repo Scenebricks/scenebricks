@@ -2,6 +2,8 @@
 
 For the optional physics-driven fall, see [Active Ragdoll](active-ragdoll.md). Its demo binds Space to falling. The standard skateboard demo keeps Space for the ollie.
 
+[Rail Grinding](rail-grind.md) combines the two controllers and keeps the ollie input. For another external support, set the board's outgoing velocity, then call `board.releaseSupport()` once when it leaves the support. Pass `true` for a new pop. This starts the next airborne phase without carrying over the entry jump's timing.
+
 The owner’s existing local project contains both a Rust / Bevy / Rapier controller and an Unreal prototype. Inspection was read-only. The street behavior in the Rust controller was selected because it has dedicated steering and push tests. The reference snapshot was `a7ecd05`, particularly `src/skate.rs` and `src/skate/carve.rs`.
 
 ## Behavior to retain
