@@ -72,6 +72,102 @@ it('squints on a hard landing and restores open eyes on reset without carrying p
   }
 })
 
+it('plants a kick, the middle or a single truck on the rail and keeps both boots within reach', () => {
+  const world = new RAPIER.World({ x: 0, y: -14, z: 0 })
+  const board = createSkateboard(world)
+  const rider = createRider('stylized')
+  const deck = rider.root.getObjectByName('Board')!
+  const hips = rider.root.getObjectByName('Hips')!
+  const { state } = board
+  const { motion, position, normal } = state
+  state.heading = Math.PI / 2
+  normal.set(0.13, 1, 0).normalize()
+  position.set(-3, 2, 1)
+  const crown = position.clone().addScaledVector(normal, 0.0335)
+  const foot = (id: string) =>
+    deck.worldToLocal(rider.skeleton!.getBoneByName(id)!.getWorldPosition(new Vector3()))
+  try {
+    for (const sign of [-1, 1]) {
+      for (const side of [-1, 1]) {
+        for (const [z, y, turn, pitch] of [
+          [0.4 * sign, 0.1, side, 0.206 * sign],
+          [0.248 * sign, 0.0335, 0, 0.2 * sign],
+          [0, 0.075, side, 0],
+        ]) {
+          motion.railPivot = z
+          for (const load of [0, 0.3, 0.7, 1]) {
+            motion.railWeight = load
+            motion.noseSlide = turn * load
+            motion.nose = pitch * load
+            motion.spread = 1.1
+            for (const bend of [0, 0.46, 1]) {
+              state.lean = turn ? 0 : side * 0.94
+              motion.bend = bend
+              rider.pose(state)
+              for (const id of ['shin_front', 'foot_front', 'shin_rear', 'foot_rear'])
+                expect(rider.skeleton!.getBoneByName(id)!.position.length()).toBeCloseTo(0.416, 7)
+              if (!load) expect(rider.root.position.equals(position)).toBe(true)
+              if (load !== 1) continue
+              const contact = deck.localToWorld(new Vector3(0, y, z))
+              expect(contact.distanceTo(crown)).toBeLessThan(1e-7)
+              const front = foot('foot_front')
+              const rear = foot('foot_rear')
+              if (z === 0) {
+                expect(hips.position.z).toBeCloseTo(0)
+                expect(rear.z - front.z).toBeGreaterThan(0.52)
+              } else {
+                // The loaded boot stays directly over the support. The
+                // opposite end is lifted, including on a sloping rail.
+                expect(hips.position.z * sign).toBeGreaterThan(0.17)
+                const loaded = sign > 0 ? rear : front
+                expect(Math.abs(loaded.z - z)).toBeLessThan(0.04)
+                const opposite = deck.localToWorld(new Vector3(0, y, -z))
+                expect(opposite.sub(crown).dot(normal)).toBeGreaterThan(0.09)
+              }
+            }
+          }
+        }
+      }
+    }
+  } finally {
+    rider.dispose()
+    board.dispose()
+    world.free()
+  }
+})
+
+it('keeps the original front pivot by default and drops external contacts when skating resumes', () => {
+  const world = new RAPIER.World({ x: 0, y: -14, z: 0 })
+  const board = createSkateboard(world)
+  const rider = createRider()
+  const { motion } = board.state
+  try {
+    motion.noseSlide = -1
+    motion.nose = -0.206
+    rider.pose(board.state)
+    const before = rider.root.position.clone()
+    motion.railWeight = 1
+    motion.railPivot = -0.4
+    rider.pose(board.state)
+    expect(rider.root.position.distanceTo(before)).toBeLessThan(1e-8)
+    for (const resume of [() => board.releaseSupport(true), () => board.advance(1 / 120), board.reset]) {
+      Object.assign(motion, { noseSlide: 1, railPivot: 0.4, railWeight: 1 })
+      resume()
+      expect(motion.noseSlide).toBe(0)
+      expect(motion.railPivot).toBeUndefined()
+      expect(motion.railWeight).toBeUndefined()
+      rider.pose(board.state)
+      expect(rider.root.position.equals(board.state.position)).toBe(true)
+    }
+    motion.railWeight = NaN
+    expect(() => rider.pose(board.state)).toThrow(/support weight/)
+  } finally {
+    rider.dispose()
+    board.dispose()
+    world.free()
+  }
+})
+
 it('uses the same push and ollie targets on either visual profile and supports swapping midair', () => {
   const world = new RAPIER.World({ x: 0, y: -14, z: 0 })
   world.createCollider(RAPIER.ColliderDesc.cuboid(100, 1, 100).setTranslation(0, -1, 0))

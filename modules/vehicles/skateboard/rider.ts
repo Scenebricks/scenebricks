@@ -110,6 +110,20 @@ export function createRider(profile: 'simple' | 'stylized' = 'simple') {
     dir = new T.Vector3()
   const down = new T.Vector3(0, -1, 0)
   const flip = new T.Quaternion(1, 0, 0, 0)
+  // The deck, boots, pelvis and arms all use the same support point. A yaw
+  // alone doesn't distinguish balancing on a kick from sliding on the middle.
+  const support = { z: 0, weight: 0, kick: 0, truck: 0, center: 0 }
+  function supportAt(m: Controls['motion']) {
+    const z = m.railPivot ?? -0.4
+    const weight = m.railWeight ?? Math.abs(m.noseSlide)
+    if (!Number.isFinite(z) || !Number.isFinite(weight) || weight < 0 || weight > 1)
+      throw RangeError('Expected a finite deck pivot and a support weight from 0 to 1')
+    support.z = z
+    support.weight = weight
+    support.kick = Math.abs(z) > 0.327 ? weight : 0
+    support.truck = z !== 0 && !support.kick ? weight : 0
+    support.center = z === 0 && m.noseSlide ? weight : 0
+  }
   // The groups are construction frames for the panda and rigid pieces for Simple.
   function segment(color: string, width: number, depth: number, model?: T.Group) {
     const piece = model ?? box(root, color, 0, 0, 0, width, 0.34, depth, 0.069)
@@ -160,17 +174,19 @@ export function createRider(profile: 'simple' | 'stylized' = 'simple') {
       const rear = s === 1
       const reach = rear ? m.reach : 0
       const heel = rear ? m.heel : 0
-      const stance = Math.abs(m.noseSlide)
-      const slide = rear ? m.sweep : -0.052 * m.nose * (1 - stance)
-      // Slide the front sole up over the curved kick. The back foot stays
-      // above the rear truck and controls how far the tail lifts.
+      const { z, kick, truck, center } = support
+      const onKick = s * z > 0 ? kick : 0
+      const slide = rear ? m.sweep : -0.052 * m.nose * (1 - kick - truck - center)
+      // Load the foot over the curved kick. Keep the other near its truck.
+      // On the flat middle, widen the stance and turn the shoes outward.
+      const widen = 0.021 * kick + 0.119 * onKick + 0.025 * truck + 0.042 * center
       foot.position.set(
         -0.014 - 0.236 * reach,
-        0.186 - 0.1115 * reach + heel + (rear ? 0 : 0.021 * stance),
-        s * 0.223 + slide + (rear ? 0.021 : -0.14) * stance,
+        0.186 - 0.1115 * reach + heel + 0.021 * onKick,
+        s * (0.223 + widen) + slide,
       )
-      foot.rotation.set(0, rear ? 1.38 - 1.34 * reach : 1.09 - 0.52 * m.weight, 0)
-      if (!rear && stance) foot.rotation.x = stance * 0.26
+      const yaw = rear ? 1.38 - 1.34 * reach : 1.09 - 0.52 * m.weight
+      foot.rotation.set(-s * 0.26 * onKick, yaw + (rear ? 0.34 : 0.14) * center, 0)
       if (rear) {
         // Cancel deck roll during contact and fade it back in over the first
         // 65 mm of lift. Even a slight carve can sink the toe at this point.
@@ -226,7 +242,9 @@ export function createRider(profile: 'simple' | 'stylized' = 'simple') {
       // The arms oppose the travelling leg, open on takeoff and settle after impact.
       const counter = m.weight * 0.19 + m.sweep * 0.78
       const wing = m.spread * (1.18 - s * (0.11 + m.nose * 0.31)) + Math.abs(lean) * 0.39 + low * 0.17
-      const angle = 0.26 + wing + s * lean * 0.22 - s * Math.abs(m.noseSlide) * (m.nose + 0.206)
+      const { z, kick, truck, center } = support
+      const tilt = (kick + truck) * (m.nose - Math.sign(z) * 0.206) + center * m.nose
+      const angle = 0.26 + wing + s * lean * 0.22 - s * tilt
       dir.set(-0.18 - 0.44 * s * counter, -Math.cos(angle), s * Math.sin(angle) - s * counter)
       elbow.copy(shoulder).addScaledVector(dir.normalize(), 0.285)
       dir.set(
@@ -252,19 +270,28 @@ export function createRider(profile: 'simple' | 'stylized' = 'simple') {
   let disposed = false
   function controls(state: Controls, targets?: RiderTargets) {
     const { motion: m, lean } = state
+    supportAt(m)
     deck.rotation.set(m.nose, 0, -0.042 * lean)
-    // Allow the legs to extend at pop and on descent. The torso remains
-    // independent of the deck, with the gaze directed along the course.
+    // Settle over the loaded end. On a boardslide, stay low with weight
+    // between the trucks and open the shoulders toward the line of travel.
     const low = m.bend
-    const stance = Math.abs(m.noseSlide)
+    const { z, kick, truck, center } = support
+    const side = Math.sign(z)
+    const free = 1 - kick - truck - center
     hips.position.set(
       0.042 + lean * 0.214 + 0.063 * low - 0.09 * m.weight,
-      0.964 - low * 0.344,
-      T.MathUtils.lerp(-0.144 * m.weight - m.nose * 0.172, -0.277 + m.nose * 0.32, stance),
+      0.964 - low * 0.344 - 0.045 * center,
+      free * (-0.144 * m.weight - m.nose * 0.172) +
+        kick * (side * 0.277 + m.nose * 0.32) +
+        truck * (side * 0.17 + m.nose * 0.22) +
+        center * m.nose * 0.18,
     )
     hips.rotation.set(
-      T.MathUtils.lerp(-0.08 - low * 0.12 - 0.31 * m.weight, -0.12 + m.nose * 0.56, stance),
-      1.22 - 0.22 * low - 0.35 * m.weight,
+      free * (-0.08 - low * 0.12 - 0.31 * m.weight) +
+        kick * (side * 0.12 + m.nose * 0.56) +
+        truck * (side * 0.053 + m.nose * 0.44) +
+        center * m.nose * 0.37,
+      1.22 - 0.22 * low - 0.35 * m.weight + 0.13 * center * m.noseSlide,
       -lean * 0.32 + 0.38 * low + 0.025,
       'ZXY',
     )
@@ -292,12 +319,13 @@ export function createRider(profile: 'simple' | 'stylized' = 'simple') {
       .copy(pitch.setFromUnitVectors(up, state.normal))
       .multiply(spin.setFromAxisAngle(up, -state.heading - turn * Math.PI * 0.5))
     controls(state, targets)
-    if (turn) {
-      // Keep the underside of the curved kick on the support as the tail
-      // tilts. The simulation origin still follows the hanger plane.
-      contact.set(0, 0.1, -0.4).applyQuaternion(deck.quaternion)
+    if (support.weight) {
+      // Local underside of each deck feature. Keep that point on the bar
+      // while the board tilts. The simulation origin follows the hanger plane.
+      const height = support.kick ? 0.1 : support.center ? 0.075 : 0.0335
+      contact.set(0, height, support.z).applyQuaternion(deck.quaternion)
       contact.y -= 0.0335
-      root.position.addScaledVector(contact.applyQuaternion(root.quaternion), -Math.abs(turn))
+      root.position.addScaledVector(contact.applyQuaternion(root.quaternion), -support.weight)
     }
     rig?.update(state)
   }

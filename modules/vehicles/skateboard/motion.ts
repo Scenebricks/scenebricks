@@ -13,8 +13,7 @@ const rest = {
   sweep: 0,
   heel: 0,
   nose: 0,
-  // Signed fraction of a quarter turn around the front kick. Set by an
-  // external support after stepping, never inherited by ordinary riding.
+  // Signed fraction of a quarter turn. Positive points the nose right.
   noseSlide: 0,
   tuck: 0,
   spread: 0,
@@ -22,7 +21,15 @@ const rest = {
   bend: 0,
 }
 
-export const restMotion = () => ({ ...rest })
+// Optional contacts let an external support pose the rider without importing
+// a particular trick library. Omitting both preserves the front-kick pivot.
+type SkateMotion = typeof rest & {
+  /** Deck-local Z in metres. Negative is the nose, positive the tail. */
+  railPivot?: number
+  /** Blend into the contact pose, from zero in free flight to one on the bar. */
+  railWeight?: number
+}
+export const restMotion = (): SkateMotion => ({ ...rest })
 
 // The acceleration pulse and the foot plant share one contact window.
 export const plantStart = (duration: number, contact: number) => (duration - contact) * 0.39
@@ -43,8 +50,13 @@ export function createMotion(dt: number, duration: number, gravity: number) {
   let takeoff = 0
   let landing = Infinity
   let load = 0
+  function clearSupport() {
+    pose.noseSlide = 0
+    pose.railPivot = pose.railWeight = undefined
+  }
   function reset() {
     Object.assign(pose, rest)
+    clearSupport()
     distance = takeoff = load = 0
     landing = Infinity
   }
@@ -72,7 +84,7 @@ export function createMotion(dt: number, duration: number, gravity: number) {
   }
 
   function step(board: Frame, stroke: number, contact: number, pop: boolean, touchdown: number) {
-    pose.noseSlide = 0
+    clearSupport()
     if (stroke >= 0 && board.grounded) push(stroke, contact, board.speed)
     else {
       pose.planted = false
@@ -120,7 +132,8 @@ export function createMotion(dt: number, duration: number, gravity: number) {
   function release(popSpeed: number) {
     takeoff = popSpeed
     landing = Infinity
-    pose.nose = pose.noseSlide = pose.tuck = pose.impact = 0
+    clearSupport()
+    pose.nose = pose.tuck = pose.impact = 0
     pose.phase = popSpeed > 0 ? 'pop' : 'float'
   }
   return { pose, step, reset, release }

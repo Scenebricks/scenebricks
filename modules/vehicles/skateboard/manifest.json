@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "skateboard",
   "name": "Skateboard",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "category": "vehicles",
   "capability": "skateboard",
   "visualProfiles": ["3d-stylized", "3d-simple"],
