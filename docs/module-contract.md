@@ -35,6 +35,10 @@ Use [the sample manifest](../templates/module/manifest.json) as a minimal starti
 | `events`, `outputs`, `controls` | Document emitted event names and outputs as arrays. Map control labels to instructions. Empty collections are valid where inapplicable. |
 | `compatibility`, `limitations`, `status` | Include version or hardware caveats, performance cost and unsupported cases. Allowed maturity values are `experimental`, `beta` and `stable`. Maintainers decide promotion. |
 
+### Controller tips
+
+Include concise button instructions in the manifest's `controls` object. When both `PS5` and `Xbox` are present the studio displays a switchable tip below the viewport. This selector changes the legend only. Bind the same actions in the input adapter and test the buttons in the real demo. Keep hardware checks separate from simulated API input. See [skate controls](skate-controls.md) for an example.
+
 ### Visual styles
 
 Use `"visualProfiles": ["3d-stylized", "3d-simple"]` when a demo opens in a stylized scene and also offers a simplified view. Each entry must correspond to an implemented preview. A single style needs just one entry. Omit the field when the demo has no declared style. Explore lists only styles present in the catalog and matches any entry in a module's list. Modules without this field remain discoverable when the style filter is clear.

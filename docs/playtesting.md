@@ -16,6 +16,8 @@ Playwright checks touch interaction in Chromium, including simultaneous contacts
 
 ### Rail combo on a phone
 
+Tap ↷ twice, then **Tricks → Heelflip**. Confirm a 360° Heelflip into Noseslide. Check that the gauge ends above the spin buttons. Tap ↶ once, then Flip and Exit. Expect a 180° Kickflip out, a **Switch** landing and the opposite foot pushing. Repeat with the opposite directions, hold the spin button to confirm a single press, and check a third tap clears a queued turn.
+
 Open **Tricks**, tap **Heelflip** and watch for **Heelflip → Noseslide** on the first catch. Confirm that **Flip** stays above **Exit** and **Grind** above **Ollie**. Tap Flip, then Ollie to kickflip back onto the bar. Hold the stick right, tap Flip, let go of the stick and tap Exit. Check for **Shove-it** and a ride away on the ground. Repeat in fullscreen. Watch for clipped labels, long-press text selection, accidental steering during the hold or two actions sharing a hit area.
 
 Start with **Side entry** at the default settings. Look for **Rail assist** during the jump, then balance as the rider lands. Reset, set **Rail magnet** to zero and repeat. The unassisted diagonal should miss. Restore defaults and try a free approach from the opposite side. Press Grind as you ollie and watch the board turn onto the bar. With **Auto catch** off, omit Grind to cross the bar without attaching.
@@ -25,6 +27,10 @@ Start with **Side entry** at the default settings. Look for **Rail assist** duri
 3. Release the stick, hold **Ollie** briefly and release while there is still room to land. Tap **Grind** in the air with the stick centered. Expect **3×** and a 50-50. Check that both trucks meet the bar and the distance excludes the time in the air.
 4. Steer right and tap **Exit**. Expect the board to land beside the rail on the right. Push forward and skate away. Reset and try the opposite side. Near the end of a run, hold **Ollie** and look for **May miss rail** when there is too little bar left.
 5. Switch **Auto catch** off. Choose **Ride rail**, tap **Grind** with the stick left in the air and release both controls. Expect a left-facing Noseslide with the gauge on the right. Queue ↑ with **Grind**, hop and check the front truck lands in a Nosegrind. Hop again with no selection and check that the rail is skipped. On Normal, steer until you fall, then push forward after recovery without a retry prompt.
+
+### Physical gamepads
+
+Use a secure browser context such as localhost. Test a DualSense and an Xbox controller, via USB and Bluetooth where available. Focus the demo and press a button. Select the matching tips below the viewport. Check the [three-trick line](skate-controls.md#link-three-tricks-in-rail-grinding) with the D-pad first and then the left stick. Confirm a held shoulder produces one 180°, two presses give a 360° and holding Flip cannot retrigger on the next hop. Compare camera orbit and balance while queuing the trick. Test disconnect and focus loss. Record controller, connection, browser, OS and whether the browser reports a standard mapping.
 
 ### Reusing the controls
 

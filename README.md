@@ -32,14 +32,17 @@ In **Playground**, click **Play route** to watch real simulated input traverse t
 | [stylized-water](modules/water/stylized-water) | Three.js TSL waves and foam | Change the shore color, toggle low detail |
 | [realistic-water](modules/water/realistic-water) | Fresnel shading, planar reflections and refraction | Orbit past the sun and vary roughness |
 | [skateboard](modules/vehicles/skateboard) | Carve, ollie and flip with a camera that follows rollbacks | Hold W, load Space, tap F and release Space |
+| [air-spin](modules/movement/air-spin) | Turn 180° or 360° around the travel heading, land switch and keep momentum | Choose **180° Heelflip** or **360° Kickflip** |
 | [active-ragdoll](modules/physics/active-ragdoll) | Brace for impact, fall and remount the board | Choose **Play fall** or press Space while riding |
-| [rail-grind](modules/vehicles/rail-grind) | Link six grinds and slides with three air tricks, rail magnet and balance | Try **Tricks → Kickflip**, then ← + F followed by E to heelflip out |
+| [rail-grind](modules/vehicles/rail-grind) | Combine spins and flips with six grinds and slides, rail magnet and balance | Choose **Side entry**, tap X twice, then F to 360° kickflip in |
 
 The two water surfaces render visual effects. They do not simulate fluids. Swimming samples volumes independently. The [skateboard adaptation](docs/skateboard.md) preserves selected street behavior from a local prototype using original source and procedural assets.
 
 [Active Ragdoll](docs/active-ragdoll.md) adds a fall controller to the skateboard's Stylized rider. The [optional Blender export](scripts/panda/README.md#export-a-fall) lets you inspect the same motion frame by frame.
 
 [Rail Grinding](docs/rail-grind.md) includes an optional [Skate Pack](docs/rail-grind.md#skate-pack) that assembles the board, stylized rider, falls and rails in one call. Choose an opening move in **Tricks**. Press **Grind** with a direction to queue your next trick or change it in the air. **Ollie** jumps along the rail, even while steering. Use **Exit** or E to jump off. Disable **Auto catch** to require a selection for every landing. The [50-50 export](scripts/panda/README.md#export-the-50-50) includes the stationary bar for checking truck placement.
+
+For spins, tap Z or X once for 180° and twice for 360°. Select PS5 or Xbox below the demo for button tips. See the [controls and combo guide](docs/skate-controls.md), [Air Spin integration](docs/skateboard.md#air-spin) and [design proposal for curved rails, jumps and a separate halfpipe](docs/skate-park.md).
 
 ## Install from source
 

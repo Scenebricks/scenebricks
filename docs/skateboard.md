@@ -20,6 +20,24 @@ Call `createSkateboard(world)` after stepping a Rapier world containing static, 
 
 Advance with seconds and analog `push` and `brake` in [0, 1], `steer` in [−1, 1], plus `tuck` and `ollie` booleans. Use positive steering for right turns, starting toward −Z. Heading is clockwise in radians. `state.position` is the contact point in metres. Copy it each frame rather than mutating state. Align the board's up vector to `state.normal`. `state.lean`, `state.pushPhase`, `state.charge` and `state.airTime` drive animation. The controller never advances or frees the host world.
 
+## Air Spin
+
+Use [Air Spin](../modules/movement/air-spin) on its own for a rider pivot in another game. For the skateboard it is already installed with the board. See the [controller guide](skate-controls.md) and [three-trick line](skate-controls.md#link-three-tricks-in-rail-grinding).
+
+```sh
+npm run om -- add air-spin@0.1.0 --project ../game --dry-run
+npm run om -- add air-spin@0.1.0 --project ../game
+npm run om -- check --project ../game
+```
+
+The [minimal example](../modules/movement/air-spin/example.ts) requires only TypeScript. Give each rider one controller. In Three.js, put the rider and deck under a common pivot. Travel, collisions and the chase camera stay on the parent. Select signed degrees once, call `spin.launch(expectedFlightSeconds)` at takeoff, then assign `pivot.rotation.y = -spin.advance(seconds).yaw` each frame. The angle is cumulative in radians. Keep any local deck flip below this pivot. If a rail or platform will be reached earlier, pass the remaining time to `spin.anticipate(secondsToContact)`. On first contact assign `pivot.rotation.y = -spin.land().yaw`.
+
+The [Skateboard example](../modules/vehicles/skateboard/example.ts) uses `board.advance(seconds, { spin: -180, flip: 'Kickflip' })` for the frame that selects the combo. Hold and release Ollie normally. A ramp lip can also launch the queued move. The board owns takeoff, rotation and ground contact. A custom support must advance only its own clock, set the board's outgoing velocity and call `board.releaseSupport(true)` on a pop. For a raised catch, notify both `board.spin` and `board.air` with `anticipate` and `land`. Skate Pack handles this for rails.
+
+- Negative turns left, positive turns right. Use `board.spin.tap(-1)` or `tap(1)` for individual presses. Direct `spin` inputs expect degrees. Send only one representation per press.
+- A completed 180° swaps the leading foot. A 360° preserves it. Read `state.spin.switched` and `state.spin.landed` at contact. The default animation takes up to 620 ms and reserves 40 ms before landing. Settings apply on the next launch. An early second tap can extend a 180° while retaining the current yaw.
+- Rotations with less than 160 ms available cannot start. A landing before 97% completion restores the starting yaw and earns no spin. The assisted timing uses estimated terrain height. An unexpected step can interrupt the turn.
+
 ## Flips and follow camera
 
 Tap **F** or **Flip** before releasing an ollie. Center chooses Kickflip, left Heelflip and right Shove-it. The west face button (**□ / X**) works with the D-pad or left stick. Use **Play ollie** and tap Flip during the approach to study the motion at 0.6× speed.

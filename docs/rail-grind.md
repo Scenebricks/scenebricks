@@ -12,6 +12,8 @@ Open **Tricks** at the start to launch the approach with an opening move from th
 
 ## Flip in, switch and flip out
 
+Add **Air Spin** before any of these jumps. Tap **Z / X** (left / right), **L1 / R1** on PS5, **LB / RB** on Xbox or **↶ / ↷** on touch. Tap once for 180°, twice in the same direction for 360° or three times before takeoff to clear. Try the [three-trick spin combo](skate-controls.md#link-three-tricks-in-rail-grinding).
+
 Use **F**, the west face button (**□ / X**) or **Flip**. Choose the direction at the instant you press. You can let go before taking off.
 
 | Direction with Flip | Board movement |
@@ -41,6 +43,7 @@ When skating freely, approach at speed, ollie toward the bar and tap **Grind** a
 | Direction | Arrows or WASD | D-pad or left stick | Stick |
 | Grind | G | △ or Y | Grind |
 | Flip | F | □ or X | Flip |
+| Spin left / right | Z / X | L1 / R1 or LB / RB | ↶ / ↷ |
 | Hop along the rail | Space | × or A | Ollie |
 | Jump off | E | ○ or B | Exit |
 
@@ -89,11 +92,11 @@ Changing skateboard speed, impulse or ollie height changes the timing. Reset def
 
 ## Skate Pack
 
-Install Rail Grinding 0.6.0 to get the optional pack, Skateboard 0.1.3 and Active Ragdoll 0.1.1 together. Replace `../game` with the path to the host project. Keep all three modules on one Git revision.
+Install Rail Grinding 0.7.0 to get the optional pack, Skateboard 0.1.4, Air Spin 0.1.0 and Active Ragdoll 0.1.1 together. Replace `../game` with the path to the host project. Keep all four modules on one Git revision.
 
 ```sh
-npm run om -- add rail-grind@0.6.0 --project ../game --dry-run
-npm run om -- add rail-grind@0.6.0 --project ../game
+npm run om -- add rail-grind@0.7.0 --project ../game --dry-run
+npm run om -- add rail-grind@0.7.0 --project ../game
 npm install --prefix ../game --ignore-scripts
 npm run om -- check --project ../game
 ```
@@ -104,7 +107,10 @@ The [standalone example](../modules/vehicles/rail-grind/example.ts) drives a com
 import { createSkatePack } from './open-mechanics/modules/vehicles/rail-grind/pack'
 import type { GrindInput } from './open-mechanics/modules/vehicles/rail-grind'
 
-const pack = createSkatePack(world, rails, { grind: { autoCatch: false, magnet: 0.8 } })
+const pack = createSkatePack(world, rails, {
+  grind: { autoCatch: false, magnet: 0.8 },
+  spin: { duration: 0.62, landingLead: 0.04 },
+})
 scene.add(pack.root)
 pack.reset({ x: 0, y: 0, z: 17.5 })
 
@@ -118,15 +124,16 @@ function unmount() {
 }
 ```
 
-The pack owns its board, rider, fall controller and rail controller. The host supplies ground and rail geometry, inputs, camera, lights and HUD. The host also frees the world after pack disposal. Call only `pack.advance` for the simulation. Access individual settings through `pack.board.configure`, `pack.fall.configure` and `pack.grind.configure`.
+The pack owns its board, rider, fall controller and rail controller. The host supplies ground and rail geometry, inputs, camera, lights and HUD. The host also frees the world after pack disposal. Call only `pack.advance` for the simulation. Access individual settings through `pack.board.configure`, `pack.board.spin.configure`, `pack.fall.configure` and `pack.grind.configure`.
 
 Pass plain inputs to the pack. It needs no DOM or React.
 
 - Send `grind: true` with `grindX` and `grindZ` in [−1, 1]. Right is positive X and up is negative Z. The axes default to `steer` and zero respectively. Both magnitudes below 0.35 select 50-50. For a right-facing Boardslide send `{ grind: true, grindX: 1, grindZ: -1 }`.
 - Keep `steer` separate for balance. Holding Grind to queue a trick suppresses steering and braking while you choose. On landing, the controller gives you up to 220 ms to release the selection direction. Countersteering works immediately.
-- Send `ollie: true` while charging, then release it to hop. Send `exitRail: true` to jump off on press, using `steer` for the exit side. The shared bindings are opt-in through `createInput(canvas, { grind: ['KeyG'], exitRail: ['KeyE'], flip: ['KeyF'] })`. Map the sampled `jump` to `ollie` and forward `grind`, `grindX`, `grindZ` and `exitRail`.
+- Send `ollie: true` while charging, then release it to hop. Send `exitRail: true` to jump off on press, using `steer` for the exit side. Import `railBindings` from [Skateboard controls](../modules/vehicles/skateboard/controls.ts) and use `createInput(canvas, railBindings)`. Map the sampled `jump` to `ollie` and forward `grind`, `grindX`, `grindZ` and `exitRail`.
 - Import `flipFor` from Skateboard and send `flip: input.flip ? flipFor(input.flipX) : undefined`. A host can also send a named action such as `{ flip: 'Shove-it', exitRail: true }` on one frame. Use `pack.board.state.air` for the air trick and its landing count. The pack's `state.combo` still counts rail catches.
-- A predicted rail crossing shortens the remaining animation time. A credit requires actual contact after the board completes the spin. Unexpected early impacts can cut a flip short. See [the motion and camera contracts](skateboard.md#flips-and-follow-camera) for custom riders.
+- For a 360° Heelflip out, send `{ spin: 360, flip: 'Heelflip', exitRail: true }` once. Negative degrees turn left. For tap controls, call `if (input.spin) pack.board.spin.tap(input.spin)` before advancing. The adapter reports signed tap counts. The pack's `spin` input expects signed degrees.
+- A predicted rail crossing shortens the remaining animation time. Spins and flips count separately on contact. Unexpected early impacts can interrupt either trick. Check `pack.board.state.spin` for landed degrees, stance and count. See [the motion and camera contracts](skateboard.md#flips-and-follow-camera) for custom riders.
 
 ## Supply existing controllers
 
@@ -183,5 +190,7 @@ The host supplies visible meshes. The demo adds a kinematic Rapier bar and posts
 ## Limits and verification
 
 Deck and truck alignment use an assisted constraint. The approach detector handles rolling impacts and descending catches. It can miss slow bumps and airborne side strikes. There is no detailed wheel contact, moving bar or curved path. The [fall controller's limitations](active-ragdoll.md#limits-and-checks) still apply. High drag or a low ollie can stop the preview early.
+
+See [skate park extensions](skate-park.md) for the proposed curved rails, ramp jumps and separate halfpipe module.
 
 Run `npm test -- modules/vehicles/rail-grind` and `npm run verify`. Repeat the [phone combo](playtesting.md#rail-combo-on-a-phone) in portrait and landscape. With a production build and local Chrome, `npm run profile -- --grind` measures the replay and the idle period at the end. Follow the [offline export](../scripts/panda/README.md#export-the-50-50) to review the contact in Blender or load the baked take in a GLB viewer.
