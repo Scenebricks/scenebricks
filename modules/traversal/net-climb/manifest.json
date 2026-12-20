@@ -1,0 +1,87 @@
+{
+  "id": "net-climb",
+  "name": "Cargo Net",
+  "version": "0.1.0",
+  "capability": "net-climb",
+  "tags": ["net", "climb", "wall", "traverse", "climbing", "mantle", "animation", "grip"],
+  "description": "Traverse a cargo net in eight directions, hop between knots and mantle onto the upper deck.",
+  "schemaVersion": 1,
+  "category": "traversal",
+  "author": "Open Mechanics Contributors",
+  "contributors": [],
+  "license": "MIT",
+  "assets": [],
+  "dependencies": {},
+  "runtime": false,
+  "visualProfiles": ["3d-stylized"],
+  "backends": ["webgl2"],
+  "devices": ["desktop", "mobile"],
+  "inputs": ["keyboard", "mouse", "gamepad", "touch"],
+  "events": [],
+  "status": "experimental",
+  "peers": {},
+  "api": [
+    "createNetClimb(grid, start, settings?)",
+    "Grid = { columns, rows, spacing }. Start = { column, row } measured in intervals.",
+    "net.advance(seconds, { x?, up?, fast?, hop? }) → state",
+    "net.configure(patch), net.reset(start?), net.dispose()"
+  ],
+  "parameters": {
+    "stepTime": {
+      "type": "number",
+      "label": "Step duration",
+      "unit": "s",
+      "min": 0.25,
+      "max": 0.75,
+      "step": 0.01,
+      "default": 0.38
+    },
+    "lift": {
+      "type": "number",
+      "label": "Grip clearance",
+      "unit": "m",
+      "min": 0.04,
+      "max": 0.25,
+      "step": 0.01,
+      "default": 0.14
+    },
+    "boost": {
+      "type": "number",
+      "label": "Fast multiplier",
+      "unit": "×",
+      "min": 1,
+      "max": 2,
+      "step": 0.05,
+      "default": 1.5
+    },
+    "mantleTime": {
+      "type": "number",
+      "label": "Mantle duration",
+      "unit": "s",
+      "min": 0.5,
+      "max": 1.5,
+      "step": 0.05,
+      "default": 0.8
+    }
+  },
+  "lifecycle": "Use one controller per climber. Pass signed horizontal and upward axes. Advance in seconds and apply position and contact targets in the wall's local space. Reset clears the current step. Dispose on removal.",
+  "outputs": [
+    "state.position, lean and contacts for leftHand, rightHand, leftFoot and rightFoot",
+    "state.mode (hold, climb, hop, mantle, deck), current column and row, step count and progress"
+  ],
+  "controls": {
+    "Play climb": "Watch a diagonal traverse, descent, hop and top-out. Move to take over.",
+    "WASD": "Climb up, down, sideways or diagonally. Use the stick on touch.",
+    "W / S": "Keep climbing straight up at the top to pull onto the deck. Down reverses the mantle.",
+    "Space / Hop": "Hop two knots in the chosen direction. Neutral hops upward.",
+    "Shift / Fast": "Hold while climbing to speed up the step cycle.",
+    "PS5": "Left stick to climb, × to hop, click L3 for a faster step.",
+    "Xbox": "Left stick to climb, A to hop, click left stick for a faster step.",
+    "Drag": "Orbit the climber. Debug marks the four limb targets."
+  },
+  "limitations": [
+    "Kinematic fixed grid with equal horizontal and vertical spacing. No deforming rope, fall or collision simulation.",
+    "The host supplies the wall transform, contact solver and transitions to other surfaces. Limb reach depends on your rig."
+  ],
+  "compatibility": "Renderer-independent TypeScript. Rectangular grid in local XY with +Z outward. The WebGL 2 demo uses a procedural Three.js rig."
+}

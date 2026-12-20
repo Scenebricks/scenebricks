@@ -1,0 +1,114 @@
+{
+  "id": "rope-climb",
+  "name": "Rope Climb",
+  "version": "0.1.0",
+  "capability": "hanging-rope",
+  "tags": ["rope", "climbing", "swing", "transfer", "pendulum", "jump", "traversal"],
+  "description": "Climb a hanging rope, pump the swing and leap from line to line with momentum.",
+  "schemaVersion": 1,
+  "category": "traversal",
+  "author": "Open Mechanics Contributors",
+  "contributors": [],
+  "license": "MIT",
+  "assets": [],
+  "dependencies": {},
+  "runtime": false,
+  "visualProfiles": ["3d-stylized"],
+  "backends": ["webgl2"],
+  "devices": ["desktop", "mobile"],
+  "inputs": ["keyboard", "mouse", "gamepad", "touch"],
+  "events": [],
+  "status": "experimental",
+  "peers": {
+    "@dimforge/rapier3d-compat": "^0.21.0"
+  },
+  "api": [
+    "createRopeClimb(world, anchors, start, settings?)",
+    "Anchor = { id, x, y, length } in metres. Start = { id, radius } from the anchor.",
+    "rig.advance(seconds, { climb?, swing?, jump?, drop? }) → state",
+    "rig.configure(patch), rig.reset(start?), rig.dispose()"
+  ],
+  "parameters": {
+    "climbSpeed": {
+      "type": "number",
+      "label": "Climb speed",
+      "unit": "m/s",
+      "min": 0.5,
+      "max": 5,
+      "step": 0.1,
+      "default": 2.4
+    },
+    "pump": {
+      "type": "number",
+      "label": "Swing drive",
+      "unit": "m/s²",
+      "min": 1,
+      "max": 12,
+      "step": 0.1,
+      "default": 6
+    },
+    "leapSpeed": {
+      "type": "number",
+      "label": "Leap speed",
+      "unit": "m/s",
+      "min": 2,
+      "max": 8,
+      "step": 0.1,
+      "default": 5.3
+    },
+    "lift": {
+      "type": "number",
+      "label": "Leap lift",
+      "unit": "m/s",
+      "min": 3,
+      "max": 8,
+      "step": 0.1,
+      "default": 5.9
+    },
+    "damping": {
+      "type": "number",
+      "label": "Swing damping",
+      "unit": "1/s",
+      "min": 0,
+      "max": 1.5,
+      "step": 0.01,
+      "default": 0.22
+    },
+    "reach": {
+      "type": "number",
+      "label": "Grab reach",
+      "unit": "m",
+      "min": 0.2,
+      "max": 0.9,
+      "step": 0.01,
+      "default": 0.56
+    },
+    "autoGrab": {
+      "type": "boolean",
+      "label": "Auto grab",
+      "default": true
+    }
+  },
+  "lifecycle": "Initialize Rapier and step the world after adding fixed decks. Advance one rig per climber in seconds. Reset restores all ropes. Dispose the rig, then free the world in the host.",
+  "outputs": [
+    "state.position and velocity at the harness, 1.23 m above the deck",
+    "state.lines with angles in radians, angular velocity and radius",
+    "state.mode (rope, air, deck), rope ID, previous rope, facing, transfers and climbed distance"
+  ],
+  "controls": {
+    "Play crossing": "Climb, leap between three ropes and land on the deck. Move to take over.",
+    "W / S": "Climb straight up or slide down. Use the stick vertically on touch.",
+    "A / D": "Pump left or right. Jump while moving toward the next rope.",
+    "Space / Leap": "Jump in the last chosen direction. Tap in flight to catch a line when Auto grab is off.",
+    "Shift / Drop": "Release without jumping. Hold to pass a rope.",
+    "PS5": "Left stick to climb or swing, × to leap or grab, click L3 to drop.",
+    "Xbox": "Left stick to climb or swing, A to leap or grab, click left stick to drop.",
+    "Drag": "Orbit the climber. Debug shows the grab radius and limb targets."
+  },
+  "limitations": [
+    "Planar pendulums in XY with fixed anchors. Rope length below the grip is visual. No rope wrapping or rope-on-rope contact.",
+    "Deck queries use the feet and fixed level Rapier surfaces only. Missed jumps respawn in this demo.",
+    "The crossing uses timed input at default settings. Tuning the controller can change its outcome."
+  ],
+  "compatibility": "Standalone TypeScript with Rapier WebAssembly. Supply a world with negative Y gravity. The WebGL 2 demo uses Three.js."
+}
