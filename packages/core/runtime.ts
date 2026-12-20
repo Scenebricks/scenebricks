@@ -25,6 +25,9 @@ export interface Input {
   /** Optional one-sample aerial press. flipX captures left, neutral or right at press time. */
   flip?: boolean
   flipX?: -1 | 0 | 1
+  /** Signed half-turn taps since the last sample, left negative and right positive.
+   * Opposite taps cancel. A hold does not repeat. */
+  spin?: -2 | -1 | 1 | 2
   /** Optional rail controls. Both axes preserve the direction of a short tap.
    * grindX is right and grindZ is back, with the same signs as movement. */
   grind?: boolean

@@ -8,6 +8,8 @@ const bindings = {
   back: ['KeyS', 'ArrowDown'],
   jump: ['Space'],
   flip: [] as string[],
+  spinLeft: [] as string[],
+  spinRight: [] as string[],
   grind: [] as string[],
   exitRail: [] as string[],
   sprint: ['ShiftLeft', 'ShiftRight'],
@@ -26,12 +28,21 @@ type Mapping = Partial<Record<Action, readonly string[]>>
  * Opt into grind for two-axis trick selection, exitRail for a separate
  * release button and flip for one aerial press per tap. For example,
  * { flip: ['KeyF'] } reserves F and the west face button for skating.
+ * Opt into spinLeft and spinRight to give those actions the corresponding
+ * gamepad shoulders. Use [] for an action without a keyboard shortcut.
  */
 export function createInput(element: HTMLElement, mapping: Mapping = {}) {
   const keys = { ...bindings, ...mapping }
   const rails = mapping.grind !== undefined
   const exitRail = mapping.exitRail !== undefined
   const flips = mapping.flip !== undefined
+  const spinLeft = mapping.spinLeft !== undefined
+  const spinRight = mapping.spinRight !== undefined
+  if (spinLeft || spinRight) {
+    const spinKeys = new Set([...keys.spinLeft, ...keys.spinRight])
+    if (!mapping.walk) keys.walk = keys.walk.filter((code) => !spinKeys.has(code))
+    if (!mapping.grapple) keys.grapple = keys.grapple.filter((code) => !spinKeys.has(code))
+  }
   if (flips && !mapping.reelOut) keys.reelOut = keys.reelOut.filter((code) => !keys.flip.includes(code))
   const actions = Object.keys(keys) as Action[]
   const bound = new Set(Object.values(keys).flat())
@@ -53,6 +64,9 @@ export function createInput(element: HTMLElement, mapping: Mapping = {}) {
   let grindPulse: ReturnType<typeof trickAxes> | undefined
   let flipPulse: ReturnType<typeof trickAxes> | undefined
   let padFlipHeld = false
+  let spinPulse = 0,
+    padLeftHeld = false,
+    padRightHeld = false
   let padAllowed = true
   let pointer: number | undefined
   let px = 0,
@@ -68,6 +82,7 @@ export function createInput(element: HTMLElement, mapping: Mapping = {}) {
     virtual.clear()
     pointer = undefined
     jumpPulse = exitPulse = false
+    spinPulse = 0
     flipPulse = grindPulse = undefined
     touchX = touchZ = 0
   }
@@ -97,6 +112,8 @@ export function createInput(element: HTMLElement, mapping: Mapping = {}) {
     if (action === 'jump') jumpPulse = true
     if (exitRail && action === 'exitRail') exitPulse = true
     if (flips && action === 'flip') flipPulse = trickAxes()
+    if (spinLeft && action === 'spinLeft') spinPulse--
+    if (spinRight && action === 'spinRight') spinPulse++
     if (
       rails &&
       (action === 'grind' || (held('grind') && ['forward', 'back', 'left', 'right'].includes(action)))
@@ -244,11 +261,23 @@ export function createInput(element: HTMLElement, mapping: Mapping = {}) {
         yaw: controls.yaw,
         jump,
         sprint: held('sprint') || button(10),
-        walk: held('walk') || button(4),
+        walk: held('walk') || (!spinLeft && button(4)),
         climb: held('climb') || (!flips && button(2)),
-        grapple: held('grapple') || button(5),
+        grapple: held('grapple') || (!spinRight && button(5)),
         reel: clamp(direction('reelIn', 'reelOut') + Number(button(7)) - Number(button(6)), -1, 1),
         dive: held('dive') || button(1),
+      }
+      if (spinLeft || spinRight) {
+        const left = spinLeft && button(4)
+        const right = spinRight && button(5)
+        if (left && !padLeftHeld) spinPulse--
+        if (right && !padRightHeld) spinPulse++
+        padLeftHeld = left
+        padRightHeld = right
+        // Capture both halves of a quick double tap, even on a slow frame.
+        if (spinPulse < 0) input.spin = spinPulse < -1 ? -2 : -1
+        if (spinPulse > 0) input.spin = spinPulse > 1 ? 2 : 1
+        spinPulse = 0
       }
       if (flips) {
         const padFlip = button(2)

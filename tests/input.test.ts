@@ -199,6 +199,100 @@ test('west face button and F stay climb and reel unless the host opts into Flip'
   controls.dispose()
 })
 
+test('spin keys capture two fast taps, ignore holds and discard pending turns on blur', () => {
+  const { controls, key, blur } = setup(undefined, { spinLeft: ['KeyZ'], spinRight: ['KeyX'] })
+  const tap = (code: string) => {
+    expect(key('keydown', code)).toBe(true)
+    key('keyup', code)
+  }
+  tap('KeyZ')
+  tap('KeyZ')
+  expect(controls.sample().spin).toBe(-2)
+  expect(controls.sample().spin).toBeUndefined()
+  key('keydown', 'KeyX')
+  expect(controls.sample().spin).toBe(1)
+  key('keydown', 'KeyX')
+  expect(controls.sample().spin).toBeUndefined()
+  key('keyup', 'KeyX')
+  tap('KeyX')
+  tap('KeyZ')
+  expect(controls.sample().spin).toBeUndefined()
+  tap('KeyX')
+  blur()
+  expect(controls.sample().spin).toBeUndefined()
+  controls.dispose()
+  expect(key('keydown', 'KeyZ')).toBe(false)
+})
+
+test('touch spin presses combine with Flip and Grind and never repeat on drag', () => {
+  const { controls } = setup(undefined, { spinRight: [], flip: [], grind: [] })
+  const spin = touchTarget()
+  const flip = touchTarget()
+  const grind = touchTarget()
+  controls.bindButton(spin.element, 'spinRight')
+  controls.bindButton(flip.element, 'flip')
+  controls.bindButton(grind.element, 'grind')
+  spin.send('pointerdown', 1)
+  spin.send('pointerup', 1)
+  spin.send('pointerdown', 2)
+  controls.move(-1, 0)
+  flip.send('pointerdown', 3)
+  flip.send('pointerup', 3)
+  controls.move(1, -1)
+  grind.send('pointerdown', 4)
+  expect(controls.sample()).toMatchObject({ spin: 2, flipX: -1, grindX: 1, grindZ: -1 })
+  spin.send('pointermove', 2, 150, 50)
+  expect(controls.sample().spin).toBeUndefined()
+  spin.send('pointercancel', 2)
+  spin.send('pointerdown', 5)
+  expect(controls.sample().spin).toBe(1)
+  controls.dispose()
+})
+
+test('standard gamepad shoulders opt in separately and only fire on a fresh press', () => {
+  const buttons = Array.from({ length: 16 }, (_, i) => ({ pressed: i === 4 || i === 5 }))
+  const pad = () => [{ mapping: 'standard', axes: [], buttons }]
+  const ordinary = setup(pad)
+  expect(ordinary.key('keydown', 'KeyZ')).toBe(false)
+  const plain = ordinary.controls.sample()
+  expect(plain).toMatchObject({ walk: true, grapple: true })
+  expect(plain).not.toHaveProperty('spin')
+  ordinary.controls.dispose()
+  const one = setup(pad, { spinLeft: [] })
+  expect(one.controls.sample()).toMatchObject({ walk: false, grapple: true, spin: -1 })
+  one.controls.dispose()
+  const { controls, key } = setup(pad, {
+    spinLeft: ['AltLeft'],
+    spinRight: ['KeyQ'],
+    flip: [],
+    grind: [],
+  })
+  expect(controls.sample().spin).toBeUndefined()
+  buttons[4].pressed = buttons[5].pressed = false
+  controls.sample()
+  for (const [i, direction] of [
+    [4, -1],
+    [5, 1],
+  ]) {
+    buttons[i].pressed = buttons[2].pressed = buttons[3].pressed = true
+    expect(controls.sample()).toMatchObject({
+      walk: false,
+      grapple: false,
+      spin: direction,
+      flip: true,
+      grind: true,
+    })
+    expect(controls.sample().spin).toBeUndefined()
+    buttons[i].pressed = buttons[2].pressed = buttons[3].pressed = false
+    controls.sample()
+  }
+  key('keydown', 'KeyQ')
+  expect(controls.sample()).toMatchObject({ spin: 1, grapple: false })
+  key('keydown', 'AltLeft')
+  expect(controls.sample()).toMatchObject({ spin: -1, walk: false })
+  controls.dispose()
+})
+
 test('a short grind chord remembers its direction without steering on release', () => {
   const { controls, key, blur } = setup(undefined, { grind: ['KeyG'] })
   key('keydown', 'ArrowLeft')
