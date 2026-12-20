@@ -163,16 +163,20 @@ export function createRider(profile: 'simple' | 'stylized' = 'simple') {
       const slide = rear ? m.sweep : -0.052 * m.nose
       foot.position.set(-0.014 - 0.236 * reach, 0.186 - 0.1115 * reach + heel, s * 0.223 + slide)
       foot.rotation.set(0, rear ? 1.38 - 1.34 * reach : 1.09 - 0.52 * m.weight, 0)
-      if (rear && m.planted) {
-        // The planted shoe stays flat on the riding surface even during a carve.
-        foot.position.applyQuaternion(dirRotation.copy(deck.quaternion).invert())
-        foot.quaternion.premultiply(dirRotation)
-      } else if (rear) {
+      if (rear) {
+        // Cancel deck roll during contact and fade it back in over the first
+        // 65 mm of lift. Even a slight carve can sink the toe at this point.
+        const level = m.planted ? 1 : reach * (1 - T.MathUtils.smoothstep(heel, 0, 0.065))
+        if (level > 0 && state.lean !== 0) {
+          dirRotation.setFromAxisAngle(forward, deck.rotation.z * level)
+          foot.position.applyQuaternion(dirRotation)
+          foot.quaternion.premultiply(dirRotation)
+        }
         // At speed the trailing boot needs more toe-down rotation to keep
         // the ankle entering the collar as the heel swings behind the knee.
         const trailing =
           T.MathUtils.smoothstep(state.speed, 4.6, 8) * T.MathUtils.smoothstep(slide, 0.025, 0.3)
-        foot.rotateX(-(1.36 + 1.3 * trailing) * heel)
+        if (!m.planted) foot.rotateX(-(1.36 + 1.3 * trailing) * heel)
       }
       ankle.copy(foot.position).applyQuaternion(deck.quaternion)
       hip.set(-s * 0.125, 0, 0).applyQuaternion(hips.quaternion)
@@ -235,6 +239,7 @@ export function createRider(profile: 'simple' | 'stylized' = 'simple') {
   })
   const pitch = new T.Quaternion(),
     spin = new T.Quaternion(),
+    forward = new T.Vector3(0, 0, -1),
     dirRotation = new T.Quaternion()
   let disposed = false
   function controls(state: Controls, targets?: RiderTargets) {

@@ -241,9 +241,23 @@ it('keeps both legs within reach on the fastest repeated pushes', () => {
     // the boot. Check the local angle between the shin and collar at peak lift.
     board.reset()
     board.configure({ grip: 15, ollieSpeed: 7 })
+    const boot = rider.skeleton!.bones.indexOf(legs[3])
+    const skin = rider.root.getObjectByName('Panda') as SkinnedMesh
+    const vertex = new Vector3()
+    let clearance = Infinity
     for (let i = 0; i <= 211; i++) {
       rider.pose(board.advance(1 / 120, { push: 1, steer: i > 180 ? -1 : 0 }))
+      if (i < 200) continue
+      rider.root.updateMatrixWorld(true)
+      const { skinIndex } = skin.geometry.attributes
+      for (let j = 0; j < skinIndex.count; j++) {
+        if (skinIndex.getX(j) !== boot) continue
+        const height = skin.getVertexPosition(j, vertex).applyMatrix4(skin.matrixWorld).y
+        clearance = Math.min(clearance, height)
+      }
     }
+    expect(clearance).toBeGreaterThan(0)
+    expect(clearance).toBeLessThan(0.01)
     const ankle = legs[3]
     const collar = new Vector3(0, 1, 0).applyQuaternion(ankle.quaternion)
     expect(board.state.motion.heel).toBeGreaterThan(0.3)
