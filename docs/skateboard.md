@@ -28,7 +28,7 @@ The demo starts with **3D Stylized**, an original red panda in a seaside park. C
 
 For an installed module, `createRider()` keeps the original Simple default. Use `createRider('stylized')` to opt into the panda. Each body section moves in 3D. The face, hoodie patches, shoes and board use colored geometry and a small light ramp. WebGL adds an amber edge highlight. The host supplies lights and the environment. The demo parks and its style switch stay in the repository.
 
-The [Blender workflow](../scripts/panda/README.md) covers two separate edits. To reshape the head, edit the subdivision cages and bake them into the installed mesh format. The browser projects the smile and cheek markings onto that surface and squints the eyes on landing. To study the motion, generate a Blender scene or a GLB from the normal controller and rider. This clip uses rigid parts with keyed transforms. Editing the clip has no effect on the playable controller. For a character with its own skeleton, use the [rigging guide](characters.md) and drive the poses from `state.motion`.
+The [Blender workflow](../scripts/panda/README.md) covers two separate edits. To reshape the head, edit the subdivision cages and bake them into the installed mesh format. The browser projects the smile and cheek markings onto that surface and squints the eyes on landing. For motion editing, export the 25-bone weighted panda and rigid skateboard to Blender. The four optional IK controls start at zero influence. The GLB contains sampled animation. Editing the clip has no effect on the playable controller. For a different character, use the [rigging guide](characters.md) and drive the poses from `state.motion`.
 
 To swap an installed rider, keep the board running and pose the new rider before the next draw.
 
@@ -56,6 +56,31 @@ Continue calling `rider.pose` after each update. Dispose the current rider on te
 | `sweep`, `heel` | Offset along the deck's local Z axis and extra heel lift, in metres. The push integrates board travel during the same interval that applies acceleration. Straight, level travel gives the best contact. |
 | `nose`, `tuck`, `spread` | Positive nose-up pitch in radians and normalized knee and arm cues. Pitch follows takeoff speed and gravity. A ramp launch alone adds no ollie pitch. |
 | `impact`, `bend` | Normalized compression after contact and smoothed knee bend. The approach velocity along the surface normal determines compression. |
+
+### Pose the hands and inspect the skeleton
+
+Choose **3D Stylized**, enable **Debug** and drag either paw ring. The mint chain is the front side and the gold chain is the rear. You can hold both rings on a touch screen, or focus one with Tab and use the arrow keys. Release to resume the riding pose. Orbit the camera if one paw is behind the body. Choose **Play ollie** with Debug on to inspect the same joints through each phase. Simple shows the collision geometry in Debug.
+
+The skin and outline use the same Three.js skeleton. Read it through `rider.skeleton` on the stylized rider. The simple rider leaves it undefined. Both accept optional `frontHand` and `rearHand` points on each call to `pose`. The points use metres in `rider.root` space. At zero heading, forward is −Z and up is +Y. The arm lengths are 0.285 m and 0.270 m. Each elbow bends toward a preferred direction and reach stops at the arm's limits. The solver has no grip orientation, body collision or joint angle limits.
+
+```ts
+const reach = { frontHand: new Vector3(-0.35, 1.29, -0.42) }
+rider.pose(board.state, reach)
+rider.root.updateMatrixWorld(true)
+const paw = rider.skeleton?.getBoneByName('hand_front')
+const point = paw?.getWorldPosition(new Vector3())
+// Omit reach on the next sample to hand control back to the riding animation.
+```
+
+For a world-space target on a moving board, pose once without targets, update the root's world matrix, transform a copy of the target through `rider.root.worldToLocal` and pose the same state with that point. Advance the physics clock only once. The four extremity chains use the same [two-bone solver](../modules/vehicles/skateboard/twoBone.ts). Import it separately from `./twoBone` to solve another pair of links without React, Rapier or a skateboard.
+
+```ts
+const solve = createTwoBoneIK(0.285, 0.27)
+const elbow = new Vector3(), wrist = new Vector3()
+const reached = solve(shoulder, goal, poleDirection, elbow, wrist)
+```
+
+Use one coordinate space, a pole direction relative to the shoulder and two distinct output vectors. An unreachable goal returns `false` and writes the nearest reachable wrist. Invalid lengths and non-finite coordinates throw. On the skateboard, the back boot follows ground speed through contact. Once the heel rises, the rig shortens the follow-through of long pushes and eases the deck roll back in over 65 mm.
 
 ### Motion study
 
