@@ -223,26 +223,51 @@ test('links a side-entry kickflip, a heelflip into boardslide and a shove-it out
   const frames = await pauseGame(page)
   await demo.getByRole('button', { name: 'Side entry' }).click()
   await frames(9)
+  await page.keyboard.press('x')
+  await page.keyboard.press('x')
   await page.keyboard.press('f')
   await frames(12)
-  expect(await stats()).toMatchObject({ flip: 'Kickflip', targetRailId: 'pier', flips: 0 })
+  expect(await stats()).toMatchObject({ flip: 'Kickflip', targetRailId: 'pier', flips: 0, spin: 360 })
   await frames(6)
-  expect(await stats()).toMatchObject({ phase: 'grind', landedFlip: 'Kickflip', combo: 1, flips: 1 })
+  expect(await stats()).toMatchObject({
+    phase: 'grind',
+    landedFlip: 'Kickflip',
+    combo: 1,
+    flips: 1,
+    landedSpin: 360,
+    switched: false,
+  })
+  await page.keyboard.press('z')
   await page.keyboard.press('ArrowLeft+f')
   await page.keyboard.press('ArrowUp+ArrowRight+g')
   await frames(1)
-  expect(await stats()).toMatchObject({ queuedFlip: 'Heelflip', queued: 'Boardslide' })
+  expect(await stats()).toMatchObject({ queuedFlip: 'Heelflip', queued: 'Boardslide', queuedSpin: -180 })
   await page.keyboard.press('Space')
   await frames(3)
   expect(await stats()).toMatchObject({ phase: 'ride', flip: 'Heelflip', trick: 'Boardslide' })
   await frames(5)
-  expect(await stats()).toMatchObject({ phase: 'grind', landedFlip: 'Heelflip', combo: 2, flips: 2 })
+  expect(await stats()).toMatchObject({
+    phase: 'grind',
+    landedFlip: 'Heelflip',
+    combo: 2,
+    flips: 2,
+    landedSpin: -180,
+    switched: true,
+  })
+  await page.keyboard.press('x')
   await page.keyboard.press('ArrowRight+f')
   await page.keyboard.press('e')
   await frames(2)
   expect(await stats()).toMatchObject({ phase: 'ride', flip: 'Shove-it', exit: 'pop' })
   await frames(7)
-  expect(await stats()).toMatchObject({ grounded: true, landedFlip: 'Shove-it', flips: 3 })
+  expect(await stats()).toMatchObject({
+    grounded: true,
+    landedFlip: 'Shove-it',
+    flips: 3,
+    spins: 3,
+    landedSpin: 180,
+    switched: false,
+  })
   expect(errors).toEqual([])
 })
 
@@ -335,16 +360,34 @@ test.describe('grinding on a phone', () => {
     const { demo, stats, errors } = await openGrind(page)
     const frames = await pauseGame(page)
     const button = (name: string) => demo.getByRole('button', { name, exact: true })
+    const right = button('Spin right')
+    await expect(right).toHaveCSS('user-select', 'none')
+    await right.tap()
+    await frames(1)
+    await right.tap()
+    await frames(1)
+    expect(await stats()).toMatchObject({ queuedSpin: 360 })
     await button('Tricks').tap()
     await button('Start Heelflip').tap()
     await frames(28)
-    expect(await stats()).toMatchObject({ phase: 'grind', landedFlip: 'Heelflip', flips: 1 })
+    expect(await stats()).toMatchObject({
+      phase: 'grind',
+      landedFlip: 'Heelflip',
+      flips: 1,
+      landedSpin: 360,
+      switched: false,
+    })
+    const left = (await button('Spin left').boundingBox())!
+    const gauge = (await demo.getByRole('meter').locator('..').boundingBox())!
+    expect(Math.min(left.width, left.height)).toBeGreaterThanOrEqual(44)
+    expect(gauge.y + gauge.height).toBeLessThan(left.y)
     await expect(button('Flip')).toHaveCSS('user-select', 'none')
     const flip = (await button('Flip').boundingBox())!
     const exit = (await button('Exit').boundingBox())!
     expect(Math.min(flip.width, flip.height)).toBeGreaterThanOrEqual(44)
     expect(flip.y + flip.height).toBeLessThan(exit.y)
     expect(exit.x + exit.width).toBeLessThan((await button('Ollie').boundingBox())!.x)
+    await button('Spin left').tap()
     await button('Flip').tap()
     await button('Exit').tap()
     await frames(8)
@@ -354,6 +397,8 @@ test.describe('grinding on a phone', () => {
       grounded: true,
       landedFlip: 'Kickflip',
       flips: 2,
+      landedSpin: -180,
+      switched: true,
     })
     expect(errors).toEqual([])
   })

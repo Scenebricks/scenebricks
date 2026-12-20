@@ -17,6 +17,7 @@ import {
   Terminal,
   CodeXml,
   Activity,
+  Gamepad2,
 } from 'lucide-react'
 import { defaults, validatePreset } from '../../packages/module-schema/config'
 import { visualProfileLabels } from '../../packages/module-schema/types'
@@ -27,6 +28,37 @@ import './studio.css'
 
 type Props = { catalog: Entry[]; m: Entry; playground: boolean; code: boolean }
 type Stats = Record<string, number | string | boolean | null>
+
+function Instructions({ controls }: { controls: Record<string, string> }) {
+  const [pad, setPad] = useState('PS5')
+  const hasPads = !!controls.PS5 && !!controls.Xbox
+  return (
+    <div className="instructions">
+      {hasPads && (
+        <div className="pad-tips">
+          <div role="group" aria-label="Controller tips">
+            <Gamepad2 size={20} aria-hidden />
+            {['PS5', 'Xbox'].map((name) => (
+              <button key={name} aria-pressed={pad === name} onClick={() => setPad(name)}>
+                {name}
+              </button>
+            ))}
+          </div>
+          <span aria-live="polite">{controls[pad]}</span>
+        </div>
+      )}
+      {Object.entries(controls).map(([key, value]) =>
+        hasPads && (key === 'PS5' || key === 'Xbox') ? null : (
+          <span key={key}>
+            <kbd>{key}</kbd>
+            {value}
+          </span>
+        ),
+      )}
+    </div>
+  )
+}
+
 function fields(
   m: Entry,
   config: Configuration,
@@ -559,14 +591,7 @@ export default function Studio(props: Props) {
               ))}
             </div>
           )}
-          <div className="instructions">
-            {Object.entries(controls).map(([key, v]) => (
-              <span key={key}>
-                <kbd>{key}</kbd>
-                {v}
-              </span>
-            ))}
-          </div>
+          <Instructions controls={controls} />
           {playground && (
             <div className="prose">
               <h2>Cross the course</h2>
