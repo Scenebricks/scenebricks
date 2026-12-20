@@ -53,10 +53,13 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
     : grindHud(
         overlay,
         (approach, choice, flip) => {
+          // Preserve a trick tapped in the same frame as the practice button.
+          const pending = input.sample(0)
+          if (pending.spin) board.spin.tap(pending.spin)
+          const opening = flip ?? (pending.flip ? flipFor(pending.flipX) : board.state.air.queued)
+          const turn = board.state.spin.queued
           recenter()
           canvas.focus({ preventScroll: true })
-          const opening = flip ?? board.state.air.queued
-          const turn = board.state.spin.queued
           replay.start(approach, choice)
           if (opening) board.air.select(opening)
           if (turn) board.spin.select(turn)

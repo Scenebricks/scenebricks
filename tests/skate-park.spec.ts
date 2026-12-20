@@ -125,8 +125,11 @@ test.describe('park on a phone', () => {
     await key('Park').tap()
     await expect(game.getByRole('dialog', { name: 'Park lines' })).toBeVisible()
     await key('Twin curves').tap()
+    await key('Spin right').tap()
+    await key('Flip').tap()
     await key('Ride curves').tap()
     await run(26)
+    expect(await stats()).toMatchObject({ railId: 'coral', landedSpin: 180, landedFlip: 'Kickflip' })
     for (const [side, target] of [
       ['right', 'lagoon'],
       ['left', 'coral'],

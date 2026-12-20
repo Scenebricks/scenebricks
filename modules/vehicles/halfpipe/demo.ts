@@ -81,9 +81,13 @@ const mount: Mount = async ({ canvas, overlay, capture, frame, config }) => {
     idle = changed = true
   }
   function begin(automatic: boolean) {
+    // A second thumb can start the run before the next animation frame.
+    // Consume pending actions before reset clears the input buffers.
+    const pending = automatic ? undefined : input.sample(0)
+    if (pending?.spin) board.spin.tap(pending.spin)
     const spin = b.spin.queued,
-      flip = b.air.queued,
-      boost = state.boost
+      flip = pending?.flip ? flipFor(pending.flipX) : b.air.queued,
+      boost = state.boost || !!pending?.jump
     reset()
     pipe.reset()
     idle = false

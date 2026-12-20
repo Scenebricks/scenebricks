@@ -64,6 +64,18 @@ test('connects boosted spins on opposite halfpipe walls with a real gravity retu
 
 test.describe('halfpipe on a phone', () => {
   test.use({ isMobile: true, hasTouch: true, viewport: { width: 348, height: 320 } })
+  test('keeps pending trick taps when a second thumb starts the run in the same frame', async ({
+    page,
+  }) => {
+    const { errors, advance, start } = await openPipe(page)
+    for (const name of ['Spin left', 'Flip', 'Boost'])
+      await page.getByRole('button', { name, exact: true }).tap()
+    await start.tap()
+    expect(await advance(1)).toMatchObject({ queuedSpin: -180, queuedFlip: 'Kickflip', boost: true })
+    expect(await advance(16)).toMatchObject({ phase: 'air', spin: -180, flip: 'Kickflip' })
+    expect(await advance(13)).toMatchObject({ landings: 1, switched: true, grounded: true })
+    expect(errors).toEqual([])
+  })
   test('queues a shoulder turn and flip, then keeps both across a touch start', async ({ page }) => {
     const { errors, advance, start } = await openPipe(page)
     const left = page.getByRole('button', { name: 'Spin left' })
