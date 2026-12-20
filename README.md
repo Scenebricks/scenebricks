@@ -33,13 +33,13 @@ In **Playground**, click **Play route** to watch real simulated input traverse t
 | [realistic-water](modules/water/realistic-water) | Fresnel shading, planar reflections and refraction | Orbit past the sun and vary roughness |
 | [skateboard](modules/vehicles/skateboard) | Push, turn, brake, crouch and ollie | Hold W to push, charge and release Space |
 | [active-ragdoll](modules/physics/active-ragdoll) | Brace for impact, fall and remount the board | Choose **Play fall** or press Space while riding |
-| [rail-grind](modules/vehicles/rail-grind) | Noseslide or 50-50 with four balance levels | **Ride rail**, balance with A/D, tap Space to exit or hold and release to hop back on |
+| [rail-grind](modules/vehicles/rail-grind) | Noseslide or 50-50 with four balance levels | **Ride rail**, press G in the air for 50-50 or add left/right for noseslide |
 
 The two water surfaces render visual effects. They do not simulate fluids. Swimming samples volumes independently. The [skateboard adaptation](docs/skateboard.md) preserves selected street behavior from a local prototype using original source and procedural assets.
 
 [Active Ragdoll](docs/active-ragdoll.md) adds a fall controller to the skateboard's Stylized rider. The [optional Blender export](scripts/panda/README.md#export-a-fall) lets you inspect the same motion frame by frame.
 
-[Rail Grinding](docs/rail-grind.md) combines both controllers. Follow the painted arrows or use **Ride rail** for an assisted approach. Lean toward the nose to lift the tail. Easy keeps you on the bar and Ridiculous hides the meter. The [50-50 export](scripts/panda/README.md#export-the-50-50) includes the stationary bar for checking truck placement.
+[Rail Grinding](docs/rail-grind.md) includes an optional [Skate Pack](docs/rail-grind.md#skate-pack) that assembles the board, stylized rider, falls and rails in one call. Use **Ride rail** for an assisted approach. Disable **Auto catch** to require a trick input during each jump. Easy keeps you on the bar and Ridiculous hides the meter. The [50-50 export](scripts/panda/README.md#export-the-50-50) includes the stationary bar for checking truck placement.
 
 ## Install from source
 
