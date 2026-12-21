@@ -1,0 +1,127 @@
+{
+  "schemaVersion": 1,
+  "id": "jet-ski",
+  "name": "Jet Ski",
+  "version": "0.1.0",
+  "category": "vehicles",
+  "capability": "personal-watercraft",
+  "tags": [
+    "personal watercraft",
+    "water scooter",
+    "jet ski",
+    "lagoon",
+    "buoyancy",
+    "panda",
+    "slalom",
+    "wake",
+    "swimming",
+    "rapier"
+  ],
+  "description": "Carve through a tropical lagoon, jump the swell and swim back to your watercraft after a spill.",
+  "author": "Open Mechanics Contributors",
+  "contributors": [],
+  "license": "MIT",
+  "assets": [],
+  "dependencies": {},
+  "peers": {
+    "three": "^0.187.0",
+    "@dimforge/rapier3d-compat": "^0.21.0"
+  },
+  "runtime": false,
+  "referenceModel": true,
+  "visualProfiles": ["3d-stylized"],
+  "backends": ["webgl2"],
+  "devices": ["desktop", "mobile"],
+  "inputs": ["keyboard", "mouse", "touch", "gamepad"],
+  "api": [
+    "createJetSki(world, settings?, { x?, z?, heading? }?) creates a dynamic hull. Mean water level is y = 0. Forward is −Z at zero heading.",
+    "Call step({ drive?, steer?, jump?, release? }) before a fixed Rapier tick. Drive and steer range from −1 to 1. Positive drives forward and turns right. Buttons are booleans. Call sync() after the world advances.",
+    "surface(x, z, time?) samples water height in metres. configure(patch) changes handling and waves live.",
+    "Optional model.ts exports createModel(scene, { color? }) with update(state), root, mounts and dispose()."
+  ],
+  "parameters": {
+    "topSpeed": {
+      "type": "number",
+      "label": "Top speed",
+      "unit": "m/s",
+      "min": 8,
+      "max": 25,
+      "step": 1,
+      "default": 16
+    },
+    "acceleration": {
+      "type": "number",
+      "label": "Jet thrust",
+      "unit": "m/s²",
+      "min": 5,
+      "max": 15,
+      "step": 0.5,
+      "default": 8
+    },
+    "turnRate": {
+      "type": "number",
+      "label": "Turn rate",
+      "unit": "°/s",
+      "min": 60,
+      "max": 140,
+      "step": 1,
+      "default": 97
+    },
+    "waveHeight": {
+      "type": "number",
+      "label": "Wave amplitude",
+      "unit": "m",
+      "min": 0,
+      "max": 0.65,
+      "step": 0.01,
+      "default": 0.32
+    },
+    "jumpHeight": {
+      "type": "number",
+      "label": "Jump height",
+      "unit": "m",
+      "min": 0.6,
+      "max": 3,
+      "step": 0.05,
+      "default": 1.55
+    },
+    "swimSpeed": {
+      "type": "number",
+      "label": "Swim speed",
+      "unit": "m/s",
+      "min": 2,
+      "max": 6,
+      "step": 0.2,
+      "default": 3.8
+    },
+    "crash": {
+      "type": "boolean",
+      "label": "Eject on impact",
+      "default": true
+    }
+  },
+  "lifecycle": "Initialize Rapier and set downward gravity. Advance the host world once per fixed tick at 120 Hz. Call reset() to respawn and dispose() before freeing the world. Dispose the optional model separately.",
+  "events": [],
+  "outputs": [
+    "state.mode is ride, air or swim. position and rider are reused world vectors in metres. heading, pitch, roll and riderYaw are radians. speed is signed m/s.",
+    "state.jumps, landings and falls count transitions. clearance is hull height above the local wave."
+  ],
+  "controls": {
+    "W / S": "Throttle forward or reverse. Pass the orange flags to clear each gate.",
+    "A / D": "Turn left or right. In water, turn the swimmer.",
+    "Space": "Jump at 3 m/s or faster. Release before the next jump.",
+    "E": "Bail while riding. Hold to swim back and board. You can also steer and swim with WASD.",
+    "Camera": "Drag to orbit. Tap Camera for side or overhead views.",
+    "Touch": "Use the stick to ride or swim. Tap Jump or Bail. Hold Return to board.",
+    "Ride course": "Watch a lap with a jump and recovery. Use a control to take over.",
+    "PS5": "Left stick steers and drives, right stick looks. × jumps. ○ bails or swims back.",
+    "Xbox": "Left stick steers and drives, right stick looks. A jumps. B bails or swims back."
+  },
+  "limitations": [
+    "Arcade spring buoyancy over a three-wave height field. No fluid dynamics, capsize simulation or two-way coupling to water.",
+    "A rounded box collides with fixed shores. Flags and scenery are decorative. The swimmer can pass through obstacles.",
+    "Manual jump height assumes standard gravity over flat water. Large waves alter clearance."
+  ],
+  "compatibility": "Three.js math and Rapier WebAssembly with downward gravity. Demo uses WebGL 2. Desktop and mobile are design targets.",
+  "status": "experimental"
+}
