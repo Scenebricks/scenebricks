@@ -104,6 +104,13 @@ Use the state and event assertions for regression testing. A good screenshot alo
 9. Open [Parachute](parachute.md). Jump from the plane and ignore the cue. The jumper must stay in freefall and tumble on impact. Repeat, tap E while the gauge is green, steer with A / D and flare with S. Check the aircraft separates from the jumper, the hand reaches the handle, the canopy fills gradually and the feet touch down.
 10. Compare **Slow motion at pull window** on and off. Turn the target off and check for a clean landing without points. Change opening time before a jump, then during inflation. The second change should affect the next pull. Check **Play jump** with the default settings and take over by steering. Repeat on touch with the same thumb button for opening and braking. In Wingsuit, expand Parachute to verify that only canopy settings appear.
 
+## Quarry
+
+1. Open **Vehicles → Excavator**. Select **Load dumper**. Run **Scoop**, **To truck** and **Dump** separately. Check that each step waits for input at its end. Use **Bucket** view to see the cut. The bucket should carry 12 clods and the mound should lose exactly 12.
+2. Reset. Try the [manual sequence](excavator.md#manual-controls) and release half a turn too soon on a second attempt. Compare the count inside the receiver with the number released. Spills and moving clods should earn no credit. Check that lowering stops before trapping the teeth when **Dig depth stop** is on.
+3. Switch to **Fill bin** and check the marker moves to the left. Select **Two loads** and use **Play task**. The excavator should return for a second cut. Take over with a control halfway through a second playback. Toggle debug, reset and check the previous loose bodies are gone.
+4. On touch, test a mode change and a cancelled hold during a dig. Check the movement stick remains separate from the + and − buttons in both orientations and in fullscreen. On a standard controller test steering, independent cab swing, a short press of the left stick and both trigger directions.
+
 ## Warehouse
 
 1. Open **Explore → Vehicles → Forklift**. Confirm the category link survives a reload. On **Shelf A3** with **Precision stops** enabled, hold W until the tines enter pallet 01. Press E briefly. Both tines should support the load. Use **Camera** to check the pallet pockets.
