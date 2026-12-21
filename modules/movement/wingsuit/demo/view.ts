@@ -1,6 +1,6 @@
 import * as T from 'three'
-import type { createPilot } from './pilot'
-import type { createFall } from './fall'
+import type { createPilot } from '../../parachute/demo/pilot'
+import type { createFall } from '../../parachute/demo/fall'
 import type { Run } from './run'
 import { siteHeight } from './sites'
 

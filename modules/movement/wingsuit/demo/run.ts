@@ -148,7 +148,7 @@ export function createRun(pilot: Wingsuit, floor: FloorAt) {
     const auto = result.replay === 'running'
     if (chute.state.phase !== 'packed') {
       const c = chute.advance(dt, auto ? approachTarget() : input)
-      if (c.phase !== 'packed') result.phase = c.phase
+      if (c.phase !== 'packed' && c.phase !== 'freefall') result.phase = c.phase
     } else {
       before.copy(p)
       pilot.advance(dt, auto ? guide() : input)
@@ -182,5 +182,17 @@ export function createRun(pilot: Wingsuit, floor: FloorAt) {
     }
   }
   reset()
-  return { result, start, advance, reset, options, current, score, terminal, onDeck, chute: chute.state }
+  return {
+    result,
+    start,
+    advance,
+    reset,
+    options,
+    current,
+    score,
+    terminal,
+    onDeck,
+    chute: chute.state,
+    configureCanopy: chute.configure,
+  }
 }

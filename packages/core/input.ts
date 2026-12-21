@@ -58,6 +58,7 @@ export function createInput(element: HTMLElement, mapping: Mapping = {}) {
   let touchX = 0,
     touchZ = 0,
     jumpPulse = false,
+    divePulse = false,
     exitPulse = false
   // A quick chord can be released before the next sample. Keep its direction
   // separate from the live steering axis used to balance after contact.
@@ -81,7 +82,7 @@ export function createInput(element: HTMLElement, mapping: Mapping = {}) {
     down.clear()
     virtual.clear()
     pointer = undefined
-    jumpPulse = exitPulse = false
+    jumpPulse = divePulse = exitPulse = false
     spinPulse = 0
     flipPulse = grindPulse = undefined
     touchX = touchZ = 0
@@ -110,6 +111,8 @@ export function createInput(element: HTMLElement, mapping: Mapping = {}) {
   }
   function pressed(action: Action) {
     if (action === 'jump') jumpPulse = true
+    // An explicitly mapped deployment key can be tapped between two frames.
+    if (action === 'dive' && mapping.dive !== undefined) divePulse = true
     if (exitRail && action === 'exitRail') exitPulse = true
     if (flips && action === 'flip') flipPulse = trickAxes()
     if (spinLeft && action === 'spinLeft') spinPulse--
@@ -265,7 +268,7 @@ export function createInput(element: HTMLElement, mapping: Mapping = {}) {
         climb: held('climb') || (!flips && button(2)),
         grapple: held('grapple') || (!spinRight && button(5)),
         reel: clamp(direction('reelIn', 'reelOut') + Number(button(7)) - Number(button(6)), -1, 1),
-        dive: held('dive') || button(1),
+        dive: divePulse || held('dive') || button(1),
       }
       if (spinLeft || spinRight) {
         const left = spinLeft && button(4)
@@ -302,6 +305,7 @@ export function createInput(element: HTMLElement, mapping: Mapping = {}) {
         input.exitRail = exitPulse || held('exitRail') || button(1)
         exitPulse = false
       }
+      divePulse = false
       return input
     },
     dispose() {

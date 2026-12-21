@@ -101,6 +101,21 @@ test('practices touchdown, hides points and can opt out of crash animation', asy
   expect(issues).toEqual([])
 })
 
+test('shares canopy tuning with Parachute while keeping freefall controls out of Wingsuit', async ({
+  page,
+}) => {
+  const { step, issues, button } = await open(page)
+  await page.locator('.scroll summary').filter({ hasText: 'Parachute' }).click()
+  const time = page.getByRole('slider', { name: 'Opening time' })
+  await expect(page.getByRole('slider', { name: 'Freefall terminal speed' })).toHaveCount(0)
+  await time.press('End')
+  await expect(time).toHaveValue('2.2')
+  await button('Practice landing').click()
+  expect((await step(16)).phase).toBe('opening')
+  expect((await step(10)).phase).toBe('canopy')
+  expect(issues).toEqual([])
+})
+
 test.describe('mobile wingsuit', () => {
   test.use({
     viewport: { width: 390, height: 844 },

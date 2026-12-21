@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "wingsuit",
   "name": "Wingsuit",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "category": "movement",
   "capability": "wingsuit-flight",
   "tags": [
@@ -27,7 +27,9 @@
   "contributors": [],
   "license": "MIT",
   "assets": [],
-  "dependencies": {},
+  "dependencies": {
+    "parachute": "0.1.0"
+  },
   "peers": {
     "three": "^0.187.0",
     "@dimforge/rapier3d-compat": "^0.21.0"
@@ -46,7 +48,8 @@
     "Optional parachute.ts exports createParachute(floorAt?, canLand?). Call open(position, velocity) once and advance(seconds, { right?, dive? }) until landed or crash. Call reset() to pack it again.",
     "Optional landing.ts exports scoreLanding(point, center, radius) for a safe touchdown. It returns horizontal distance in metres, inside and points from 0 to 100.",
     "Optional crash.ts exports createFlightCrash(floorAt, waterLevel?). Call begin({ root, head, arms, legs }, impactVelocity) on contact. advance(seconds) animates the rig. reset() restores it and dispose() releases resources.",
-    "The demo switches autoDeploy, scoreLanding and ragdoll select optional behavior. Pass only the five flight settings to createWingsuit."
+    "The demo switches autoDeploy, scoreLanding and ragdoll select optional behavior. Pass only the five flight settings to createWingsuit.",
+    "Parachute 0.1.0 supplies the canopy, scorer and crash rig. Existing Wingsuit import paths remain available."
   ],
   "parameters": {
     "autoDeploy": {
@@ -138,5 +141,8 @@
     "The optional canopy uses simplified drag. Unopened, steep or fast touchdowns crash. The demo treats water as a crash. Six linked bodies approximate the fall with limited rebound and flotation."
   ],
   "compatibility": "Three.js and Rapier WebAssembly. WebGL 2 demo. Gamepad input uses a standard browser mapping.",
-  "status": "experimental"
+  "status": "experimental",
+  "dependencyParameters": {
+    "parachute": ["openingTime", "canopySpeed", "sinkRate", "turnRate"]
+  }
 }

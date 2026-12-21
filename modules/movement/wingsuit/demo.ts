@@ -5,13 +5,14 @@ import { disposeScene, fit } from '../../../apps/playground/art'
 import { touch } from '../../../apps/playground/touch'
 import type { Mount, Values } from '../../../apps/playground/types'
 import { createWingsuit } from './index'
-import { createPilot } from './demo/pilot'
+import { createPilot } from '../parachute/demo/pilot'
 import { createFjord } from './demo/fjord'
 import { siteHeight, createSites } from './demo/sites'
 import { bullseye, radius, createRun } from './demo/run'
-import { contactEffects, hoops, slipstream } from './demo/effects'
+import { contactEffects } from '../parachute/demo/contact'
+import { hoops, slipstream } from './demo/effects'
 import { flightPanel } from './demo/hud'
-import { createFall } from './demo/fall'
+import { createFall } from '../parachute/demo/fall'
 import { flightView } from './demo/view'
 
 const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
@@ -19,11 +20,21 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
   const flight = createWingsuit({}, siteHeight)
   const run = createRun(flight, siteHeight),
     { result } = run
-  function apply({ autoDeploy = true, scoreLanding = true, ragdoll = true, ...tuning }: Values) {
+  function apply(
+    { autoDeploy = true, scoreLanding = true, ragdoll = true, ...tuning }: Values,
+    canopy: Values,
+  ) {
     flight.configure(tuning)
+    const { openingTime, canopySpeed, sinkRate, turnRate } = canopy
+    run.configureCanopy({
+      openingTime: +openingTime,
+      canopySpeed: +canopySpeed,
+      sinkRate: +sinkRate,
+      turnRate: +turnRate,
+    })
     Object.assign(run.options, { autoDeploy, scoreLanding, ragdoll })
   }
-  apply(config.wingsuit)
+  apply(config.wingsuit, config.parachute)
   const scene = new T.Scene()
   const animate = createFjord(scene)
   const sites = createSites(scene, bullseye, radius)
@@ -146,7 +157,7 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
       start(true)
     },
     configure(next) {
-      apply(next.wingsuit)
+      apply(next.wingsuit, next.parachute)
       changed = true
     },
     debug(visible) {

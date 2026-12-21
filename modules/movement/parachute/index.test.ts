@@ -1,7 +1,7 @@
 import { Vector3 } from 'three'
 import { expect, it } from 'vitest'
 import { scoreLanding } from './landing'
-import { createParachute, harnessHeight } from './parachute'
+import { createParachute, harnessHeight } from './index'
 
 const start = new Vector3(0, 55, 0)
 const inbound = new Vector3(0, -9, -31)

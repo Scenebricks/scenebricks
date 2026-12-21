@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "id": "parachute",
+  "name": "Parachute",
+  "version": "0.1.0",
+  "category": "movement",
+  "capability": "parachute-descent",
+  "tags": [
+    "parachute",
+    "skydiving",
+    "freefall",
+    "skydive",
+    "free fall",
+    "airplane",
+    "plane",
+    "canopy",
+    "landing",
+    "accuracy",
+    "ragdoll",
+    "panda"
+  ],
+  "description": "Jump from a twin-prop plane, steer in freefall and pull your own parachute. Glide to the island and flare for a precision landing.",
+  "author": "Open Mechanics Contributors",
+  "contributors": [],
+  "license": "MIT",
+  "assets": [],
+  "dependencies": {},
+  "peers": {
+    "three": "^0.187.0",
+    "@dimforge/rapier3d-compat": "^0.21.0"
+  },
+  "runtime": false,
+  "visualProfiles": ["3d-stylized"],
+  "backends": ["webgl2"],
+  "devices": ["desktop", "mobile"],
+  "inputs": ["keyboard", "mouse", "touch", "gamepad"],
+  "api": [
+    "createParachute(floorAt?, canLand?, settings?) returns a reusable controller. +Y up, heading clockwise from −Z. Heights and positions in metres.",
+    "jump(position, velocity) starts freefall. deploy() starts inflation once and returns true only on the transition. open(position, velocity) skips freefall for handoff from another mechanic.",
+    "advance(seconds, { right?, dive? }) integrates signed axes from −1 to 1. Positive turns right or dives. Negative turns left or brakes.",
+    "configure(patch) updates physical settings. Opening time is sampled when pulling. slowMotion and scoreLanding are demo switches.",
+    "Optional landing.ts exports scoreLanding(point, center, radius). Optional crash.ts exports createFlightCrash(floorAt, waterLevel?) after RAPIER.init()."
+  ],
+  "parameters": {
+    "slowMotion": {
+      "type": "boolean",
+      "label": "Slow motion at pull window",
+      "default": true
+    },
+    "scoreLanding": {
+      "label": "Landing target and points",
+      "type": "boolean",
+      "default": true
+    },
+    "terminalSpeed": {
+      "label": "Freefall terminal speed",
+      "type": "number",
+      "unit": "m/s",
+      "min": 40,
+      "max": 70,
+      "step": 1,
+      "default": 53
+    },
+    "openingTime": {
+      "label": "Opening time",
+      "type": "number",
+      "unit": "s",
+      "min": 0.7,
+      "max": 2.2,
+      "step": 0.05,
+      "default": 1.25
+    },
+    "canopySpeed": {
+      "label": "Canopy speed",
+      "type": "number",
+      "unit": "m/s",
+      "min": 7,
+      "max": 11.8,
+      "step": 0.2,
+      "default": 10.8
+    },
+    "sinkRate": {
+      "label": "Descent rate",
+      "type": "number",
+      "unit": "m/s",
+      "min": 2.5,
+      "max": 4,
+      "step": 0.1,
+      "default": 3.5
+    },
+    "turnRate": {
+      "label": "Turn rate",
+      "type": "number",
+      "unit": "°/s",
+      "min": 45,
+      "max": 135,
+      "step": 1,
+      "default": 89
+    }
+  },
+  "lifecycle": "Call jump or open from packed. Advance once per frame. Landed and crash hold until reset(). The controller allocates no external resources. Dispose any optional crash rig separately.",
+  "events": [],
+  "outputs": [
+    "state.phase is packed, freefall, opening, canopy, landed or crash. state.position, velocity and impactVelocity are reused Three.js vectors.",
+    "state.time, freefallTime and sinceDeploy in seconds. clearance and distance in metres. heading and bank in radians. inflation from 0 to 1."
+  ],
+  "controls": {
+    "Jump": "Leave the plane. Timing is manual. Wait for the green cue on the opening gauge.",
+    "Space": "Press to jump, release and press again to open. Hold after opening to brake.",
+    "E / Open chute": "Pull the parachute. A late pull may leave too little time for inflation.",
+    "A / D": "Turn left or right. Use the stick on touch.",
+    "W / S": "Dive or spread out. Under canopy, dive to descend faster or brake to soften touchdown.",
+    "Drag": "Orbit the jumper. Reset returns to the door.",
+    "Play jump": "Watch a guided skydive. Use a flight control to take over.",
+    "PS5": "× jumps or brakes. ○ opens the chute. Steer with the left stick and orbit with the right.",
+    "Xbox": "A jumps or brakes. B opens the chute. Steer with the left stick and orbit with the right."
+  },
+  "limitations": [
+    "Arcade drag and steering model. All heights, speeds and cues are game values. Unsuitable for real skydiving, planning or training.",
+    "Only a single terrain height is sampled at each horizontal position. No wind, line entanglement, fabric physics or overhead collision. Frames are capped at 250 ms.",
+    "The cue estimates an unsteered approach. Turning or diving changes the landing point. Water counts as a crash. Aircraft, trees and buildings are scenery."
+  ],
+  "compatibility": "Three.js vectors for freefall and descent. Only the optional crash rig and WebGL 2 demo need Rapier WebAssembly. The demo supports standard gamepad mapping.",
+  "status": "experimental"
+}
