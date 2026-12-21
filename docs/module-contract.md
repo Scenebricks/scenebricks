@@ -16,6 +16,16 @@ A module lives at `modules/<category>/<id>/`. IDs are unique across categories. 
 
 Keep extra reusable files at the module root with simple names such as `math.ts` or `surface-tools.ts`. Use `demo/` for optional TypeScript helpers used only in previews. Keep tests in `*.test.ts`. Runtime source files use static imports and relative paths. They can import files delivered with the chosen dependency closure. Declare core usage using `runtime: true`. Demo and test code, examples, the catalog and the CLI stay in the development checkout. Entry points, reusable helpers, manifests, listed assets, required core files and the project license are installed into the consumer.
 
+## Optional reference model
+
+Set `referenceModel: true` to offer a procedural Three.js rig in the module's root `model.ts`. Declare the Three.js peer and provide a non-empty source file. See the [installation guide](cli.md#optional-3d-models). The entry, helpers and example must work without the rig. The registry checks both import boundaries. Avoid new dependencies, demo imports, network requests, global listeners, hidden clocks and renderer ownership. Keep artwork optional and original.
+
+- Export `createModel(parent, { color? } = {})`. Attach an owned `root` group under the supplied identity parent. Expose named local attachment objects in `mounts` and document their coordinate conventions. The host owns attachments it adds.
+- Implement `update(state)` from the controller's current pose. Animation must not step the physics world, sample input or mutate gameplay. A custom host can use the same values for another mesh. Keep the controller's collision geometry in mind when choosing model dimensions.
+- Implement `dispose()` to detach the rig and free its own geometries and materials. Leave the scene, simulation and shared resources alive. Test movement, part alignment, restarts and teardown. Run a clean install both with and without the model before review.
+
+The current modules use code-generated geometry. No Blender export, skeleton format or automated asset retargeting is required. The [motorcycle](motorcycle.md) demonstrates two independent meshes using the same live pose.
+
 ## Manifest fields
 
 Use [the sample manifest](../templates/module/manifest.json) as a minimal starting point. The parser rejects additional fields, commands and arbitrary package references.
@@ -102,6 +112,7 @@ Resolve these paths relative to the deployed project base, including any GitHub 
 | `registry/history.json` | Object containing a source commit in `head` when available, otherwise null, and `revisions` keyed by module ID |
 | `registry/<id>/manifest.json` | Canonical module manifest |
 | `registry/<id>/index.ts` and `registry/<id>/example.ts` | Entry source and integration example for inspection |
+| `registry/<id>/model.ts` | Optional animated vehicle source when `referenceModel` is true |
 | `registry/<id>/README.md` | Generated API, parameters, setup, controls, attribution and limitations |
 
 Generated entries start unverified. A successful `npm run verify` records evidence for the tested revision and updates the catalog. Rebuilding with changed inputs invalidates the previous result. Never infer a pass from a manifest, a thumbnail, maturity or the presence of a test file. For installation, use the reviewed Git checkout and the [CLI](cli.md). The entry source endpoint alone omits helpers and transitive dependencies.

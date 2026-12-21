@@ -39,6 +39,9 @@ In **Playground**, click **Play route** to watch real simulated input traverse t
 | [forklift](modules/vehicles/forklift) | Rear steering, telescoping mast and two adjustable forks in Rapier | Stack two loads or extend into the top rack |
 | [excavator](modules/vehicles/excavator) | Differential track drive, independent cab swing and articulated digging with finite soil | Load a dumper or fill a concrete bin |
 | [dumper](modules/vehicles/dumper) | Articulated steering, tipping bed, automatic tailgate and loose Rapier loads | Collect soil from the excavator, reverse to a pad or follow a bend |
+| [motorcycle](modules/vehicles/motorcycle) | Rear-wheel balance, tyre slip, front braking and single-wheel steering | Hold a wheelie, drift and pivot around the front axle |
+| [helicopter](modules/vehicles/helicopter) | Hover, yaw, cyclic tilt, winch and suspended Rapier cargo | Fly a crate to a pier and land on the roof |
+| [jet-ski](modules/vehicles/jet-ski) | Wave following, jumping, ejection and remounting | Ride nine gates through a lagoon and swim back to the craft |
 | [skateboard](modules/vehicles/skateboard) | Carve, ollie and flip with a camera that follows rollbacks | Hold W, load Space, tap F and release Space |
 | [air-spin](modules/movement/air-spin) | Turn 180° or 360° around the travel heading, land switch and keep momentum | Choose **180° Heelflip** or **360° Kickflip** |
 | [active-ragdoll](modules/physics/active-ragdoll) | Brace for impact, fall and remount the board | Choose **Play fall** or press Space while riding |
@@ -65,6 +68,8 @@ Open **Explore → Vehicles → Forklift** for the [warehouse tasks and integrat
 In **Vehicles → Excavator**, try **Scoop → To truck → Dump**. The bucket cuts a groove in the pile, and each clod must come to rest inside the selected target. See the [quarry guide](docs/excavator.md) for manual controls and integration in a host physics world.
 
 In **Vehicles → Dumper**, try **Load truck → Drive → Tip load** to carry that soil away. Switch to **Reverse tip** to start with a full bed and back up to the pad. The [dumper guide](docs/dumper.md) covers the controls and how to share a physics world with another machine.
+
+The [Stunt Motorcycle](docs/motorcycle.md), [Helicopter](docs/helicopter.md) and [Jet Ski](docs/jet-ski.md) include [optional 3D models](docs/cli.md#optional-3d-models). Choose **Mechanics only** for your own artwork or **With 3D model** to install the animated rig. On the motorcycle page, try switching between **3D Stylized** and **3D Simple** during a wheelie.
 
 ## Install from source
 

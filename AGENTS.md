@@ -11,6 +11,10 @@ Work from a reviewed Git checkout on Node 24.14 or newer. The root npm scripts u
 5. Import from the copied `src/open-mechanics` tree. Adapt `example.ts` to the new location. Pass settings in the units listed in the manifest. For a saved Playground selection use `npm run om -- add --config ./playground.json --project ../game`. Reuse one controller, input sample, physics world and camera per player. Give each movement extension one owner. A standalone material can use just the host scene, renderer and elapsed time.
 6. Run `npm run om -- check --project ../game`, the consumer's tests, and a browser check of its actual interaction. Verify frame independence, events, reset and disposal. Only write new behavior for an unmet need.
 
+## Optional vehicle models
+
+Check `referenceModel` in the manifest. For a host with its own assets, keep the default installation and animate those assets from the controller state. To use the reference rig, pass `--with-model` to `add`. Use `createModel(scene)` from the installed sibling `model.ts`, update it after simulation and any required `sync()`, and dispose the rig separately. Inspect the [model contract](docs/module-contract.md#optional-reference-model) and the vehicle guide for mount names. Preserve the user's own files by keeping custom rigs outside the locked source tree.
+
 ## Mobile gameplay controls
 
 - Reuse `touch()` from `apps/playground/touch.ts` in demos. In installed projects use `createInput(canvas).bindButton(element, action)` and `bindStick(element, paintThumb)` on **one shared input instance**. These bindings prevent iOS text selection, drag and the long-press Copy menu on game controls. Unbind replaced elements and dispose the input on teardown.

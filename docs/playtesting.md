@@ -104,6 +104,14 @@ Use the state and event assertions for regression testing. A good screenshot alo
 9. Open [Parachute](parachute.md). Jump from the plane and ignore the cue. The jumper must stay in freefall and tumble on impact. Repeat, tap E while the gauge is green, steer with A / D and flare with S. Check the aircraft separates from the jumper, the hand reaches the handle, the canopy fills gradually and the feet touch down.
 10. Compare **Slow motion at pull window** on and off. Turn the target off and check for a clean landing without points. Change opening time before a jump, then during inflation. The second change should affect the next pull. Check **Play jump** with the default settings and take over by steering. Repeat on touch with the same thumb button for opening and braking. In Wingsuit, expand Parachute to verify that only canopy settings appear.
 
+## Vehicle rigs
+
+1. In [Stunt Motorcycle](motorcycle.md) hold E, switch between the two visual styles and confirm the same wheel stays on the ground. Accelerate with W. Turn with A or D while holding Shift, then straighten up, gain speed and hold S plus a direction. At rest, verify the rear axle circles the front axle. With low balance assist, compare a sustained lift with feathering the control near the end of the gauge. Check recovery and reset.
+2. On a phone, hold Wheelie and slide the same finger across Brake. Steer with the other thumb. Cancel the hold, change orientation and toggle fullscreen. Check for unwanted text selection and stuck inputs. Repeat with the front brake held during a pivot.
+3. In [Helicopter](helicopter.md), attach the hook, lift the crate, fly to the marked pier, lower it, drop it and land on the rooftop. Try releasing early and make sure a miss earns no delivery. Check the load still swings during braking. Verify manual takeover and reset while attached.
+4. In [Jet Ski](jet-ski.md) clear a gate, jump and then dismount. Steer the swimmer away and hold Return to board. Check the camera follows the rider and that a jump requires another press after landing. Test ejection both enabled and disabled.
+5. In each studio, compare the two installation commands. In a clean project use the same revision to install all three without models. Confirm the controllers run with host geometry, then add one rig at a time using [the CLI](cli.md#optional-3d-models). Compare wheel pitch, helicopter altitude and jump clearance over the same controls and step count. Check the host camera and light survive rig disposal and the controller can still run.
+
 ## Quarry
 
 1. Open **Vehicles → Excavator**. Select **Load dumper**. Run **Scoop**, **To truck** and **Dump** separately. Check that each step waits for input at its end. Use **Bucket** view to see the cut. The bucket should carry 12 clods and the mound should lose exactly 12.

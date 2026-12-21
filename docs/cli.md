@@ -50,6 +50,21 @@ The first command prints the dependency pins and planned file changes. The secon
 
 For a clean folder, `npm run om -- init --project ../game` creates a private ESM package and empty lock. `add` also initializes automatically. These commands leave the scene, camera, input and render loop under application control. To install a rendering module by itself, use `npm run om -- add stylized-water --project ../game` followed by the consumer dependency install. That selection requires Three.js and its types, with no gameplay runtime or Rapier.
 
+### Optional 3D models
+
+The [motorcycle](motorcycle.md), [helicopter](helicopter.md) and [jet ski](jet-ski.md) advertise `referenceModel: true`. By default the CLI copies the mechanics and leaves out the rig. To request the rig, choose **With 3D model** in the studio or pass the flag below. You can also run this after installing the controller alone.
+
+```sh
+npm run om -- add motorcycle@0.1.0 --with-model --project ../game --dry-run
+npm run om -- add motorcycle@0.1.0 --with-model --project ../game
+npm install --prefix ../game --ignore-scripts
+npm run om -- check --project ../game
+```
+
+The flag applies to explicitly requested modules that offer a rig. If none do, the command fails before writing. Earlier model selections survive later installations. The lock records their IDs in `models` and checksums the corresponding files. To reconstruct a mixed selection in a clean project, install the controller set at the recorded revision, then repeat `add --with-model` for the IDs in `models`. Keep custom art and adapters in a separate folder so locked source can still be verified.
+
+The model adds the vehicle and its animated parts. The host supplies lighting, renderer, camera, terrain and input. The [model contract](module-contract.md#optional-reference-model) describes binding and teardown.
+
 ### Import in a consumer
 
 An `example.ts` is written relative to its module folder. Adjust those imports if you move the example. With `rope-swing` installed, this consumer code can live under `src/`.
