@@ -15,7 +15,7 @@ const usage = `Open Mechanics · local CLI
   npm run om -- history <id> [--json]
   npm run om -- info <id[@version]> [--revision commit-or-tag]
   npm run om -- init --project ../app [--dry-run] [--revision commit-or-tag]
-  npm run om -- add <id[@version]> ... --project ../app [--dry-run] [--revision commit-or-tag]
+  npm run om -- add <id[@version]> ... --project ../app [--with-model] [--dry-run] [--revision commit-or-tag]
   npm run om -- add --config ./playground.json --project ../app [--dry-run] [--revision commit-or-tag]
   npm run om -- check [--project ../app] [--revision commit-or-tag]
   npm run om -- create-module <id> [--category utility] [--author github-login] [--dry-run]`
@@ -29,6 +29,7 @@ function main() {
       project: { type: 'string' },
       revision: { type: 'string' },
       'dry-run': { type: 'boolean' },
+      'with-model': { type: 'boolean' },
       config: { type: 'string' },
       json: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
@@ -38,6 +39,7 @@ function main() {
     allowPositionals: true,
   })
   if (!command || command === 'help' || values.help) return console.log(usage)
+  if (values['with-model'] && command !== 'add') throw new Error('Use --with-model with add')
   const root = resolve(import.meta.dirname, '../..')
   const dest = resolve(values.project ?? '.')
   const project = existsSync(dest) ? realpathSync(dest) : dest
@@ -119,6 +121,7 @@ function main() {
     if (project === root) throw new Error('Choose a consumer project with --project ../app')
     install(source, project, catalog, args, {
       checking: command === 'check',
+      withModel: values['with-model'],
       config,
       revision: pin,
       dryRun,

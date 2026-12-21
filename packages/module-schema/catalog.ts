@@ -63,6 +63,14 @@ function validateFolder(root: string, category: string, id: string) {
     }
   }
   const m = validateManifest(readJson(join(dir, 'manifest.json')))
+  if (
+    m.referenceModel &&
+    (!files.some((f) => f.isFile() && f.name === 'model.ts') ||
+      !readFileSync(join(dir, 'model.ts'), 'utf8').trim() ||
+      !m.peers.three)
+  ) {
+    throw new Error('A reference model requires model.ts and a Three.js peer')
+  }
   if (m.category !== category || m.id !== id)
     throw new Error('Manifest category and ID must match its parent folders')
   const pins = peerPins(root)
@@ -137,15 +145,16 @@ export function asEntry(root: string, m: Manifest): CatalogEntry {
 }
 
 /** Flat, reviewed TS sources only. Skip the browser host, demos, examples and tests. */
-export function installableFiles(root: string, selected: Manifest[]) {
+export function installableFiles(root: string, selected: Manifest[], models: readonly string[] = []) {
   const files = new Set<string>()
-  function sources(path: string) {
+  function sources(path: string, skipModel = false) {
     for (const entry of entries(join(root, path))) {
       const name = entry.name
       if (
         entry.isFile() &&
         /^[A-Za-z][A-Za-z0-9_-]*\.ts$/.test(name) &&
         name !== 'demo.ts' &&
+        !(skipModel && name === 'model.ts') &&
         name !== 'example.ts'
       ) {
         files.add(path + '/' + name)
@@ -156,7 +165,7 @@ export function installableFiles(root: string, selected: Manifest[]) {
   if (selected.some((m) => m.runtime)) sources('packages/core')
   for (const m of selected) {
     const dir = folder(m)
-    sources(dir)
+    sources(dir, m.referenceModel && !models.includes(m.id))
     files.add(dir + '/manifest.json')
     if (lstatSync(join(root, dir, 'LICENSE'), { throwIfNoEntry: false })?.isFile()) {
       files.add(dir + '/LICENSE')

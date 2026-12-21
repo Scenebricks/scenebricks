@@ -55,6 +55,10 @@
     "capability": {
       "$ref": "#/definitions/slug"
     },
+    "referenceModel": {
+      "type": "boolean",
+      "description": "A standalone optional Three.js rig in model.ts, installed with --with-model."
+    },
     "tags": {
       "type": "array",
       "items": {

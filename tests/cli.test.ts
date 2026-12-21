@@ -48,6 +48,45 @@ function read(project: string, path: string) {
 const opts = { log: () => {} }
 const checking = { ...opts, checking: true }
 
+it('keeps the rig optional, locks upgrades and rejects changed, missing or coupled models', () => {
+  const fork = temp(),
+    app = temp()
+  const id = 'little-bike',
+    dir = 'modules/vehicles/' + id
+  for (const file of ['LICENSE', 'package.json']) cpSync(join(root, file), join(fork, file))
+  scaffold(root, fork, id, 'vehicles', 'test-builder').apply(opts.log, false)
+  const m = JSON.parse(read(fork, dir + '/manifest.json'))
+  writeFileSync(join(fork, dir, 'manifest.json'), JSON.stringify({ ...m, referenceModel: true }))
+  expect(() => discover(fork)).toThrow(/model.ts/)
+  const model = dir + '/model.ts'
+  writeFileSync(
+    join(fork, model),
+    "import {Group} from 'three'\nexport const createModel = () => new Group()",
+  )
+  const entries = discover(fork)
+  validateImports(fork, entries)
+  install(fork, app, entries, [id], opts)
+  const path = join(app, sourcePath, model)
+  expect(existsSync(path)).toBe(false)
+  const option = { ...opts, withModel: true }
+  install(fork, app, entries, [id], { ...option, dryRun: true })
+  expect(existsSync(path)).toBe(false)
+  install(fork, app, entries, [id], option)
+  expect(readFileSync(path, 'utf8')).toBe(read(fork, model))
+  install(fork, app, entries, [id], opts)
+  const lock = JSON.parse(read(app, lockName))
+  expect(lock.models).toEqual([id])
+  expect(lock.files[sourcePath + '/' + model]).toBeTruthy()
+  writeFileSync(path, 'personal changes')
+  expect(() => install(fork, app, entries, [id], option)).toThrow(/modified/)
+  expect(readFileSync(path, 'utf8')).toBe('personal changes')
+  writeFileSync(join(app, lockName), JSON.stringify({ ...lock, models: ['../other'] }))
+  expect(() => install(fork, app, entries, [], checking)).toThrow(/Unexpected reference models/)
+  writeFileSync(join(fork, dir, 'index.ts'), "export {createModel} from './model'")
+  expect(() => validateImports(fork, entries)).toThrow(/outside the installed files/)
+  expect(() => install(root, temp(), catalog, ['double-jump'], option)).toThrow(/No reference model/)
+})
+
 it('installs a pinned controller into a clean external folder and runs it with no catalog or React', () => {
   const app = temp()
   const destination = ['--project', app]

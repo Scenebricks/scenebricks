@@ -10,7 +10,7 @@ export const lockName = 'open-mechanics.lock.json'
 export const sourcePath = 'src/open-mechanics'
 
 type Pins = Record<string, string>
-type Lock = Preset & { peers: Pins; files: Pins }
+type Lock = Preset & { peers: Pins; files: Pins; models?: string[] }
 
 function parse(bytes: Buffer, path: string) {
   try {
@@ -25,8 +25,8 @@ function parse(bytes: Buffer, path: string) {
 const digest = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex')
 
 /** The catalog determines the only file paths the lock is allowed to describe. */
-function sourceFiles(root: string, selected: Manifest[]) {
-  return installableFiles(root, selected).map((path) => {
+function sourceFiles(root: string, selected: Manifest[], models: string[]) {
+  return installableFiles(root, selected, models).map((path) => {
     const bytes = existing(root, path)
     if (!bytes) throw new Error(`Missing source file ${path}`)
     return { path: sourcePath + '/' + path, bytes, hash: digest(bytes) }
@@ -34,7 +34,7 @@ function sourceFiles(root: string, selected: Manifest[]) {
 }
 
 function readLock(root: string, project: string, bytes: Buffer, catalog: Manifest[]): Lock {
-  const { peers, files, ...data } = parse(bytes, lockName)
+  const { peers, files, models = [], ...data } = parse(bytes, lockName)
   const preset = validatePreset(catalog, data)
   if (
     !peers ||
@@ -50,7 +50,14 @@ function readLock(root: string, project: string, bytes: Buffer, catalog: Manifes
     catalog,
     preset.modules.map((m) => m.id),
   )
-  const expected = sourceFiles(root, selected)
+  if (
+    !Array.isArray(models) ||
+    models.length !== new Set(models).size ||
+    models.some((id) => !selected.some((m) => m.referenceModel && m.id === id))
+  ) {
+    throw new Error('Unexpected reference models in ' + lockName)
+  }
+  const expected = sourceFiles(root, selected, models)
   if (Object.keys(files).length !== expected.length)
     throw new Error('File list differs from the locked selection')
   for (const { path, hash } of expected) {
@@ -63,7 +70,7 @@ function readLock(root: string, project: string, bytes: Buffer, catalog: Manifes
       )
     }
   }
-  return { ...preset, peers: peers as Pins, files: files as Pins }
+  return { ...preset, peers: peers as Pins, files: files as Pins, models }
 }
 
 type Package = {
@@ -147,6 +154,7 @@ export function install(
   specs: string[],
   options: {
     checking?: boolean
+    withModel?: boolean
     config?: unknown
     revision?: string
     dryRun?: boolean
@@ -163,12 +171,14 @@ export function install(
   if (prior.revision && prior.revision !== options.revision)
     throw new Error('Cannot mix source revisions in one installation')
   const updated = new Map(prior.modules.map((m) => [m.id, m]))
+  const requested = new Set(specs.map((spec) => spec.split('@')[0]))
   if (options.config !== undefined) {
     const imported = validatePreset(catalog, options.config)
     if (imported.revision && imported.revision !== options.revision)
       throw new Error('Preset revision does not match source')
     if (!imported.modules.length) throw new Error('Select at least one module in the Playground export')
     for (const module of imported.modules) {
+      requested.add(module.id)
       if (updated.has(module.id) && json(updated.get(module.id)) !== json(module)) {
         throw new Error(
           `Existing settings for ${module.id} differ from the export. Reconcile them in ${lockName} first.`,
@@ -178,6 +188,14 @@ export function install(
     }
   }
   const selected = resolveModules(catalog, [...updated.keys(), ...specs])
+  const models = new Set(prior.models)
+  if (options.withModel) {
+    const available = selected.filter((m) => requested.has(m.id) && m.referenceModel)
+    if (!available.length)
+      throw new Error('No reference model available for the requested modules. Omit --with-model.')
+    for (const m of available) models.add(m.id)
+  }
+  const modelIds = [...models].sort()
   const modules = selected.map(
     (m) => updated.get(m.id) ?? { id: m.id, version: m.version, parameters: defaults(m) },
   )
@@ -200,15 +218,16 @@ export function install(
   }
   const plan = new Plan(project)
   const files: Pins = {}
-  for (const { path, bytes, hash } of sourceFiles(root, selected)) {
+  for (const { path, bytes, hash } of sourceFiles(root, selected, modelIds)) {
     plan.file(path, bytes)
     files[path] = hash
   }
   if (changed) plan.file('package.json', json(pkg), packageBytes)
   const next: Lock = { schemaVersion: 1, revision: options.revision, modules, peers, files }
+  if (modelIds.length) next.models = modelIds
   if (options.revision) log('source ' + options.revision)
   plan.file(lockName, json(next), locked)
-  for (const m of modules) log(`${m.id}@${m.version}`)
+  for (const m of modules) log(`${m.id}@${m.version}` + (models.has(m.id) ? ' + reference model' : ''))
   for (const [name, version] of Object.entries(peers)) log(`peer ${name}@${version}`)
   plan.apply(log, dryRun)
   if (pending.length || (changed && modules.length)) {

@@ -12,7 +12,9 @@ export function validateImports(root: string, catalog: Manifest[]) {
     const files = new Set(installableFiles(root, selected))
     const peers = new Set(selected.flatMap((m) => Object.keys(m.peers)))
     const own = folder(manifest) + '/'
-    for (const path of [...files, own + 'example.ts']) {
+    // Check the optional model too. The controller and example must work without it.
+    const models = manifest.referenceModel ? [own + 'model.ts'] : []
+    for (const path of [...files, own + 'example.ts', ...models]) {
       if (!path.endsWith('.ts')) continue
       if (path.startsWith('modules/') && !path.startsWith(own)) continue
       const core = path.startsWith('packages/core/')

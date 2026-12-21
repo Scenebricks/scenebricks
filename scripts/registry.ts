@@ -23,6 +23,18 @@ function documentation(m: CatalogEntry) {
       block(m.name + '\n' + m.description),
       '## Local installation',
       block('npm run om -- add ' + m.id + '@' + m.version + ' --project ../my-app'),
+      ...(m.referenceModel
+        ? [
+            '## Optional 3D model',
+            block(
+              'npm run om -- add ' +
+                m.id +
+                '@' +
+                m.version +
+                ' --with-model --project ../my-app\nImport createModel from ./model. Call model.update(controller.state) after each step and model.dispose() during teardown.',
+            ),
+          ]
+        : []),
       '## Integration example',
       block(m.example),
       '## API',
@@ -101,15 +113,16 @@ write('schema.json', readFileSync(join(root, 'packages/module-schema/schema.json
 json(
   'dependencies.json',
   Object.fromEntries(
-    manifests.map(({ id, version, dependencies, peers, conflicts, runtime }) => [
+    manifests.map(({ id, version, dependencies, peers, conflicts, runtime, referenceModel }) => [
       id,
-      { version, dependencies, peers, conflicts: conflicts ?? [], runtime },
+      { version, dependencies, peers, conflicts: conflicts ?? [], runtime, referenceModel },
     ]),
   ),
 )
 for (const [index, m] of catalog.entries()) {
   json(m.id + '/manifest.json', manifests[index])
   write(m.id + '/index.ts', readFileSync(join(root, m.source, 'index.ts'), 'utf8'))
+  if (m.referenceModel) write(m.id + '/model.ts', readFileSync(join(root, m.source, 'model.ts'), 'utf8'))
   write(m.id + '/example.ts', m.example)
   write(m.id + '/README.md', documentation(m))
 }

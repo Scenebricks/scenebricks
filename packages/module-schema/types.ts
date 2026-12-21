@@ -41,6 +41,8 @@ export interface Manifest {
   version: string
   category: string
   capability?: string
+  /** Opt-in model.ts, independent of demo, simulation and input. */
+  referenceModel?: boolean
   tags: string[]
   description: string
   author: string

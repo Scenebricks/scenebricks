@@ -115,6 +115,8 @@ function fields(
   )
 }
 function Reference({ m, catalog, code, history }: Props & { history: ReturnType<typeof useHistory> }) {
+  const [modelId, setModelId] = useState('')
+  const withModel = m.referenceModel && modelId === m.id
   const [source, setSource] = useState('')
   const [show, toggle] = useState(code)
   const panel = useRef<HTMLElement>(null)
@@ -141,7 +143,43 @@ function Reference({ m, catalog, code, history }: Props & { history: ReturnType<
         <Terminal />
         Install locally
       </h2>
-      <Code value={'npm run om -- add ' + m.id + '@' + m.version + ' --project ../my-app'} />
+      {m.referenceModel && (
+        <div className="row ref-tabs" role="group" aria-label="Installation contents">
+          <button aria-pressed={!withModel} onClick={() => setModelId('')}>
+            Mechanics only
+          </button>
+          <button aria-pressed={withModel} onClick={() => setModelId(m.id)}>
+            With 3D model
+          </button>
+        </div>
+      )}
+      <Code
+        value={
+          'npm run om -- add ' +
+          m.id +
+          '@' +
+          m.version +
+          (withModel ? ' --with-model' : '') +
+          ' --project ../my-app'
+        }
+      />
+      {withModel && (
+        <>
+          <p>
+            Includes the demo vehicle and its animated parts. Your scene owns the camera and controls.{' '}
+            <a href={'./registry/' + m.id + '/model.ts'}>View model source</a>
+          </p>
+          <Code
+            value={`import { createModel } from './open-mechanics/${m.source}/model'
+
+const model = createModel(scene)
+// After each simulation step
+model.update(controller.state)
+// On teardown
+model.dispose()`}
+          />
+        </>
+      )}
       <p>
         Run from the repository. Replace <code>../my-app</code> with your project path.{' '}
         <a href="#/docs">Installation guide</a>
