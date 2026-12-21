@@ -3,6 +3,7 @@ import * as T from 'three'
 // Share the original sculpt only in the demo. A flight controller needs no rider assets.
 import { portrait } from '../../../vehicles/skateboard/pandaFace'
 import { makeInk, Part, type Ink, type Ring } from '../../../vehicles/skateboard/pandaGeometry'
+import { createCanopy } from './canopy'
 
 const shell = '#fff9e2',
   steel = '#425276',
@@ -139,6 +140,13 @@ function harness(root: T.Group, ink: Ink) {
 // transform drives its sleeve and the edge of the adjacent air cell.
 function limbs(root: T.Group, ink: Ink, side: number) {
   const p = new Part(ink)
+  function joint(parent: T.Group, name: string, offset: number) {
+    const pivot = new T.Group()
+    pivot.name = name
+    pivot.position.z = offset
+    parent.add(pivot)
+    return pivot
+  }
   panel(
     p,
     amber,
@@ -149,7 +157,7 @@ function limbs(root: T.Group, ink: Ink, side: number) {
       [0.252, 0.107, 0.093],
       [0.304, 0.1, 0.086, 0, -0.005],
       [0.344, 0.103, 0.09],
-      [0.6, 0.079, 0.071],
+      [0.391, 0.029, 0.027],
     ],
     0.004,
   )
@@ -162,6 +170,10 @@ function limbs(root: T.Group, ink: Ink, side: number) {
     ],
     0,
   )
+  p.oval(amber, 0, 0, 0.321, 0.102, 0.089, 0.097)
+  const arm = p.finish(root, 'Flight sleeve', 0.49)
+  arm.position.set(side * 0.202, 0, -0.293)
+  const elbow = joint(arm, 'Elbow', 0.32)
   panel(
     p,
     flame,
@@ -195,8 +207,7 @@ function limbs(root: T.Group, ink: Ink, side: number) {
   p.oval(navy, side * 0.064, -0.028, 0.646, 0.052, 0.049, 0.063, 0, 0, 0, 12, 0.004)
   p.box(steel, 0, 0.054, 0.677, 0.107, 0.032, 0.08, 0.015)
   p.box(ice, 0, 0.072, 0.67, 0.077, 0.009, 0.019, 0.004)
-  const arm = p.finish(root, 'Flight sleeve', 0.49)
-  arm.position.set(side * 0.202, 0, -0.293)
+  p.finish(elbow, 'Glove and forearm', 0.49).position.z = -elbow.position.z
   panel(
     p,
     navy,
@@ -205,9 +216,7 @@ function limbs(root: T.Group, ink: Ink, side: number) {
       [0.012, 0.123, 0.128],
       [0.184, 0.115, 0.118],
       [0.337, 0.098, 0.107, 0, 0.007],
-      [0.404, 0.105, 0.102],
-      [0.579, 0.094, 0.091],
-      [0.688, 0.078, 0.081],
+      [0.397, 0.076, 0.086],
     ],
     0.004,
   )
@@ -230,6 +239,21 @@ function limbs(root: T.Group, ink: Ink, side: number) {
     ],
     0,
   )
+  p.oval(navy, 0, 0, 0.343, 0.104, 0.106, 0.102)
+  const leg = p.finish(root, 'Thigh', 0.38)
+  leg.position.set(side * 0.102, 0, 0.131)
+  const knee = joint(leg, 'Knee', 0.34)
+  panel(
+    p,
+    navy,
+    [
+      [0.347, 0.096, 0.105],
+      [0.404, 0.105, 0.102],
+      [0.579, 0.094, 0.091],
+      [0.688, 0.078, 0.081],
+    ],
+    0.004,
+  )
   panel(
     p,
     teal,
@@ -239,15 +263,37 @@ function limbs(root: T.Group, ink: Ink, side: number) {
     ],
     0,
   )
+  p.finish(knee, 'Shin', 0.38).position.z = -knee.position.z
+  const ankle = joint(knee, 'Ankle', 0.3)
   p.box(rubber, 0, -0.028, 0.718, 0.181, 0.245, 0.21, 0.061, 0, 0, 0.32, 0.005)
   p.box(steel, 0, -0.039, 0.772, 0.189, 0.265, 0.136, 0.05, 0, 0, 0.32)
   p.box(amber, 0, -0.053, 0.804, 0.184, 0.263, 0.095, 0.042, 0, 0, 0.32)
   p.box(rubber, 0, -0.067, 0.847, 0.177, 0.261, 0.055, 0.028, 0, 0, 0.32)
   for (let i = -1; i <= 1; i++)
     p.box(steel, 0, -0.073 + i * 0.06, 0.873 + i * 0.02, 0.118, 0.02, 0.012, 0.006, 0, 0, 0.32)
-  const leg = p.finish(root, 'Boot and leg', 0.38)
-  leg.position.set(side * 0.102, 0, 0.131)
-  return { arm, leg, side }
+  const boot = p.finish(ankle, 'Boot', 0.38)
+  boot.position.z = -0.64
+  const shoe = boot.children
+    .filter((o): o is T.Mesh => o instanceof T.Mesh)
+    .map((o) => o.geometry.getAttribute('position'))
+  const chain = [leg, knee, ankle, boot]
+  const local = new T.Matrix4()
+  // Project the boot onto local +Z. Whether the heel or toe touches first
+  // depends on the stride and knee bend. Root placement stays with the demo.
+  function depth() {
+    local.identity()
+    for (const joint of chain) {
+      joint.updateMatrix()
+      local.multiply(joint.matrix)
+    }
+    const m = local.elements
+    let lowest = 0
+    for (const v of shoe)
+      for (let i = 0; i < v.count; i++)
+        lowest = Math.max(lowest, m[2] * v.getX(i) + m[6] * v.getY(i) + m[10] * v.getZ(i) + m[14])
+    return lowest
+  }
+  return { arm, elbow, leg, knee, ankle, boot, depth, side }
 }
 
 function plume(root: T.Group, ink: Ink) {
@@ -332,7 +378,7 @@ function sail(root: T.Group, side: number) {
   function edge(out: T.Vector3, limb: T.Group, length: number) {
     out.set(0, 0, length).applyQuaternion(limb.quaternion).add(limb.position)
   }
-  return (time: number, pressure: number, a: T.Group, b: T.Group) => {
+  function inflate(time: number, pressure: number, a: T.Group, b: T.Group) {
     for (let i = 0; i < cols; i++) {
       const u = span[i]
       const puff = Math.sin(Math.PI * u)
@@ -365,6 +411,15 @@ function sail(root: T.Group, side: number) {
     position.needsUpdate = true
     g.computeVertexNormals()
   }
+  return { cloth, inflate }
+}
+
+export interface PilotPose {
+  spread?: number
+  upright?: number
+  canopy?: number
+  crouch?: number
+  stride?: number
 }
 
 /** Local -Z is the nose. The flight controller owns root orientation. */
@@ -382,48 +437,113 @@ export function createPilot() {
     hand: hands[i],
   }))
   const web = sail(root, 0)
-  function pose(elapsed: number, bank: number, dive: number, speed: number) {
+  const parachute = createCanopy(root)
+  const rig = {
+    head,
+    tail,
+    arms: [sides[0].arm, sides[1].arm] as [T.Group, T.Group],
+    legs: [sides[0].leg, sides[1].leg] as [T.Group, T.Group],
+  }
+  let crashed = false,
+    opened = true
+  const { lerp, clamp, smoothstep } = T.MathUtils
+  function crashMode(active: boolean) {
+    crashed = active
+    for (const { fabric } of sides) fabric.cloth.visible = opened && !active
+    web.cloth.visible = opened && !active
+    parachute.root.visible = !active
+  }
+  function pose(elapsed: number, bank: number, dive: number, speed: number, params: PilotPose = {}) {
+    const upright = clamp(params.upright ?? 0, 0, 1)
+    const canopy = clamp(params.canopy ?? 0, 0, 1)
+    const spread = clamp(params.spread ?? 1, 0, 1) * (1 - smoothstep(canopy, 0, 0.45)) * (1 - upright)
+    const squat = clamp(params.crouch ?? 0, 0, 1)
+    const stride = clamp(params.stride ?? 0, -1, 1)
+    const reach = smoothstep(canopy, 0.14, 0.86)
+    opened = spread > 0.12
+    crashMode(crashed)
     const tuck = T.MathUtils.clamp(dive, -1, 1)
     const flow = T.MathUtils.smoothstep(speed, 3, 39)
     const roll = Math.sin(bank)
     const breathe = Math.sin(elapsed * 2.9)
-    head.position.set(0, 0.186 - 0.036 * tuck + 0.004 * breathe, -0.529)
-    head.rotation.set(-0.028 - 0.087 * tuck, -0.29 * roll, 0.23 * roll)
+    head.position.set(
+      0,
+      lerp(0.186 - 0.036 * tuck, -0.045 - 0.06 * squat, upright) + 0.004 * breathe,
+      -0.529 - 0.042 * upright,
+    )
+    head.rotation.set(
+      lerp(-0.028 - 0.087 * tuck, -Math.PI / 2 - 0.16 * squat, upright),
+      -0.29 * roll,
+      0.23 * roll,
+    )
     eyes.scale.y = 1 - 0.94 * Math.max(0, 1 - Math.abs((elapsed % 3.71) - 3.4) * 13)
     tail.rotation.set(
-      -0.072 + 0.044 * tuck + 0.06 * Math.sin(elapsed * 5.4),
+      -0.072 + 0.044 * tuck + 0.06 * Math.sin(elapsed * 5.4) - upright * (1.04 + 0.34 * squat),
       -0.31 * roll + 0.24 * Math.sin(4.1 * elapsed),
       0,
     )
     const pressure = (0.56 + 0.44 * flow) * (1 - 0.38 * Math.max(tuck, 0))
-    for (const { arm, leg, side, fabric, hand } of sides) {
+    for (const { arm, elbow, leg, knee, ankle, boot, side, fabric, hand } of sides) {
       const turn = side * roll
+      const swing = side * stride
+      const bent = (1 - spread) * (1 - reach)
       arm.rotation.set(
-        0.145 + 0.13 * tuck + 0.18 * turn + 0.019 * breathe,
-        side * (1.115 - 0.34 * tuck - 0.1 * turn),
+        lerp(
+          -0.1 - 0.45 * squat - 0.54 * swing,
+          0.145 + 0.13 * tuck + 0.18 * turn + 0.019 * breathe,
+          spread,
+        ) *
+          (1 - reach),
+        side *
+          lerp(
+            lerp(0.21 + 0.19 * squat, 1.115 - 0.34 * tuck - 0.1 * turn, spread),
+            1.91 - 0.28 * turn,
+            reach,
+          ),
         0,
         'YXZ',
       )
+      elbow.rotation.set(
+        (0.3 + 0.48 * Math.abs(stride)) * bent + 0.39 * reach,
+        side * reach * (0.93 - 0.13 * turn),
+        0,
+        'YXZ',
+      )
+      const bend = 0.055 + 0.78 * squat
       leg.rotation.set(
-        -0.035 + 0.064 * tuck + 0.03 * turn,
-        side * (0.308 - 0.171 * tuck) + 0.055 * roll,
+        lerp(bend + 0.53 * swing + 0.47 * reach, -0.035 + 0.064 * tuck + 0.03 * turn, spread),
+        lerp(side * (0.093 + 0.065 * reach), side * (0.308 - 0.171 * tuck) + 0.055 * roll, spread),
         0,
         'YXZ',
       )
-      hand.set(0, 0, 0.711).applyQuaternion(arm.quaternion).add(arm.position)
-      fabric(elapsed, pressure, arm, leg)
+      knee.rotation.x = -(1 - spread) * (2 * bend + 0.54 * Math.max(0, -swing) + 0.37 * reach)
+      ankle.rotation.x = (1 - spread) * (bend - 0.32 - 0.21 * swing)
+      boot.position.set(0, -0.06 * upright, -0.64 - 0.043 * upright)
+      hand
+        .set(0, 0, 0.711 - elbow.position.z)
+        .applyQuaternion(elbow.quaternion)
+        .add(elbow.position)
+        .applyQuaternion(arm.quaternion)
+        .add(arm.position)
+      if (opened) fabric.inflate(elapsed, pressure * spread, arm, leg)
     }
-    web(elapsed, pressure, sides[0].leg, sides[1].leg)
+    if (opened) web.inflate(elapsed, pressure * spread, sides[0].leg, sides[1].leg)
+    parachute.pose(elapsed, canopy, upright, roll, hands)
   }
   pose(0, 0, 0, 0)
   return {
     root,
     hands,
+    rig,
+    crashMode,
+    get bootHeight() {
+      return Math.max(sides[0].depth(), sides[1].depth())
+    },
     pose,
     dispose() {
       root.removeFromParent()
       root.traverse((o) => {
-        if (o instanceof T.Mesh) {
+        if (o instanceof T.Mesh || o instanceof T.LineSegments) {
           o.geometry.dispose()
           if (o.material !== ink.pigment && o.material !== ink.border) o.material.dispose()
         }
