@@ -97,6 +97,7 @@ Use the state and event assertions for regression testing. A good screenshot alo
 3. In [Halfpipe](halfpipe.md) pump for several passes. Choose a spin and flip on each wall. Try slowing to a reversal below the lip. Steer out on the flat, skate into the pipe again and reset in midair.
 4. In [Rope Climb](climb-lines.md) shorten the line, swing and leap between all three ropes. Try with Auto grab off. In Cargo Net watch the planted limbs in a diagonal transfer, hop two knots, mantle onto the deck and climb down.
 5. In [Spiral Gravity](spiral-gravity.md) switch to Side view. Sprint to the crown, jump upside down and check that the runner lands on the same surface. Compare with Follow view and reset while inverted.
+6. Open [Wingsuit](wingsuit.md). With default settings run **Play flight** and check that the ten gates register once each. Restart and take over by banking left. Dive, flare and return the stick to neutral. Compare airspeed and sink before and after the flare. Try a water contact and a cliff contact. Use **Fly again** to clear the results and reset to return to the opening pose. Repeat with a two-thumb hold and touch cancellation. Check reduced motion skips the opening camera sweep.
 
 ## Limits and reporting
 
