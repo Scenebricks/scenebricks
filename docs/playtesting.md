@@ -104,6 +104,14 @@ Use the state and event assertions for regression testing. A good screenshot alo
 9. Open [Parachute](parachute.md). Jump from the plane and ignore the cue. The jumper must stay in freefall and tumble on impact. Repeat, tap E while the gauge is green, steer with A / D and flare with S. Check the aircraft separates from the jumper, the hand reaches the handle, the canopy fills gradually and the feet touch down.
 10. Compare **Slow motion at pull window** on and off. Turn the target off and check for a clean landing without points. Change opening time before a jump, then during inflation. The second change should affect the next pull. Check **Play jump** with the default settings and take over by steering. Repeat on touch with the same thumb button for opening and braking. In Wingsuit, expand Parachute to verify that only canopy settings appear.
 
+## Warehouse
+
+1. Open **Explore → Vehicles → Forklift**. Confirm the category link survives a reload. On **Shelf A3** with **Precision stops** enabled, hold W until the tines enter pallet 01. Press E briefly. Both tines should support the load. Use **Camera** to check the pallet pockets.
+2. Drive straight until the next stop. Level with Space, raise to 1.79 m, drive to the last stop, extend with T and lower with Q. Leave the forks in. The delivery must still be pending. Retract with G, reverse with S and wait for the load to settle. The status should change to **Delivered**. The truck should still respond.
+3. Choose **Stack crates**. Use **Play task** and check that the green case settles on the gray one. Take over during a second attempt. Turn sharply with the load raised and inspect the contact shapes using **Debug**. Reset should return every case and clear the guide.
+4. On **Top shelf A4** the forks start too wide. Narrow them with Z to about 0.66 m. Pick up case 03, then use the upper stage of the mast and reach into A4. Compare with **Play task**. Try the same job with assistance disabled. Check the [target heights and controls](forklift.md#warehouse-tasks).
+5. Hold the virtual stick while raising the forks. Lift a finger, change to **Reach** and press + again. Only reach should change. Repeat with a cancelled hold, fullscreen exit, portrait and landscape. Check camera framing at full extension and make sure no long-press menu appears. Repeat with a standard gamepad and record the device.
+
 ## Limits and reporting
 
 - This is an experimental static course. Only solid boxes and X-axis ramps collide. Scenery such as trees and flags is decorative. The 1.8 m capsule has a small contact margin. Clear headroom and a sufficiently wide landing are required for climbing. The camera checks a center ray, so corners can clip at close range.
