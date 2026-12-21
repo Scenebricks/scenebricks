@@ -1,6 +1,11 @@
 import { Ajv } from 'ajv'
 import { satisfies, valid, validRange } from 'semver'
-import { defaults, validateCombination, validateParameters } from './config'
+import {
+  defaults,
+  validateCombination,
+  validateDependencyParameters,
+  validateParameters,
+} from './config'
 import schema from './schema.json' with { type: 'json' }
 import type { Manifest } from './types'
 
@@ -38,6 +43,7 @@ export function validateManifest(value: unknown): Manifest {
       throw new Error(`Invalid range or step for ${key}`)
     }
   }
+  validateDependencyParameters(value)
   validateParameters(value, defaults(value))
   if (new Set(value.assets.map((a) => a.file.toLowerCase())).size !== value.assets.length) {
     throw new Error('Duplicate asset path in attribution')

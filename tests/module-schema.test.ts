@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { defaults, validateParameters, validatePreset } from '../packages/module-schema/config'
+import {
+  defaults,
+  demoParameterGroups,
+  validateParameters,
+  validatePreset,
+} from '../packages/module-schema/config'
 import { resolveModules, validateManifest, validateSlug } from '../packages/module-schema/validate'
 import { visualProfileLabels } from '../packages/module-schema/types'
 import template from '../templates/module/manifest.json'
@@ -126,6 +131,50 @@ describe('module contract', () => {
     expect(() =>
       validateManifest({ ...base, parameters: { count: { ...base.parameters.speed, integer: true } } }),
     ).toThrow(/whole numbers/)
+  })
+})
+
+describe('dependency controls', () => {
+  const target = validateManifest({
+    ...base,
+    parameters: {
+      ...base.parameters,
+      paused: { type: 'boolean', label: 'Paused', default: false },
+      tint: { type: 'color', label: 'Color', default: '#113355' },
+    },
+  })
+  const select = (keys: string[]) =>
+    validateManifest({ ...dependent, dependencyParameters: { [base.id]: keys } })
+
+  it('orders visible controls without reducing the settings available to a demo or preset', () => {
+    const host = select(['tint', 'speed'])
+    const resolved = resolveModules([target, host], [host.id])
+    const sidebar = demoParameterGroups(host, resolved)
+    expect(Object.keys(sidebar[0].parameters)).toEqual(['tint', 'speed'])
+    expect(sidebar[1]).toBe(host)
+    expect(defaults(resolved[0])).toEqual({ speed: 1, paused: false, tint: '#113355' })
+    const modules = resolved.map(({ id, version }) => ({ id, version, parameters: {} }))
+    expect(validatePreset(resolved, { schemaVersion: 1, modules }).modules[0].parameters).toEqual(
+      defaults(target),
+    )
+    expect(demoParameterGroups(select([]), [target])).toEqual([])
+    expect(demoParameterGroups(dependent, [target])).toEqual([target])
+  })
+
+  it('rejects invalid or undeclared selectors before resolving the dependency', () => {
+    for (const keys of [['speed', 'speed'], ['two words'], ['constructor']]) {
+      expect(() => select(keys)).toThrow()
+    }
+    expect(() => validateManifest({ ...dependent, dependencyParameters: { other: [] } })).toThrow(
+      /direct dependency on other/,
+    )
+  })
+
+  it('checks parameter ownership against the exact dependency in a combination', () => {
+    for (const key of ['paused', 'toString']) {
+      const host = select([key])
+      expect(() => resolveModules([base, host], [host.id])).toThrow('sample-spin.' + key)
+    }
   })
 })
 

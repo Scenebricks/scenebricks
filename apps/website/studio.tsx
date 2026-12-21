@@ -19,7 +19,7 @@ import {
   Activity,
   Gamepad2,
 } from 'lucide-react'
-import { defaults, validatePreset } from '../../packages/module-schema/config'
+import { defaults, demoParameterGroups, validatePreset } from '../../packages/module-schema/config'
 import { visualProfileLabels } from '../../packages/module-schema/types'
 import type { Configuration, Demo } from '../playground/types'
 import { movementIds } from '../playground/supported'
@@ -239,6 +239,10 @@ export default function Studio(props: Props) {
       Object.keys(catalog.find((a) => a.id === i)?.dependencies ?? {}).forEach((d) => pool.add(d))
     return [...pool].map((i) => catalog.find((a) => a.id === i)!).filter(Boolean)
   }, [catalog, m, playground])
+  const groups = useMemo(
+    () => (playground ? available : demoParameterGroups(m, available)),
+    [available, m, playground],
+  )
   const initial = () => Object.fromEntries(available.map((a) => [a.id, defaults(a)]))
   const [config, set] = useState<Configuration>(initial)
   const [character, wear] = useState<'explorer' | 'capsule'>('explorer')
@@ -645,7 +649,7 @@ export default function Studio(props: Props) {
             </label>
           ) : null}
           <div className="scroll">
-            {available.map((a) =>
+            {groups.map((a) =>
               playground || a !== m ? (
                 <details key={a.id}>
                   <summary>

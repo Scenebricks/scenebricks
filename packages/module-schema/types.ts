@@ -48,6 +48,8 @@ export interface Manifest {
   license: 'MIT'
   assets: Asset[]
   dependencies: Record<string, string>
+  /** Ordered controls for direct dependencies on this module's demo page only. */
+  dependencyParameters?: Record<string, string[]>
   peers: Record<string, string>
   conflicts?: string[]
   runtime: boolean

@@ -12,6 +12,33 @@ export function defaults(manifest: Manifest): Values {
   )
 }
 
+/** A read-only view for a single demo's sidebar. Keep full manifests for configuration. */
+export function demoParameterGroups<T extends Manifest>(host: Manifest, modules: T[]): T[] {
+  if (!host.dependencyParameters) return modules
+  return modules.flatMap((m) => {
+    const keys = host.dependencyParameters?.[m.id]
+    if (!keys) return [m]
+    if (!keys.length) return []
+    const parameters = Object.fromEntries(keys.map((key) => [key, m.parameters[key]]))
+    return [{ ...m, parameters }]
+  })
+}
+
+/** The complete target parameter list is available only after dependency resolution. */
+export function validateDependencyParameters(host: Manifest, byId?: ReadonlyMap<string, Manifest>) {
+  for (const [id, keys] of Object.entries(host.dependencyParameters ?? {})) {
+    if (!Object.hasOwn(host.dependencies, id))
+      throw new Error(`${host.id}.dependencyParameters requires a direct dependency on ${id}`)
+    if (byId) {
+      const target = byId.get(id)
+      for (const key of keys) {
+        if (!target || !Object.hasOwn(target.parameters, key))
+          throw new Error(`${host.id}.dependencyParameters selects unknown parameter ${id}.${key}`)
+      }
+    }
+  }
+}
+
 function accepts(spec: Parameter, value: unknown): value is Values[string] {
   switch (spec.type) {
     case 'number':
@@ -64,6 +91,7 @@ export function validateCombination(modules: Manifest[]) {
         throw new Error(`${manifest.id} requires ${id}@${range} (${dependency?.version ?? 'missing'})`)
       }
     }
+    validateDependencyParameters(manifest, byId)
     for (const id of manifest.conflicts ?? []) {
       if (byId.has(id)) throw new Error(`${manifest.id} conflicts with ${id}. Remove one of them.`)
     }

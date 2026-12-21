@@ -134,6 +134,22 @@
       },
       "maxProperties": 64
     },
+    "dependencyParameters": {
+      "description": "Ordered parameter keys to show for each direct dependency in this demo. Omit an ID to show all controls, or use an empty array to hide its panel.",
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/definitions/slug"
+      },
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "$ref": "#/definitions/identifier"
+        },
+        "uniqueItems": true,
+        "maxItems": 64
+      },
+      "maxProperties": 64
+    },
     "peers": {
       "type": "object",
       "propertyNames": {

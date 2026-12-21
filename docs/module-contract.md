@@ -27,6 +27,7 @@ Use [the sample manifest](../templates/module/manifest.json) as a minimal starti
 | `author`, `contributors`, `license` | Credit the primary GitHub login and other contributors' logins. The project uses MIT for original code. |
 | `assets` | List every file in `assets/` with its module-relative `file`, `author`, SPDX `license` and public HTTPS `source`. Use an empty array for original procedural geometry. See the license and asset rules below. |
 | `dependencies`, `peers` | Map module IDs and reviewed npm package names, respectively, to semver ranges. Use empty objects if none. The initial peer allowlist includes `three` and `@dimforge/rapier3d-compat`. |
+| `dependencyParameters` | Optionally choose which controls to display for each direct dependency on this module's page. See [dependency controls](#dependency-controls). |
 | `conflicts`, `runtime` | List incompatible IDs in the optional conflicts array. Set runtime to true only for modules needing `packages/core`. Name a conflict explicitly when two implementations require exclusive control. |
 | `backends`, `devices`, `inputs` | Declare the demo's actual target renderer backends, devices and controls. Distinguish fallback support from measured browser evidence. |
 | `visualProfiles` | Optional ordered list of distinct visual styles available in the live demo. The first entry is the default preview. |
@@ -34,6 +35,12 @@ Use [the sample manifest](../templates/module/manifest.json) as a minimal starti
 | `parameters` | Use the same names and defaults as the implementation. Parameter keys begin with a letter and contain letters, digits and underscores. |
 | `events`, `outputs`, `controls` | Document emitted event names and outputs as arrays. Map control labels to instructions. Empty collections are valid where inapplicable. |
 | `compatibility`, `limitations`, `status` | Include version or hardware caveats, performance cost and unsupported cases. Allowed maturity values are `experimental`, `beta` and `stable`. Maintainers decide promotion. |
+
+### Dependency controls
+
+A demo may use only part of a dependency. For example, Wingsuit uses the parachute canopy after a glide and provides its own launch. Its manifest can select the applicable controls with `"dependencyParameters": { "parachute": ["openingTime", "canopySpeed", "turnRate", "sinkRate"] }`.
+
+Each key must name a direct dependency. Each array lists unique parameter names in display order. The registry checks them against the resolved dependency version. Omit a dependency to show all its controls or use `[]` to hide its entire panel. These choices apply only to this demo's sidebar. The demo receives complete settings, including defaults for hidden parameters. The dependency's own page, Playground controls, exported configurations and installed files stay unchanged.
 
 ### Controller tips
 
