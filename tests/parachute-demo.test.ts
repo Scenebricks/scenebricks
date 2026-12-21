@@ -1,10 +1,10 @@
 import { Scene } from 'three'
 import { expect, it } from 'vitest'
-import { disposeScene } from '../../../apps/playground/art'
-import { createJump, radius, target } from './demo/jump'
-import { createIslands } from './demo/islands'
-import manifest from './manifest.json'
-import { defaults } from './index'
+import { disposeScene } from '../apps/playground/art'
+import { createJump, radius, target } from '../modules/movement/parachute/demo/jump'
+import { createIslands } from '../modules/movement/parachute/demo/islands'
+import manifest from '../modules/movement/parachute/manifest.json'
+import { defaults } from '../modules/movement/parachute/index'
 
 it('keeps manifest defaults aligned and adjusts the guide when the canopy is retuned', () => {
   for (const [key, value] of Object.entries(defaults)) {
