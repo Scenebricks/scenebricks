@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 1,
+  "id": "forklift",
+  "name": "Forklift",
+  "version": "0.1.0",
+  "category": "vehicles",
+  "capability": "forklift",
+  "tags": [
+    "forklift",
+    "truck",
+    "warehouse",
+    "pallet",
+    "industrial",
+    "logistics",
+    "stacking",
+    "vehicle",
+    "gaffeltruck",
+    "telescopic",
+    "rapier",
+    "panda"
+  ],
+  "description": "Drive a rear-steering forklift, slide the tines into a pallet and stack crates in a working warehouse. Tilt, spread, lift and reach the high rack.",
+  "author": "Open Mechanics Contributors",
+  "contributors": [],
+  "license": "MIT",
+  "assets": [],
+  "dependencies": {},
+  "peers": {
+    "three": "^0.187.0",
+    "@dimforge/rapier3d-compat": "^0.21.0"
+  },
+  "runtime": false,
+  "visualProfiles": ["3d-stylized"],
+  "backends": ["webgl2"],
+  "devices": ["desktop", "mobile"],
+  "inputs": ["keyboard", "mouse", "touch", "gamepad"],
+  "api": [
+    "createForklift(world, settings?, spawn?) returns a controller for a host Rapier world. The front axle is the origin at floor height. +Y is up, forward is −Z at heading zero.",
+    "step({ drive?, steer?, lift?, tilt?, spread?, reach?, brake?, level? }) runs before each host world.step(). Signed axes from −1 to 1. Positive drives forward, turns right, raises, tips back, widens and extends. Brake and level are independent booleans.",
+    "supported() lists dynamic bodies bearing on both tines after the physics step. configure(patch) changes rates. Task and precision stops belong to the demo.",
+    "Optional cargo.ts exports createCargo(world, position). Position is the bottom center of the pallet. The dynamic cargo exposes body, reset() and dispose()."
+  ],
+  "parameters": {
+    "task": {
+      "type": "select",
+      "label": "Task",
+      "options": ["Shelf A3", "Stack crates", "Top shelf A4"],
+      "default": "Shelf A3"
+    },
+    "precisionStops": {
+      "type": "boolean",
+      "label": "Precision stops",
+      "default": true
+    },
+    "speed": {
+      "type": "number",
+      "label": "Drive speed",
+      "unit": "m/s",
+      "min": 1,
+      "max": 5,
+      "step": 0.1,
+      "default": 3
+    },
+    "steering": {
+      "type": "number",
+      "label": "Steering lock",
+      "unit": "°",
+      "min": 25,
+      "max": 65,
+      "step": 1,
+      "default": 54
+    },
+    "liftRate": {
+      "type": "number",
+      "label": "Lift speed",
+      "unit": "m/s",
+      "min": 0.4,
+      "max": 2,
+      "step": 0.05,
+      "default": 1.15
+    },
+    "tiltRate": {
+      "type": "number",
+      "label": "Tilt speed",
+      "unit": "°/s",
+      "min": 5,
+      "max": 25,
+      "step": 1,
+      "default": 12
+    },
+    "spreadRate": {
+      "type": "number",
+      "label": "Fork spacing speed",
+      "unit": "m/s",
+      "min": 0.1,
+      "max": 0.8,
+      "step": 0.01,
+      "default": 0.38
+    },
+    "reachRate": {
+      "type": "number",
+      "label": "Reach speed",
+      "unit": "m/s",
+      "min": 0.2,
+      "max": 1.2,
+      "step": 0.05,
+      "default": 0.6
+    }
+  },
+  "lifecycle": "Initialize Rapier, set a fixed timestep (1/120 s recommended) and step the world once to refresh queries. Call reset(spawn?) to reposition. Dispose cargo and truck before freeing the host world.",
+  "events": [],
+  "outputs": [
+    "state.position, forkCenter and tips are reused Three.js vectors in metres. heading, steerAngle and tilt are radians. speed and liftSpeed are m/s.",
+    "state.height is the untilted fork height, spread is center spacing and reach is extension in metres. blocked reports rejected motion against fixed obstacles or the floor."
+  ],
+  "controls": {
+    "W / S": "Drive forward or reverse. Use A / D for rear-wheel steering.",
+    "E / Q": "Raise or lower the forks. Lift the pallet before driving.",
+    "R / F": "Tilt back or forward. Hold Space to brake and level.",
+    "X / Z": "Widen or narrow the forks. Aim for 0.66 m between centers.",
+    "T / G": "Extend or retract. Lower until the pallet rests, retract and reverse.",
+    "Camera": "Switch views or drag to orbit. Use the side view to judge shelf clearance.",
+    "Touch": "Drive with the stick. Select Lift, Tilt, Forks or Reach and hold + or −.",
+    "Play task": "Watch the selected delivery. Any driving or hydraulic input takes over.",
+    "PS5": "Left stick drives, right stick looks. R2 / L2 lift, R1 / L1 tilt, □ / △ adjust spacing, × / ○ reach. L3 brakes and levels.",
+    "Xbox": "Left stick drives, right stick looks. RT / LT lift, RB / LB tilt, X / Y adjust spacing, A / B reach. LS brakes and levels."
+  },
+  "limitations": [
+    "Flat-floor kinematic truck with simplified collision boxes. Dynamic pallets can slip or tip. No chassis rollover, load chart, suspension or hydraulic pressure model.",
+    "Keep the load clear of overhead beams. Trapping dynamic cargo between moving steel and a fixed surface can cause penetration or ejection.",
+    "Warehouse tasks assume a straight approach. Precision stops help when aligned. This is an arcade simulation and unsuitable for operator training."
+  ],
+  "compatibility": "Requires Rapier WebAssembly and Three.js math. Host owns the fixed physics step. The warehouse uses WebGL 2 and supports standard gamepad mapping.",
+  "status": "experimental"
+}

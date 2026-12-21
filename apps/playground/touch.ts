@@ -5,6 +5,7 @@ export function touch(
   input: ReturnType<typeof createInput>,
   config: Configuration,
   labels: Partial<Record<Action, string>> = {},
+  options: { stickOnly?: boolean } = {},
 ) {
   const touch = document.createElement('div')
   touch.id = 'touch'
@@ -29,7 +30,7 @@ export function touch(
   if (config['rail-grind']) actions.push('exitRail', 'grind')
   if (labels.flip) actions.push('flip')
   actions.push('sprint', 'jump')
-  for (const action of actions) {
+  for (const action of options.stickOnly ? [] : actions) {
     const button = document.createElement('button')
     button.type = 'button'
     button.dataset.action = action

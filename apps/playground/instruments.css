@@ -1,0 +1,121 @@
+#overlay > .om-instruments {
+  position: absolute;
+  inset: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(14px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  color: #f7fbff;
+  font: 650 13px/1.25 system-ui;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+.om-instruments .plate {
+  background: #0b1e2ef2;
+  box-shadow: 0 3px 12px #03162726;
+  border: 1px solid #d8edff47;
+  border-radius: 14px;
+}
+.om-instruments button {
+  pointer-events: auto;
+  font: inherit;
+  min-height: 44px;
+  min-width: 44px;
+  color: inherit;
+  border: none;
+  background: #fff1;
+  border-radius: 9px;
+  padding: 2px 6px;
+}
+.om-instruments button:hover {
+  background-color: #36536a;
+}
+.om-instruments button[aria-pressed='true'],
+.om-instruments button[data-om-held] {
+  background: #83f5dc;
+  color: #0c2930;
+}
+.om-instruments .task {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 8px 13px;
+  max-width: calc(100% - 90px);
+}
+.om-instruments strong {
+  display: block;
+  text-transform: uppercase;
+  letter-spacing: 1.1px;
+  font: 800 11px/1.4 system-ui;
+  color: #83f5dc;
+}
+.om-instruments .camera {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 84px;
+}
+.om-instruments .pad {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: 48px repeat(4, 82px) 48px;
+  gap: 4px;
+  padding: 5px;
+}
+.om-instruments .mode {
+  font-size: 11px;
+}
+.om-instruments .mode b {
+  font-size: 14px;
+  display: block;
+}
+.om-instruments .sign {
+  font-size: 23px;
+}
+.om-instruments .level {
+  position: absolute;
+  top: 54px;
+  right: 0;
+  font-size: 12px;
+  width: 84px;
+}
+@media (max-width: 520px), (any-pointer: coarse) and (max-width: 720px) {
+  .om-instruments .task {
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+  .om-instruments .pad {
+    left: auto;
+    right: 0;
+    transform: none;
+    grid-template-columns: repeat(2, clamp(48px, 17vw, 68px)) 46px;
+    grid-template-rows: 44px 44px;
+    gap: 3px;
+    padding: 4px;
+  }
+  .om-instruments .pad button {
+    padding: 0;
+  }
+  .om-instruments .keys {
+    display: none;
+  }
+  .om-instruments .mode b {
+    font-size: 12px;
+  }
+  .om-instruments .plus {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .om-instruments .minus {
+    grid-column: 3;
+    grid-row: 2;
+  }
+}
+@media (max-width: 320px) {
+  #overlay > .om-instruments {
+    left: 6px;
+    right: 6px;
+  }
+}
