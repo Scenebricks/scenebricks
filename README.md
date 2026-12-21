@@ -32,6 +32,7 @@ In **Playground**, click **Play route** to watch real simulated input traverse t
 | [net-climb](modules/traversal/net-climb) | Plant hands and feet on a cargo net and mantle onto the roof | Move diagonally, hop with Space and descend with S |
 | [spiral-gravity](modules/movement/spiral-gravity) | Run and jump upside down on a twisting track | Choose **Side view** and **Run spiral** |
 | [wingsuit](modules/movement/wingsuit) | Glide, deploy a parachute and score a landing | Jump off a cliff, fly through ten gates and land on the island |
+| [parachute](modules/movement/parachute) | Freefall, manual deployment, canopy steering and braking | Jump from the plane and land on the tropical airstrip |
 | [swimming](modules/movement/swimming) | Water volumes, surface damping and diving | Dive and use the exit ramp |
 | [stylized-water](modules/water/stylized-water) | Three.js TSL waves and foam | Change the shore color, toggle low detail |
 | [realistic-water](modules/water/realistic-water) | Fresnel shading, planar reflections and refraction | Orbit past the sun and vary roughness |
@@ -53,6 +54,8 @@ For spins, tap Z or X once for 180° and twice for 360°. Select PS5 or Xbox bel
 Use [Rope Climb and Cargo Net](docs/climb-lines.md) for suspended ropes and wall traversal. [Spiral Gravity](docs/spiral-gravity.md) shows how to map a runner and camera onto a gravity-aligned track. Each is independently installable.
 
 [Wingsuit](docs/wingsuit.md) accepts any prone Three.js model and a terrain height sampler. Choose **Play flight** for the full route, **Fly** to steer or **Practice landing** to start with the parachute opening. Bank with A / D, dive with W, flare with S and deploy with E. Import the canopy, landing score and six-body crash rig separately as needed.
+
+[Parachute](docs/parachute.md) works independently. Select **Jump** to leave the aircraft. Press E when the gauge reaches green and brake with S near the ground. **Play jump** demonstrates the complete route. Wingsuit 0.3 also uses this canopy and retains the earlier import paths.
 
 ## Install from source
 

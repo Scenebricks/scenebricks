@@ -26,11 +26,13 @@ Use short steering inputs. Hold Dive to descend faster and Flare to slow down. I
 
 ## Install
 
+Wingsuit 0.3.0 depends on [Parachute 0.1.0](parachute.md). The CLI resolves both modules. For an aircraft exit or a character already in freefall, install Parachute alone. Existing Wingsuit imports for the canopy, landing score and crash rig re-export their shared implementations.
+
 Run from an Open Mechanics checkout. Substitute the path to your host project.
 
 ```sh
-npm run om -- add wingsuit@0.2.0 --project ../game --dry-run
-npm run om -- add wingsuit@0.2.0 --project ../game
+npm run om -- add wingsuit@0.3.0 --project ../game --dry-run
+npm run om -- add wingsuit@0.3.0 --project ../game
 npm install --prefix ../game --ignore-scripts
 npm run om -- check --project ../game
 ```
@@ -72,7 +74,7 @@ flight.advance(0, { launch: true })
 
 ## Opt in to additional behavior
 
-The CLI copies the helpers alongside the flight controller. The controller imports none of them. Keep the demo switches `autoDeploy`, `scoreLanding` and `ragdoll` in host code. Pass the five numeric parameters to the flight controller.
+The CLI copies helpers under `modules/movement/parachute`. The flight controller imports none of them. Keep the demo switches `autoDeploy`, `scoreLanding` and `ragdoll` in host code. Pass the five numeric flight parameters to the flight controller. Expand **Parachute** in the parameter editor to adjust opening time, canopy speed, descent rate and turn rate. Wingsuit uses its own approach, so freefall controls only appear on the Parachute page.
 
 Use this handoff instead of the flight-only update above. Supply the same terrain sampler to both controllers. Here sea level counts as water. Use the default landing predicate for a dry flat world at Y = 0.
 
@@ -105,12 +107,12 @@ The [canopy](../modules/movement/wingsuit/parachute.ts) copies the launch vector
 
 The [scorer](../modules/movement/wingsuit/landing.ts) only uses X and Z. Call it on a successful touchdown and award points once, on the transition into `landed`. Omit the import and `score` function for an unscored game.
 
-For an animated impact, initialize [createFlightCrash](../modules/movement/wingsuit/crash.ts) after Rapier. Call `begin(rig, state.impactVelocity)` once at suit `contact` or canopy `crash`. Suspend normal pose writes and call `advance(dt)`. The rig expects a world-space torso root and local head, two shoulder and two hip pivots with limbs extending along +Z. Sizes fit the demo pilot. Pass an optional water level as the second constructor argument for flotation. The rig samples a local terrain patch and omits self-collision. Call `reset()` before taking control back and `dispose()` when done. See the [demo adapter](../modules/movement/wingsuit/demo/fall.ts) for fabric visibility and tail animation.
+For an animated impact, initialize [createFlightCrash](../modules/movement/wingsuit/crash.ts) after Rapier. Call `begin(rig, state.impactVelocity)` once at suit `contact` or canopy `crash`. Suspend normal pose writes and call `advance(dt)`. The rig expects a world-space torso root and local head, two shoulder and two hip pivots with limbs extending along +Z. Sizes fit the demo pilot. Pass an optional water level as the second constructor argument for flotation. The rig samples a local terrain patch and omits self-collision. Call `reset()` before taking control back and `dispose()` when done. See the [demo adapter](../modules/movement/parachute/demo/fall.ts) for fabric visibility and tail animation.
 
 ## Scope and verification
 
 The [controller](../modules/movement/wingsuit/index.ts) applies gravity, drag and banked lift at 120 Hz. Flight angle assistance is bounded by speed-dependent lift. Each advance consumes at most 250 ms. Terrain contact uses a point probe and bisects a crossing within a step. Keep ridges wider than the distance flown in a step. Overhangs, detailed wing contacts, wind and interactions with other bodies need host logic. This simplified model is for games only.
 
-The [red panda](../modules/movement/wingsuit/demo/pilot.ts) reuses the project's original [portrait geometry](../modules/vehicles/skateboard/portraitMeshes.ts) with an animated suit, goggles and striped tail. The [fjord](../modules/movement/wingsuit/demo/fjord.ts) derives its height sampler from the same triangles as its cliffs. Buildings, falls, trees and distant islands are decorative. The [demo](../modules/movement/wingsuit/demo.ts) owns the rider, chase camera, trails, gates and HUD. The CLI installs the flight controller without those assets or the skateboard.
+The [red panda](../modules/movement/parachute/demo/pilot.ts) reuses the project's original [portrait geometry](../modules/vehicles/skateboard/portraitMeshes.ts) with an animated suit, goggles and striped tail. The [fjord](../modules/movement/wingsuit/demo/fjord.ts) derives its height sampler from the same triangles as its cliffs. Buildings, falls, trees and distant islands are decorative. The [demo](../modules/movement/wingsuit/demo.ts) owns the rider, chase camera, trails, gates and HUD. The CLI installs the flight controller without those assets or the skateboard.
 
 The [guided flight](../modules/movement/wingsuit/demo/run.ts) uses the same steering and dive inputs as the player. At default settings it follows ten gates over 820 m of forward progress. Changing the tuning can change the result. Run `npm test -- modules/movement/wingsuit` for fixed-step, energy exchange, reset, configuration and contact checks. The [Playwright suite](../tests/wingsuit.spec.ts) exercises keyboard, touch, cancellation, takeover and restart. Follow the [manual checks](playtesting.md#park-and-traversal) on hardware too.
