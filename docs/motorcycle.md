@@ -21,7 +21,7 @@ Gamepad hints assume standard mapping. Hold Brake with one thumb and steer with 
 
 ## Balance and tuning
 
-At **Balance assist** 1, a held input stabilizes the bike at about 48° on the rear tyre and 53° on the front. Turn the slider down to practice. Holding too long now pushes the needle toward orange and then red. Ease off briefly before the limit, then reapply the same control to bring the needle back. A long release ends the trick. Overbalance triggers a short recovery and increments the fall counter. The bike rights itself.
+At **Balance assist** 1, a held input stabilizes the bike at about 48° on the rear tyre and 53° on the front. Turn the slider down to practice. Holding too long now pushes the needle toward orange and then red. On a front spin, keep steering and briefly release Brake as the needle crosses from green into orange. Press again as it passes the centre on its way back. Try the same rhythm with Wheelie on the rear tyre. A long release ends the trick. Overbalance triggers a short recovery and increments the fall counter. The bike rights itself.
 
 **Front spin speed** sets the maximum pivot rate in degrees per second. **Drift recovery** determines how quickly travel realigns with the chassis after a slide. Change **Body paint** or switch **3D Stylized → 3D Simple** during a maneuver to watch a different mesh follow the live controller.
 
