@@ -31,7 +31,7 @@ In **Playground**, click **Play route** to watch real simulated input traverse t
 | [rope-climb](modules/traversal/rope-climb) | Climb and swing across a row of suspended ropes | W to climb, A / D to swing and Space to leap |
 | [net-climb](modules/traversal/net-climb) | Plant hands and feet on a cargo net and mantle onto the roof | Move diagonally, hop with Space and descend with S |
 | [spiral-gravity](modules/movement/spiral-gravity) | Run and jump upside down on a twisting track | Choose **Side view** and **Run spiral** |
-| [wingsuit](modules/movement/wingsuit) | Bank, dive and flare over a heightfield | Fly the red panda through ten fjord gates |
+| [wingsuit](modules/movement/wingsuit) | Glide, deploy a parachute and score a landing | Jump off a cliff, fly through ten gates and land on the island |
 | [swimming](modules/movement/swimming) | Water volumes, surface damping and diving | Dive and use the exit ramp |
 | [stylized-water](modules/water/stylized-water) | Three.js TSL waves and foam | Change the shore color, toggle low detail |
 | [realistic-water](modules/water/realistic-water) | Fresnel shading, planar reflections and refraction | Orbit past the sun and vary roughness |
@@ -52,7 +52,7 @@ For spins, tap Z or X once for 180° and twice for 360°. Select PS5 or Xbox bel
 
 Use [Rope Climb and Cargo Net](docs/climb-lines.md) for suspended ropes and wall traversal. [Spiral Gravity](docs/spiral-gravity.md) shows how to map a runner and camera onto a gravity-aligned track. Each is independently installable.
 
-[Wingsuit](docs/wingsuit.md) accepts any prone Three.js model and a terrain height sampler. Choose **Fly** to steer immediately or **Play flight** for a guided line. Press W to dive, S to flare and A / D to bank.
+[Wingsuit](docs/wingsuit.md) accepts any prone Three.js model and a terrain height sampler. Choose **Play flight** for the full route, **Fly** to steer or **Practice landing** to start with the parachute opening. Bank with A / D, dive with W, flare with S and deploy with E. Import the canopy, landing score and six-body crash rig separately as needed.
 
 ## Install from source
 
