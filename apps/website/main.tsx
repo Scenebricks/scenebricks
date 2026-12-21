@@ -53,14 +53,20 @@ function Header({ section }: { section: string }) {
     </header>
   )
 }
+function parseRoute(hash: string) {
+  const [section, id, tab] = hash.replace(/^#\/?/, '').split('/')
+  return { section: section || 'explore', id, tab }
+}
 function App() {
   const [hash, route] = useState(location.hash)
   const [catalog, set] = useState<Entry[]>([])
   const [error, fail] = useState('')
   useEffect(() => {
-    const onhash = () => {
+    const onhash = (event: HashChangeEvent) => {
       route(location.hash)
-      window.scrollTo(0, 0)
+      const previous = parseRoute(new URL(event.oldURL).hash).section
+      if (previous !== 'explore' || parseRoute(location.hash).section !== 'explore')
+        window.scrollTo(0, 0)
     }
     window.addEventListener('hashchange', onhash)
     fetch('./registry/index.json')
@@ -72,8 +78,11 @@ function App() {
       .catch(() => fail('Registry unavailable. Run npm run registry in the project root.'))
     return () => removeEventListener('hashchange', onhash)
   }, [])
-  const [section = 'explore', id, tab] = hash.replace(/^#\/?/, '').split('/')
-  const selected = catalog.find((m) => m.id === (section === 'playground' ? 'third-person' : id))
+  const { section, id, tab } = parseRoute(hash)
+  const selected =
+    section === 'module' || section === 'playground'
+      ? catalog.find((m) => m.id === (section === 'playground' ? 'third-person' : id))
+      : undefined
   useEffect(() => {
     document.title =
       (selected && section === 'module'
@@ -92,7 +101,7 @@ function App() {
       >
         Skip to content
       </a>
-      <Header section={section === 'module' || !section ? 'explore' : section} />
+      <Header section={section === 'module' ? 'explore' : section} />
       <main id="main" className="wrap" tabIndex={-1}>
         <Suspense fallback={<p>Loading…</p>}>
           {error ? (
@@ -107,8 +116,8 @@ function App() {
               playground={section === 'playground'}
               code={tab === 'code'}
             />
-          ) : section === 'explore' || !section ? (
-            <Explore catalog={catalog} />
+          ) : section === 'explore' ? (
+            <Explore catalog={catalog} category={id} />
           ) : (
             <Guide page={section} />
           )}

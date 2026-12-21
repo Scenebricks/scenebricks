@@ -367,6 +367,9 @@ main {
 }
 .library {
   margin-top: 39px;
+  /* Keep the filter bar in place even when matches shrink to a single row. */
+  min-height: calc(100svh - 157px);
+  scroll-margin-top: 24px;
 }
 .tools {
   justify-content: space-between;
@@ -460,9 +463,13 @@ kbd {
 .categories button {
   font-size: 13px;
   color: #adb7c3;
-  height: 34px;
+  height: auto;
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
   padding: 0 14px;
-  border-radius: 18px;
+  border-radius: 24px;
   background: #11151a;
   gap: 7px;
 }
@@ -774,10 +781,16 @@ footer span {
   }
   .categories {
     margin: 16px 0;
-    flex-wrap: nowrap;
-    overflow: auto;
-    padding: 3px 0;
-    scrollbar-width: none;
+    gap: 8px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .categories button {
+    padding: 0 5px;
+    gap: 5px;
+  }
+  .categories button:first-child {
+    grid-column: 1 / -1;
   }
   .library {
     margin-top: 27px;
@@ -904,6 +917,16 @@ footer span {
   }
   footer span {
     width: 100%;
+  }
+}
+@media (max-width: 410px) {
+  .categories button {
+    font-size: 12px;
+  }
+}
+@media (max-width: 370px) {
+  .categories {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @media (prefers-reduced-motion: reduce) {

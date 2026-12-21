@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import {
   ChevronLeft,
   ChevronRight,
@@ -145,16 +145,26 @@ const names = {
   runtime: 'Integration',
   verification: 'Checks',
 }
-export function Explore({ catalog }: { catalog: Entry[] }) {
+export function Explore({ catalog, category }: { catalog: Entry[]; category?: string }) {
   const [q, search] = useState(''),
-    [cat, category] = useState('all'),
     [list, view] = useState(false),
     [filters, change] = useState<Filters>(empty),
     [show, toggle] = useState(false)
   const input = useRef<HTMLInputElement>(null)
+  const library = useRef<HTMLDivElement>(null)
   const categories = [...new Set(catalog.map((m) => m.category))].sort()
-  const entries = [...catalog].sort(
-    (a, b) => (order.indexOf(a.id) + 1 || 99) - (order.indexOf(b.id) + 1 || 99),
+  const cat = category && categories.includes(category) ? category : 'all'
+  // Direct links land at the library. Switching categories in place preserves scroll and filters.
+  useLayoutEffect(() => {
+    if (cat !== 'all') library.current?.scrollIntoView()
+  }, [])
+  function selectCategory(name: string) {
+    if (cat !== name) location.hash = name === 'all' ? '#/' : '#/explore/' + name
+  }
+  const entries = [...catalog].sort((a, b) =>
+    cat === 'all'
+      ? (order.indexOf(a.id) + 1 || 99) - (order.indexOf(b.id) + 1 || 99)
+      : a.name.localeCompare(b.name, 'en') || a.id.localeCompare(b.id, 'en'),
   )
   function choices(m: Entry, k: keyof Filters): string[] {
     if (k === 'visualProfiles') return m.visualProfiles ?? []
@@ -199,7 +209,7 @@ export function Explore({ catalog }: { catalog: Entry[] }) {
   })
   function clear() {
     search('')
-    category('all')
+    selectCategory('all')
     change(empty)
   }
   useEffect(() => {
@@ -215,7 +225,7 @@ export function Explore({ catalog }: { catalog: Entry[] }) {
   return (
     <>
       <Hero catalog={catalog} />
-      <div className="library">
+      <div className="library" ref={library}>
         <div className="tools">
           <h2>
             Module library{' '}
@@ -255,9 +265,9 @@ export function Explore({ catalog }: { catalog: Entry[] }) {
             </div>
           </div>
         </div>
-        <div className="categories">
+        <div className="categories" role="group" aria-label="Module categories">
           {['all', ...categories].map((name) => (
-            <button key={name} aria-pressed={cat === name} onClick={() => category(name)}>
+            <button key={name} aria-pressed={cat === name} onClick={() => selectCategory(name)}>
               <Category name={name} />
             </button>
           ))}
