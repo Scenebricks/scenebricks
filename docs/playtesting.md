@@ -111,6 +111,13 @@ Use the state and event assertions for regression testing. A good screenshot alo
 3. Switch to **Fill bin** and check the marker moves to the left. Select **Two loads** and use **Play task**. The excavator should return for a second cut. Take over with a control halfway through a second playback. Toggle debug, reset and check the previous loose bodies are gone.
 4. On touch, test a mode change and a cancelled hold during a dig. Check the movement stick remains separate from the + and − buttons in both orientations and in fullscreen. On a standard controller test steering, independent cab swing, a short press of the left stick and both trigger directions.
 
+## Dumper
+
+1. Open **Vehicles → Dumper**. In **Load and haul**, tap **Load truck**. Watch the cut and switch to **Bed** view. The bed should receive 12 clods and stay parked until the bucket clears. Tap **Drive**, then **Tip load** once stopped. Wait for the bed and gate to come down. At least 10 clods must settle on the pad.
+2. Choose **Reverse tip**. With **Precision stops** enabled, hold S without steering until the dumper stops. Release S, hold E to 59°, wait for unloading and hold Q to lower. The counter should switch from the load to the pad. Repeat with the stop aid off and tip early to check for a missed delivery.
+3. Use **Play task** on **Quarry bend**. Watch the hinge and the front wheels. Take over mid-turn with Space, then steer manually. Retry with different driving and tip speeds. Compare the actual number on the pad against the 61 required. Reset while tipping and check in debug mode for old stones.
+4. In fullscreen, rotate the phone while driving, cancel a held lift and switch cameras. Watch for text selection and stuck inputs. On a standard gamepad, test the two triggers, right shoulder, brake and south button against the [control map](dumper.md#controls).
+
 ## Warehouse
 
 1. Open **Explore → Vehicles → Forklift**. Confirm the category link survives a reload. On **Shelf A3** with **Precision stops** enabled, hold W until the tines enter pallet 01. Press E briefly. Both tines should support the load. Use **Camera** to check the pallet pockets.

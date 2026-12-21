@@ -38,6 +38,7 @@ In **Playground**, click **Play route** to watch real simulated input traverse t
 | [realistic-water](modules/water/realistic-water) | Fresnel shading, planar reflections and refraction | Orbit past the sun and vary roughness |
 | [forklift](modules/vehicles/forklift) | Rear steering, telescoping mast and two adjustable forks in Rapier | Stack two loads or extend into the top rack |
 | [excavator](modules/vehicles/excavator) | Differential track drive, independent cab swing and articulated digging with finite soil | Load a dumper or fill a concrete bin |
+| [dumper](modules/vehicles/dumper) | Articulated steering, tipping bed, automatic tailgate and loose Rapier loads | Collect soil from the excavator, reverse to a pad or follow a bend |
 | [skateboard](modules/vehicles/skateboard) | Carve, ollie and flip with a camera that follows rollbacks | Hold W, load Space, tap F and release Space |
 | [air-spin](modules/movement/air-spin) | Turn 180° or 360° around the travel heading, land switch and keep momentum | Choose **180° Heelflip** or **360° Kickflip** |
 | [active-ragdoll](modules/physics/active-ragdoll) | Brace for impact, fall and remount the board | Choose **Play fall** or press Space while riding |
@@ -62,6 +63,8 @@ Use [Rope Climb and Cargo Net](docs/climb-lines.md) for suspended ropes and wall
 Open **Explore → Vehicles → Forklift** for the [warehouse tasks and integration guide](docs/forklift.md). Select a task, click **Play task**, then drive or move a fork control to take over. To try the first pickup yourself, drive forward with W until the truck stops, then raise the forks with E.
 
 In **Vehicles → Excavator**, try **Scoop → To truck → Dump**. The bucket cuts a groove in the pile, and each clod must come to rest inside the selected target. See the [quarry guide](docs/excavator.md) for manual controls and integration in a host physics world.
+
+In **Vehicles → Dumper**, try **Load truck → Drive → Tip load** to carry that soil away. Switch to **Reverse tip** to start with a full bed and back up to the pad. The [dumper guide](docs/dumper.md) covers the controls and how to share a physics world with another machine.
 
 ## Install from source
 
