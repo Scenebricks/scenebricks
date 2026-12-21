@@ -56,6 +56,7 @@ export function createWingsuit(
     phase: 'ready' as 'ready' | 'flight' | 'contact',
     position: new Vector3(),
     velocity: new Vector3(),
+    impactVelocity: new Vector3(),
     rotation: new Quaternion(),
     speed: 0,
     heading: 0,
@@ -108,6 +109,7 @@ export function createWingsuit(
     const clearance = origin.y - floor(origin.x, origin.z) - radius
     if (clearance <= 0) throw RangeError('Launch must clear terrain')
     position.copy(origin)
+    state.impactVelocity.setScalar(0)
     velocity
       .set(Math.sin(heading) * Math.cos(pitch), Math.sin(pitch), -Math.cos(heading) * Math.cos(pitch))
       .multiplyScalar(speed)
@@ -179,6 +181,7 @@ export function createWingsuit(
       fraction = low
       state.phase = 'contact'
       state.impactSpeed = state.speed
+      state.impactVelocity.copy(velocity)
       state.speed = 0
       velocity.setScalar(0)
     }
