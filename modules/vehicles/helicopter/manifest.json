@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "id": "helicopter",
+  "name": "Helicopter",
+  "version": "0.1.0",
+  "category": "vehicles",
+  "capability": "rotorcraft",
+  "referenceModel": true,
+  "tags": [
+    "helicopter",
+    "flight",
+    "rotorcraft",
+    "hover",
+    "winch",
+    "sling",
+    "cargo",
+    "landing",
+    "panda",
+    "helikopter",
+    "rapier"
+  ],
+  "description": "Hover over a supply crate, winch it across the harbor and land on a rooftop. Fly by hand or take over the guided route.",
+  "author": "Open Mechanics Contributors",
+  "contributors": [],
+  "license": "MIT",
+  "assets": [],
+  "dependencies": {},
+  "peers": {
+    "three": "^0.187.0",
+    "@dimforge/rapier3d-compat": "^0.21.0"
+  },
+  "runtime": false,
+  "visualProfiles": ["3d-stylized"],
+  "backends": ["webgl2"],
+  "devices": ["desktop", "mobile"],
+  "inputs": ["keyboard", "mouse", "gamepad", "touch"],
+  "api": [
+    "createHelicopter(world, settings?, spawn?, floor?) accepts a host Rapier world, a spawn with position and heading, and a function floor(x,z) returning landing height in metres.",
+    "Call step({ forward?, right?, turn?, lift?, winch? }) before each fixed world.step(), then call sync() to refresh the hook. Signed axes in [−1,1]. Positive turns right, climbs and reels in.",
+    "attach(body, eye?) accepts a dynamic cargo body and its body-local hoist eye. Returns false away from the hook. release() drops the load without changing its velocity.",
+    "configure(settings) updates the motion settings. reset(spawn?) detaches without moving the host's cargo.",
+    "Optional model.ts exports createModel(scene, { color? }) with root, mounts, update(state) and dispose(). Mounts include hull, pilot, mainRotor, tailRotor, landingGear and winch."
+  ],
+  "parameters": {
+    "cruiseSpeed": {
+      "label": "Cruise speed",
+      "type": "number",
+      "unit": "m/s",
+      "min": 4,
+      "max": 18,
+      "step": 0.5,
+      "default": 9
+    },
+    "climbSpeed": {
+      "label": "Climb speed",
+      "type": "number",
+      "unit": "m/s",
+      "min": 2,
+      "max": 8,
+      "step": 0.5,
+      "default": 4.5
+    },
+    "turnSpeed": {
+      "label": "Yaw rate",
+      "type": "number",
+      "unit": "°/s",
+      "min": 35,
+      "max": 160,
+      "step": 5,
+      "default": 85
+    },
+    "response": {
+      "label": "Response",
+      "type": "number",
+      "unit": "1/s",
+      "min": 1.5,
+      "max": 6,
+      "step": 0.1,
+      "default": 2.8
+    },
+    "winchSpeed": {
+      "label": "Winch speed",
+      "type": "number",
+      "unit": "m/s",
+      "min": 1,
+      "max": 5,
+      "step": 0.1,
+      "default": 2.5
+    }
+  },
+  "lifecycle": "Initialize Rapier and set a fixed timestep of 1/120 s. Step each controller, advance the world once and sync. Dispose the model and controller before removing host cargo and freeing the world.",
+  "events": [],
+  "outputs": [
+    "state.position is the skid origin. +Y is up, zero heading faces −Z. Velocity is in m/s. Angles are radians. rotation is a Three.js quaternion.",
+    "anchor and hook are live world points. line is deployed length in metres. tension is in newtons. attached, grounded and blocked indicate winch and surface contact."
+  ],
+  "controls": {
+    "Space": "Hook → Fly → Drop → Land runs one step per press. Choose Take over or use a manual axis to interrupt.",
+    "WASD": "Move forward, sideways or backward. Release to brake into a hover.",
+    "R / F": "Climb or descend. Keep the crate above the pier until it reaches the gold ring.",
+    "Q / E": "Turn left or right. Drag to orbit. Camera cycles Follow, Side and Above.",
+    "T / G": "Reel in or pay out the cable. H connects or drops the hook manually.",
+    "Touch": "Use the stick to fly. Hold Up or Down for altitude, Left or Right for yaw, Reel or Out for cable length. Tap the highlighted action for each step.",
+    "Play task": "Fly the full mission from the beginning. A delivery requires a settled crate in the ring and a landing on the H.",
+    "PS5": "Left stick translates and right stick orbits. R2 / L2 climb and descend. L1 / R1 turn. □ / ○ reel in and out. × runs a step. L3 hooks or drops.",
+    "Xbox": "Left stick translates and right stick orbits. RT / LT climb and descend. LB / RB turn. X / B reel in and out. A runs a step. LS click hooks or drops."
+  },
+  "limitations": [
+    "Arcade flight with automatic hover, one height sample at the skids and a damped cable. Cargo swings under gravity and receives tension. The aircraft is kinematic with no load reaction, rotor strikes or aerodynamic stalls.",
+    "The harbor confines flight to a corridor. Buildings and boats outside the route are decorative. Reset to recover a lost crate. The cable is drawn straight and can pass through scenery."
+  ],
+  "compatibility": "Three.js math and Rapier WebAssembly. Browser preview uses WebGL 2. The optional model has no dependency on the website.",
+  "status": "experimental"
+}
