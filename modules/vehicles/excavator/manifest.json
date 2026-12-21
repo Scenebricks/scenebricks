@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 1,
+  "id": "excavator",
+  "name": "Excavator",
+  "version": "0.1.0",
+  "category": "vehicles",
+  "capability": "excavation",
+  "tags": [
+    "excavator",
+    "digging",
+    "construction",
+    "gravemaskin",
+    "digger",
+    "quarry",
+    "soil",
+    "tracks",
+    "bucket",
+    "industrial",
+    "vehicle",
+    "rapier",
+    "panda"
+  ],
+  "description": "Cut into a soil pile, swing the cab and empty the bucket into a dumper. Drive on tracks and control each joint or work one step at a time.",
+  "author": "Open Mechanics Contributors",
+  "contributors": [],
+  "license": "MIT",
+  "assets": [],
+  "dependencies": {},
+  "peers": {
+    "three": "^0.187.0",
+    "@dimforge/rapier3d-compat": "^0.21.0"
+  },
+  "runtime": false,
+  "visualProfiles": ["3d-stylized"],
+  "backends": ["webgl2"],
+  "devices": ["desktop", "mobile"],
+  "inputs": ["keyboard", "mouse", "touch", "gamepad"],
+  "api": [
+    "createExcavator(world, settings?, spawn?) returns an articulated controller. Spawn is { position?, heading? } at the ground under the track center. +Y up. Forward is −Z at zero heading.",
+    "Call step({ drive?, steer?, swing?, boom?, stick?, curl? }, site?) before each world.step(). Axes run from −1 to 1. Positive drives forward, steers right, swings right, raises the boom, extends the stick and curls the bucket.",
+    "createSoil(center) in soil.ts supplies a finite mound centered at ground level. Or implement take(tip, yaw, count) returning the integer number of clods removed. Each clod represents 0.025 m³.",
+    "configure(patch) adjusts the six motion rates. The demo owns the task, depth stop, guide and targets."
+  ],
+  "parameters": {
+    "task": {
+      "type": "select",
+      "label": "Task",
+      "options": ["Load dumper", "Fill bin", "Two loads"],
+      "default": "Load dumper"
+    },
+    "depthStop": { "type": "boolean", "label": "Dig depth stop", "default": true },
+    "driveSpeed": {
+      "type": "number",
+      "label": "Track speed",
+      "min": 0.5,
+      "max": 4,
+      "unit": "m/s",
+      "step": 0.1,
+      "default": 2.2
+    },
+    "turnRate": {
+      "type": "number",
+      "label": "Track turn rate",
+      "min": 20,
+      "max": 90,
+      "unit": "°/s",
+      "step": 1,
+      "default": 58
+    },
+    "slewRate": {
+      "type": "number",
+      "label": "Cab swing speed",
+      "min": 25,
+      "max": 105,
+      "unit": "°/s",
+      "step": 1,
+      "default": 66
+    },
+    "boomRate": {
+      "type": "number",
+      "label": "Boom speed",
+      "min": 14,
+      "max": 55,
+      "unit": "°/s",
+      "step": 1,
+      "default": 32
+    },
+    "stickRate": {
+      "type": "number",
+      "label": "Stick speed",
+      "min": 20,
+      "max": 85,
+      "unit": "°/s",
+      "step": 1,
+      "default": 50
+    },
+    "bucketRate": {
+      "type": "number",
+      "label": "Bucket speed",
+      "min": 45,
+      "max": 155,
+      "unit": "°/s",
+      "step": 1,
+      "default": 100
+    }
+  },
+  "lifecycle": "Initialize Rapier. Use a fixed timestep of 1/120 s and step once to refresh queries. reset(spawn?) clears the bucket and dropped bodies. Reset your soil separately. dispose() removes all machine and clod bodies before the host frees its world.",
+  "events": [],
+  "outputs": [
+    "state includes position, pivot, elbow, wrist and tip in metres. heading and slew are track and relative cab angles. yaw is their sum. boom, stick and bucket are joint rotations. angle is the total lip pitch. All angles use radians.",
+    "state.load is the current count out of 12. dug and released count cumulative transfers. clods lists the dynamic bodies. blocked reports a rejected movement."
+  ],
+  "controls": {
+    "Scoop": "Tap the highlighted step, or press Space, to dig, swing, dump and return. Tap Pause to interrupt.",
+    "W A S D": "Drive and turn the tracks. Use the stick on touch. Reset returns to the marked loading position.",
+    "Q / E": "Swing the upper body left or right independently of the tracks.",
+    "R / F": "Raise or lower the boom.",
+    "T / G": "Extend or draw in the stick.",
+    "Z / X": "Curl to scoop or open to pour. Get the teeth into soil first.",
+    "Touch": "Choose Boom, Stick, Curl or Swing and hold + or −. Drag across open ground to orbit.",
+    "Camera": "Cycle between follow, site, bucket and overhead views.",
+    "Play task": "Watch the full job. Use any manual axis to take over.",
+    "PS5": "Left stick drives, right stick looks. L1 / R1 swing, R2 / L2 raise or lower, □ / △ extend or pull in, × / ○ curl or dump. L3 runs one step.",
+    "Xbox": "Left stick drives, right stick looks. LB / RB swing, RT / LT raise or lower, X / Y extend or pull in, A / B curl or dump. LS click runs one step."
+  },
+  "limitations": [
+    "Kinematic machine on a flat pad. Collision shapes approximate the links. The tracks do not climb the mound. No rollover, hydraulic pressure or load limits.",
+    "A finite height grid supplies the bucket. Released clods become independent rigid bodies. Spills cannot be excavated again. This game model is unsuitable for soil analysis or operator training.",
+    "Assisted steps assume the original parking position. Rubble can obstruct the bucket. Reset clears all loads."
+  ],
+  "compatibility": "Three.js math and Rapier WebAssembly. The application owns the world and physics tick. WebGL 2 is required for the quarry demo. Gamepad input uses the standard browser mapping.",
+  "status": "experimental"
+}
