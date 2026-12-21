@@ -41,6 +41,12 @@
   padding: 8px 13px;
   max-width: calc(100% - 90px);
 }
+@media (min-width: 680px) {
+  .om-instruments .task.bike-meter {
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
 .om-instruments strong {
   display: block;
   text-transform: uppercase;

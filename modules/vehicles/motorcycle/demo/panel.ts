@@ -16,6 +16,8 @@ export function panel(
     status: t,
   } = line
   const narrow = matchMedia('(max-width:520px)')
+  // On wide stages the host overlays its style picker in the upper left.
+  task.classList.add('bike-meter')
   const rescue = button(root, 'Back to start', 'plate level')
   rescue.textContent = 'Restart'
   rescue.onclick = restart

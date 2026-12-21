@@ -93,6 +93,25 @@ test.describe('on a phone', () => {
     hasTouch: true,
     reducedMotion: 'reduce',
   })
+  test('keeps the balance gauge clear of the style switch in landscape fullscreen', async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 })
+    await page.addInitScript(() => {
+      Object.defineProperty(Element.prototype, 'requestFullscreen', {
+        configurable: true,
+        value: undefined,
+      })
+    })
+    const { step, issues } = await open(page)
+    await page.getByRole('button', { name: 'Fullscreen', exact: true }).click()
+    await step(4)
+    await page.getByRole('button', { name: 'Play line', exact: true }).click()
+    expect((await step(20)).mode).toBe('wheelie')
+    const switcher = (await page.getByRole('group', { name: 'Visual style' }).boundingBox())!
+    const meter = (await page.frameLocator('iframe').locator('.bike-meter').boundingBox())!
+    expect(meter.x).toBeGreaterThan(switcher.x + switcher.width)
+    expect(meter.x + meter.width).toBeLessThan(844)
+    expect(issues).toEqual([])
+  })
   test('holds a wheelie across buttons and returns to both wheels after cancellation', async ({
     page,
   }) => {
