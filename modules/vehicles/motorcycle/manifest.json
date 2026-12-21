@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 1,
+  "id": "motorcycle",
+  "name": "Stunt Motorcycle",
+  "version": "0.1.0",
+  "category": "vehicles",
+  "capability": "motorcycle",
+  "referenceModel": true,
+  "tags": [
+    "motorcycle",
+    "motorbike",
+    "motorsykkel",
+    "wheelie",
+    "drift",
+    "sladd",
+    "stoppie",
+    "endo",
+    "balance",
+    "front wheel pivot",
+    "panda",
+    "stunts",
+    "supermoto"
+  ],
+  "description": "Lift the front wheel, slide the rear tyre and spin on the front wheel. Feather the gas or brake inside the balance band.",
+  "author": "Open Mechanics Contributors",
+  "contributors": [],
+  "license": "MIT",
+  "assets": [],
+  "dependencies": {},
+  "peers": {
+    "three": "^0.187.0",
+    "@dimforge/rapier3d-compat": "^0.21.0"
+  },
+  "runtime": false,
+  "visualProfiles": ["3d-stylized", "3d-simple"],
+  "backends": ["webgl2"],
+  "devices": ["desktop", "mobile"],
+  "inputs": ["keyboard", "mouse", "touch", "gamepad"],
+  "api": [
+    "createMotorcycle(world, settings?, spawn?) creates the controller. Supply an optional ground position and heading. +Y is up, −Z is forward, +X is right.",
+    "bike.step({ throttle, steer, brake, wheelie, drift }) updates and returns bike.state. Use one fixed step per tick, then step the shared world once. Throttle and brake range from 0 to 1, steer from −1 (left) to 1 (right). Wheelie and drift are held booleans.",
+    "bike.configure(patch) updates handling. bike.reset(spawn?) clears motion, contacts and counters. Routine and paint are demo settings.",
+    "Optional model.ts exports createModel(scene, {color?}). Call model.update(bike.state) each frame. Named mounts expose wheels, grips, rider and seat. To use your own meshes, copy position and rotation, then apply steering and wheel spin locally."
+  ],
+  "parameters": {
+    "routine": {
+      "type": "select",
+      "label": "Routine",
+      "default": "Full line",
+      "options": ["Full line", "Wheelie", "Drift", "Front spin"]
+    },
+    "balanceAssist": {
+      "type": "number",
+      "label": "Balance assist",
+      "min": 0,
+      "max": 1,
+      "step": 0.05,
+      "default": 1,
+      "unit": "ratio"
+    },
+    "pivotRate": {
+      "type": "number",
+      "label": "Front spin speed",
+      "min": 90,
+      "max": 320,
+      "step": 2,
+      "default": 184,
+      "unit": "°/s"
+    },
+    "grip": {
+      "type": "number",
+      "label": "Drift recovery",
+      "min": 2,
+      "max": 9,
+      "step": 0.25,
+      "default": 4.5,
+      "unit": "1/s"
+    },
+    "topSpeed": {
+      "type": "number",
+      "label": "Top speed",
+      "min": 10,
+      "max": 36,
+      "step": 1,
+      "default": 22,
+      "unit": "m/s"
+    },
+    "acceleration": {
+      "type": "number",
+      "label": "Acceleration",
+      "min": 4,
+      "max": 14,
+      "step": 0.5,
+      "default": 8,
+      "unit": "m/s²"
+    },
+    "braking": {
+      "type": "number",
+      "label": "Front brake",
+      "min": 8,
+      "max": 20,
+      "step": 0.5,
+      "default": 13,
+      "unit": "m/s²"
+    },
+    "paint": {
+      "type": "color",
+      "label": "Body paint",
+      "default": "#ff501d"
+    }
+  },
+  "lifecycle": "Use a Rapier world with a fixed step of 1/120 s. Step once after adding fixed obstacles to refresh queries. Dispose the optional model and controller separately. The host frees the world.",
+  "events": [],
+  "outputs": [
+    "mode (ride, wheelie, drift, stoppie or recovery), contact, blocked, falls and stuntTime in seconds.",
+    "position, rotation, front and rear are reused world transforms and axle centres. speed is m/s, distance is metres. heading, roll, pitch, steer, slip, frontSpin, rearSpin and signed spin are radians.",
+    "balance is pitch relative to the target, with 0 centered and +1 the upper limit. Tuck ranges from 0 to 1."
+  ],
+  "controls": {
+    "W / A / D": "Accelerate and steer. The arrow keys also work. Drag the scene to orbit.",
+    "E · Wheelie": "Hold E to accelerate onto the rear wheel. Release to set the front down.",
+    "Shift · Drift": "Build speed. Hold Shift or Space, steer and use the throttle to slide. Release to grip again.",
+    "S · Front brake": "Above 19 km/h hold S to lift the rear wheel. Keep braking and use A or D to pivot. Release to land.",
+    "Balance": "At 1 the bike balances automatically. Reduce assist to practice. Briefly release E or S near the high end of the gauge and press again before the wheel lands.",
+    "Touch": "Use the stick to ride and steer. Hold Wheelie, Drift, Gas or Brake. Use Camera for a side or overhead view.",
+    "Play line": "Run the selected routine. Take over with any riding input.",
+    "PS5": "Left stick to steer, R2 for gas, L2 to brake. Hold × for a wheelie or □ for a drift. Right stick orbits.",
+    "Xbox": "Left stick to steer, RT for gas, LT to brake. Hold A for a wheelie or X for a drift. Right stick orbits."
+  },
+  "limitations": [
+    "Arcade dynamics on a flat deck. No terrain following, jumps or motorcycle suspension. Fixed obstacles use a conservative clearance box. There is no traffic or collision response with moving actors.",
+    "Spin is assisted around a braked front contact. Overbalancing briefly interrupts control and the bike rights itself. This is a game mechanic, unsuitable for vehicle training.",
+    "The optional reference model is the stylized bike. The low-poly alternative shows how another host mesh can use the same pose."
+  ],
+  "compatibility": "Three.js math with a host-owned Rapier WebAssembly world. The demo uses WebGL 2. The optional rig is independent of the game loop.",
+  "status": "experimental"
+}
