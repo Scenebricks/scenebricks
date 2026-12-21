@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "id": "wingsuit",
+  "name": "Wingsuit",
+  "version": "0.1.0",
+  "category": "movement",
+  "capability": "wingsuit-flight",
+  "tags": [
+    "wingsuit",
+    "glide",
+    "flight",
+    "dive",
+    "flare",
+    "bank",
+    "pilot",
+    "panda",
+    "fjord",
+    "aerial",
+    "rapier"
+  ],
+  "description": "Glide through a mountain fjord. Bank around cliffs, dive for speed and flare to trade it for height.",
+  "author": "Open Mechanics Contributors",
+  "contributors": [],
+  "license": "MIT",
+  "assets": [],
+  "dependencies": {},
+  "peers": { "three": "^0.187.0", "@dimforge/rapier3d-compat": "^0.21.0" },
+  "runtime": false,
+  "visualProfiles": ["3d-stylized"],
+  "backends": ["webgl2"],
+  "devices": ["desktop", "mobile"],
+  "inputs": ["keyboard", "mouse", "touch", "gamepad"],
+  "api": [
+    "After RAPIER.init(), createWingsuit(settings?, floorAt?, spawn?) returns state, advance, configure, reset and dispose.",
+    "floorAt(x, z) returns terrain height in world metres. Defaults to sea level.",
+    "advance(seconds, { launch?, right?, dive? }) accepts a launch flag and signed axes from −1 to 1. Positive banks right or dives.",
+    "reset({ position?: Vector3, speed?, heading?, pitch? }?) sets the ready pose. Heading and pitch are in radians. Without arguments, restore the initial spawn.",
+    "configure(patch) changes tuning in flight. dispose() frees the private world."
+  ],
+  "parameters": {
+    "glideRatio": {
+      "label": "Glide ratio",
+      "type": "number",
+      "unit": "m/m",
+      "min": 2,
+      "max": 5,
+      "step": 0.1,
+      "default": 3.3
+    },
+    "cruiseSpeed": {
+      "label": "Cruise speed",
+      "type": "number",
+      "unit": "m/s",
+      "min": 20,
+      "max": 44,
+      "step": 1,
+      "default": 32
+    },
+    "bankAngle": {
+      "label": "Maximum bank",
+      "type": "number",
+      "unit": "°",
+      "min": 15,
+      "max": 72,
+      "step": 1,
+      "default": 58
+    },
+    "response": {
+      "label": "Control response",
+      "type": "number",
+      "unit": "1/s",
+      "min": 2,
+      "max": 10,
+      "step": 0.25,
+      "default": 5
+    },
+    "flare": {
+      "label": "Flare angle",
+      "type": "number",
+      "unit": "°",
+      "min": 10,
+      "max": 38,
+      "step": 1,
+      "default": 24
+    }
+  },
+  "lifecycle": "Use one controller per pilot. Launch from ready and advance once per frame. Copy the pose to a model pointing toward −Z. Contact stops the flight. Reset to relaunch or dispose the controller.",
+  "events": [],
+  "outputs": [
+    "state.phase is ready, flight or contact. state.position, velocity and rotation are reused Three.js objects.",
+    "state.speed and impactSpeed in m/s, distance and vertical clearance in metres, time in seconds.",
+    "state.heading, pitch and bank in radians. state.dive is the smoothed input."
+  ],
+  "controls": {
+    "Fly": "Launch the red panda. Aim for the glowing hoops. Fly again after contact or the finish.",
+    "A / D": "Bank left and right. On touch, steer with the left stick.",
+    "W / S": "Dive to gain speed or pull back to trade speed for lift. Release to glide.",
+    "Space": "Launch or hold to flare. Use the Flare button on touch.",
+    "Shift": "Hold to dive. Use Dive on touch.",
+    "Drag": "Orbit the pilot. Center the camera with a reset.",
+    "Play flight": "Watch the guided run. Use any flight control to take over.",
+    "PS5": "Left stick to bank and pitch. × to launch or flare. Click the left stick to dive. Right stick to orbit.",
+    "Xbox": "Left stick to bank and pitch. A to launch or flare. Click the left stick to dive. Right stick to orbit."
+  },
+  "limitations": [
+    "Assisted game physics with limited lift at low speed. Unsuitable for real flight planning or training.",
+    "The controller tests a single heightfield at 120 Hz with 0.6 m of clearance. No overhangs, wingtip contacts, moving obstacles or parachute. Frame time is capped at 250 ms.",
+    "The valley, gates, chase camera and panda are demo content. Gate placement assumes default settings. Trees and buildings are decorative."
+  ],
+  "compatibility": "Three.js and Rapier WebAssembly. WebGL 2 demo. Gamepad input uses a standard browser mapping.",
+  "status": "experimental"
+}
