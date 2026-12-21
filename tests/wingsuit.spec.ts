@@ -30,13 +30,25 @@ test('flies the full fjord through ten gates, then lets the player take over and
   test.setTimeout(110000)
   await page.setViewportSize({ width: 930, height: 730 })
   const { step, issues, stats, button } = await open(page)
-  expect(await stats()).toMatchObject({ phase: 'ready', rings: 0, y: 300 })
+  expect(await stats()).toMatchObject({ phase: 'ready', rings: 0, y: 304, z: 13 })
   const play = page.getByRole('button', { name: 'Play flight', exact: true })
   await play.click()
-  expect(await step(29)).toMatchObject({ phase: 'flight', rings: 1, passed: 1, replay: 'running' })
-  const end = await step(264)
-  expect(end).toMatchObject({ phase: 'finish', rings: 10, passed: 10, replay: 'done' })
-  expect(end.z).toBeLessThanOrEqual(-820)
+  expect(await step(5)).toMatchObject({ phase: 'run' })
+  expect(await step(10)).toMatchObject({ phase: 'leap' })
+  expect(await step(45)).toMatchObject({ phase: 'flight', rings: 1, passed: 1, replay: 'running' })
+  expect(await step(280)).toMatchObject({ phase: 'opening', rings: 10 })
+  expect(await step(15)).toMatchObject({ phase: 'canopy', canopy: 1 })
+  const end = await step(85)
+  expect(end).toMatchObject({
+    phase: 'landed',
+    rings: 10,
+    passed: 10,
+    replay: 'done',
+    points: 100,
+    ragdollBodies: 0,
+  })
+  expect(end.miss).toBeLessThan(0.6)
+  expect(end.impactSpeed).toBeLessThan(4)
   await expect(button('Fly again')).toBeVisible()
   await play.click()
   await step(24)
@@ -45,19 +57,47 @@ test('flies the full fjord through ten gates, then lets the player take over and
   await page.keyboard.up('a')
   expect(turn.replay).toBe('idle')
   expect(turn.bank).toBeLessThan(-0.75)
+  await page.keyboard.down('e')
+  expect(await step(2)).toMatchObject({ phase: 'opening' })
+  await page.keyboard.up('e')
+  expect(await step(15)).toMatchObject({ phase: 'canopy', canopy: 1 })
   await page.getByLabel('Reset simulation').click()
   expect(await step(2)).toMatchObject({ phase: 'ready', rings: 0, time: 0 })
   await button('Fly').click()
   await page.keyboard.down('w')
-  const dive = await step(27)
+  const dive = await step(64)
   expect(dive.speed).toBeGreaterThan(38)
   expect(dive.pitch).toBeLessThan(-0.75)
   const splash = await step(65)
   await page.keyboard.up('w')
-  expect(splash).toMatchObject({ phase: 'contact', speed: 0, clearance: 0 })
+  expect(splash).toMatchObject({
+    phase: 'crash',
+    speed: 0,
+    clearance: 0,
+    ragdollBodies: 6,
+    floating: true,
+    points: null,
+  })
   expect(splash.impactSpeed).toBeGreaterThan(55)
   await button('Fly again').click()
-  expect(await step(2)).toMatchObject({ phase: 'flight', passed: 0, impactSpeed: 0 })
+  expect(await step(2)).toMatchObject({ phase: 'run', passed: 0, impactSpeed: 0, ragdollBodies: 0 })
+  expect(issues).toEqual([])
+})
+
+test('practices touchdown, hides points and can opt out of crash animation', async ({ page }) => {
+  const { step, issues, button } = await open(page)
+  const toggle = page.getByRole('checkbox', { name: 'Landing target and points' })
+  await toggle.uncheck()
+  await button('Practice landing').click()
+  expect(await step(25)).toMatchObject({ phase: 'canopy', passed: 0 })
+  expect(await step(90)).toMatchObject({ phase: 'landed', points: null, miss: null })
+  await toggle.check()
+  expect((await step(4)).points).toBeGreaterThan(0)
+  await page.getByRole('checkbox', { name: 'Ragdoll on crash' }).uncheck()
+  await button('Practice landing').click()
+  await page.keyboard.down('w')
+  expect(await step(85)).toMatchObject({ phase: 'crash', points: null, ragdollBodies: 0 })
+  await page.keyboard.up('w')
   expect(issues).toEqual([])
 })
 
@@ -83,7 +123,7 @@ test.describe('mobile wingsuit', () => {
       })
     }
     await hold('Dive')
-    const dive = await step(23)
+    const dive = await step(64)
     expect(dive.speed).toBeGreaterThan(37)
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     await hold('Flare')
@@ -92,6 +132,8 @@ test.describe('mobile wingsuit', () => {
     expect(flare.speed).toBeLessThan(dive.speed)
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] })
     expect(Math.abs((await step(16)).dive)).toBeLessThan(0.02)
+    await button('Open chute').tap()
+    expect(await step(17)).toMatchObject({ phase: 'canopy', canopy: 1 })
     expect(issues).toEqual([])
   })
 })

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "wingsuit",
   "name": "Wingsuit",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "category": "movement",
   "capability": "wingsuit-flight",
   "tags": [
@@ -16,15 +16,22 @@
     "panda",
     "fjord",
     "aerial",
-    "rapier"
+    "rapier",
+    "parachute",
+    "ragdoll",
+    "landing",
+    "cliff"
   ],
-  "description": "Glide through a mountain fjord. Bank around cliffs, dive for speed and flare to trade it for height.",
+  "description": "Leap from a cliff and glide through ten fjord gates. Open the parachute, steer toward the island and brake for a precision landing.",
   "author": "Open Mechanics Contributors",
   "contributors": [],
   "license": "MIT",
   "assets": [],
   "dependencies": {},
-  "peers": { "three": "^0.187.0", "@dimforge/rapier3d-compat": "^0.21.0" },
+  "peers": {
+    "three": "^0.187.0",
+    "@dimforge/rapier3d-compat": "^0.21.0"
+  },
   "runtime": false,
   "visualProfiles": ["3d-stylized"],
   "backends": ["webgl2"],
@@ -35,9 +42,28 @@
     "floorAt(x, z) returns terrain height in world metres. Defaults to sea level.",
     "advance(seconds, { launch?, right?, dive? }) accepts a launch flag and signed axes from −1 to 1. Positive banks right or dives.",
     "reset({ position?: Vector3, speed?, heading?, pitch? }?) sets the ready pose. Heading and pitch are in radians. Without arguments, restore the initial spawn.",
-    "configure(patch) changes tuning in flight. dispose() frees the private world."
+    "configure(patch) changes tuning in flight. dispose() frees the private world.",
+    "Optional parachute.ts exports createParachute(floorAt?, canLand?). Call open(position, velocity) once and advance(seconds, { right?, dive? }) until landed or crash. Call reset() to pack it again.",
+    "Optional landing.ts exports scoreLanding(point, center, radius) for a safe touchdown. It returns horizontal distance in metres, inside and points from 0 to 100.",
+    "Optional crash.ts exports createFlightCrash(floorAt, waterLevel?). Call begin({ root, head, arms, legs }, impactVelocity) on contact. advance(seconds) animates the rig. reset() restores it and dispose() releases resources.",
+    "The demo switches autoDeploy, scoreLanding and ragdoll select optional behavior. Pass only the five flight settings to createWingsuit."
   ],
   "parameters": {
+    "autoDeploy": {
+      "label": "Auto-open at last ring",
+      "type": "boolean",
+      "default": true
+    },
+    "scoreLanding": {
+      "label": "Landing target and points",
+      "type": "boolean",
+      "default": true
+    },
+    "ragdoll": {
+      "label": "Ragdoll on crash",
+      "type": "boolean",
+      "default": true
+    },
     "glideRatio": {
       "label": "Glide ratio",
       "type": "number",
@@ -84,28 +110,32 @@
       "default": 24
     }
   },
-  "lifecycle": "Use one controller per pilot. Launch from ready and advance once per frame. Copy the pose to a model pointing toward −Z. Contact stops the flight. Reset to relaunch or dispose the controller.",
+  "lifecycle": "Run one controller at a time. Stop advancing the wingsuit on parachute deployment. On impact, hand the pose to a crash rig or finish the landing. Reset before restarting. Dispose the flight and any crash rig.",
   "events": [],
   "outputs": [
     "state.phase is ready, flight or contact. state.position, velocity and rotation are reused Three.js objects.",
     "state.speed and impactSpeed in m/s, distance and vertical clearance in metres, time in seconds.",
-    "state.heading, pitch and bank in radians. state.dive is the smoothed input."
+    "state.heading, pitch and bank in radians. state.dive is the smoothed input.",
+    "Flight and parachute preserve impactVelocity at contact. Parachute state includes phase, inflation, position and velocity."
   ],
   "controls": {
-    "Fly": "Launch the red panda. Aim for the glowing hoops. Fly again after contact or the finish.",
+    "Fly": "Run off the cliff and spread the wings. The parachute opens by default at the last ring. Aim for the center of the island.",
     "A / D": "Bank left and right. On touch, steer with the left stick.",
     "W / S": "Dive to gain speed or pull back to trade speed for lift. Release to glide.",
     "Space": "Launch or hold to flare. Use the Flare button on touch.",
     "Shift": "Hold to dive. Use Dive on touch.",
     "Drag": "Orbit the pilot. Center the camera with a reset.",
-    "Play flight": "Watch the guided run. Use any flight control to take over.",
-    "PS5": "Left stick to bank and pitch. × to launch or flare. Click the left stick to dive. Right stick to orbit.",
-    "Xbox": "Left stick to bank and pitch. A to launch or flare. Click the left stick to dive. Right stick to orbit."
+    "Play flight": "Watch a guided jump and landing. Steer to take over. The guide opens the chute even with auto-open off.",
+    "PS5": "Left stick to bank and pitch. × to launch or flare. Click the left stick to dive. Right stick to orbit. ○ opens the chute.",
+    "Xbox": "Left stick to bank and pitch. A to launch or flare. Click the left stick to dive. Right stick to orbit. B opens the chute.",
+    "E / Open chute": "Open manually. Under canopy, steer with A/D, push W to descend and hold S or Flare to brake.",
+    "Practice landing": "Start at the last ring with your parachute opening. A safe touchdown near center scores up to 100 points."
   },
   "limitations": [
     "Assisted game physics with limited lift at low speed. Unsuitable for real flight planning or training.",
-    "The controller tests a single heightfield at 120 Hz with 0.6 m of clearance. No overhangs, wingtip contacts, moving obstacles or parachute. Frame time is capped at 250 ms.",
-    "The valley, gates, chase camera and panda are demo content. Gate placement assumes default settings. Trees and buildings are decorative."
+    "Terrain is a single heightfield sampled at 120 Hz. No overhangs, wingtip contacts or moving obstacles. Frame time is capped at 250 ms.",
+    "The valley, gates, chase camera and red panda are demo content. The route assumes default settings. Trees and buildings are decorative.",
+    "The optional canopy uses simplified drag. Unopened, steep or fast touchdowns crash. The demo treats water as a crash. Six linked bodies approximate the fall with limited rebound and flotation."
   ],
   "compatibility": "Three.js and Rapier WebAssembly. WebGL 2 demo. Gamepad input uses a standard browser mapping.",
   "status": "experimental"

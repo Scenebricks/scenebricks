@@ -3,121 +3,100 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import { createInput } from '../../../packages/core/input'
 import { disposeScene, fit } from '../../../apps/playground/art'
 import { touch } from '../../../apps/playground/touch'
-import type { Mount } from '../../../apps/playground/types'
+import type { Mount, Values } from '../../../apps/playground/types'
 import { createWingsuit } from './index'
 import { createPilot } from './demo/pilot'
-import { createFjord, floorAt } from './demo/fjord'
-import { createRun } from './demo/run'
-import { hoops, slipstream } from './demo/effects'
+import { createFjord } from './demo/fjord'
+import { siteHeight, createSites } from './demo/sites'
+import { bullseye, radius, createRun } from './demo/run'
+import { contactEffects, hoops, slipstream } from './demo/effects'
 import { flightPanel } from './demo/hud'
+import { createFall } from './demo/fall'
+import { flightView } from './demo/view'
 
 const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
   await RAPIER.init()
-  const flight = createWingsuit(config.wingsuit, floorAt)
-  const { state } = flight
-  const run = createRun(flight),
+  const flight = createWingsuit({}, siteHeight)
+  const run = createRun(flight, siteHeight),
     { result } = run
+  function apply({ autoDeploy = true, scoreLanding = true, ragdoll = true, ...tuning }: Values) {
+    flight.configure(tuning)
+    Object.assign(run.options, { autoDeploy, scoreLanding, ragdoll })
+  }
+  apply(config.wingsuit)
   const scene = new T.Scene()
   const animate = createFjord(scene)
+  const sites = createSites(scene, bullseye, radius)
   const pilot = createPilot()
+  const fall = createFall(pilot, siteHeight)
   scene.add(pilot.root)
   const rings = hoops(scene)
   const stream = slipstream(scene)
+  const contact = contactEffects(scene)
   const camera = new T.PerspectiveCamera(55, 1, 0.05, 3600)
+  const view = flightView(camera, pilot, fall, run, capture)
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: capture })
   const resize = fit(canvas, renderer, camera, capture, 2)
-  const input = createInput(canvas)
+  const input = createInput(canvas, { dive: ['KeyE', 'KeyP'], climb: [] })
   const untouch = capture ? undefined : touch(overlay, input, config, { jump: 'Flare', sprint: 'Dive' })
   const hud = capture
     ? undefined
-    : flightPanel(overlay, () => {
-        start(false)
+    : flightPanel(overlay, run, (action) => {
+        if (action === 'open') pending = true
+        else start(false, action === 'practice')
         canvas.focus({ preventScroll: true })
       })
-  const velocity = new T.ArrowHelper(new T.Vector3(0, 0, -1), state.position, 2, 0x42ffcc)
-  velocity.visible = false
-  scene.add(velocity)
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  const target = new T.Vector3(),
-    ray = new T.Vector3()
+  const arrow = new T.ArrowHelper(new T.Vector3(0, 0, -1), flight.state.position, 2, 0x42ffcc)
+  arrow.visible = false
+  scene.add(arrow)
+  const ray = new T.Vector3()
   let last = performance.now(),
     elapsed = 0,
     raf = 0,
     changed = true,
+    pending = false,
     held = false
   function recenter() {
     input.clear()
     input.pitch = 0.26
     input.yaw = 0
+    view.reset()
     stream.reset()
     elapsed = 0
+    pending = false
     changed = true
   }
   function reset() {
     recenter()
     run.reset()
   }
-  function start(auto: boolean) {
+  function start(auto: boolean, practice = false) {
     recenter()
-    run.start(auto)
+    run.start(auto, practice)
   }
   function advance(dt: number) {
-    const { x, z, sprint, jump } = input.sample(dt)
+    const { x, z, sprint, jump, dive } = input.sample(dt)
     const pressed = jump && !held
     held = jump
-    if (result.phase !== 'flight') {
+    if (run.terminal() || result.phase === 'ready') {
       if (pressed || (result.phase === 'ready' && (x || z || sprint))) {
-        run.start()
+        const practice = result.practice
+        // Preserve a held touch when the stick itself launches the pilot.
+        view.reset()
         stream.reset()
         elapsed = 0
         input.pitch = 0.26
         input.yaw = 0
+        run.start(false, practice)
       } else return
     }
-    run.advance(dt, { launch: pressed, right: x, dive: sprint ? 1 : jump && !pressed ? -1 : -z })
-  }
-  function follow() {
-    const { position: p, pitch, heading, bank, speed } = state
-    const ready = result.phase === 'ready'
-    const intro =
-      capture || ready
-        ? 1
-        : reduced.matches || result.replay !== 'running'
-          ? 0
-          : 1 - T.MathUtils.smootherstep(state.time, 0, 1.5)
-    const narrow = Math.max(1, Math.min(1.58, 1 / camera.aspect))
-    const fov = capture
-      ? 42
-      : ready
-        ? 47
-        : 55 + (reduced.matches ? 0 : Math.min(12, Math.max(0, speed - 32) * 0.4))
-    if (fov !== camera.fov) {
-      camera.fov = fov
-      camera.updateProjectionMatrix()
-    }
-    const length = T.MathUtils.lerp(4.6, capture ? 2.73 : 2.77, intro) * narrow
-    const angle = heading + input.yaw + (capture ? 2.82 : 2.78) * intro
-    const elevation = capture
-      ? 0.11
-      : T.MathUtils.clamp(input.pitch + T.MathUtils.lerp(-pitch, 0.07, intro), -0.25, 1.45)
-    camera.position
-      .set(
-        -Math.sin(angle) * Math.cos(elevation),
-        Math.sin(elevation),
-        Math.cos(angle) * Math.cos(elevation),
-      )
-      .multiplyScalar(length)
-      .add(p)
-    const min = floorAt(camera.position.x, camera.position.z) + 1
-    if (camera.position.y < min) camera.position.y = Math.min(p.y + length, min)
-    target.copy(p)
-    target.y += length * (0.134 - 0.125 * intro)
-    camera.up.set(0, 1, 0)
-    if (!reduced.matches && intro < 1) {
-      ray.copy(target).sub(camera.position).normalize()
-      camera.up.applyAxisAngle(ray, 0.15 * bank * (1 - intro))
-    }
-    camera.lookAt(target)
+    run.advance(dt, {
+      launch: pressed,
+      right: x,
+      dive: sprint ? 1 : jump && !pressed ? -1 : -z,
+      open: dive || pending,
+    })
+    pending = false
   }
   function render(now: number) {
     const dt = T.MathUtils.clamp((now - last) / 1000, 0, 0.1)
@@ -125,31 +104,27 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
     const { phase, next, replay } = result
     if (!capture) advance(dt)
     elapsed += dt
-    const ready = result.phase === 'ready'
-    pilot.root.position.copy(state.position)
-    pilot.root.quaternion.copy(state.rotation)
-    if (ready) {
-      pilot.root.rotation.order = 'YXZ'
-      pilot.root.rotation.x = 0.08
-      pilot.root.rotation.z = -0.19 + (reduced.matches ? 0 : Math.sin(elapsed * 1.8) * 0.035)
-      if (!reduced.matches) pilot.root.position.y += 0.028 * Math.sin(elapsed * 2.5)
-    } else if (!capture && result.replay === 'running' && !reduced.matches) {
-      const blend = 1 - T.MathUtils.smootherstep(state.time, 0, 0.8)
-      pilot.root.rotation.order = 'YXZ'
-      pilot.root.rotation.x += blend * (0.08 - state.pitch)
-      pilot.root.rotation.z -= blend * 0.19
-    }
-    pilot.pose(elapsed, state.bank, state.dive, state.speed)
-    follow()
-    if (!ready && !capture) stream.update(camera, state, pilot.hands)
-    if (velocity.visible) {
-      velocity.position.copy(state.position)
-      if (state.speed > 0) velocity.setDirection(ray.copy(state.velocity).normalize())
-      velocity.setLength(Math.max(1, state.speed / 9), 0.35, 0.16)
+    view.update(elapsed, dt, input, flight.state.pitch)
+    const { position: p } = run.current()
+    const here = pilot.root.position
+    contact(
+      here,
+      siteHeight(here.x, here.z),
+      p,
+      result.phase === 'crash' && siteHeight(p.x, p.z) === 0 ? elapsed - result.time : 0,
+    )
+    if (result.phase === 'flight' && !capture) stream.update(camera, flight.state, pilot.hands)
+    else if (phase === 'flight') stream.reset()
+    if (arrow.visible) {
+      const s = run.current()
+      arrow.position.copy(s.position)
+      if (s.speed > 0) arrow.setDirection(ray.copy(s.velocity).normalize())
+      arrow.setLength(Math.max(1, s.speed / 9), 0.35, 0.16)
     }
     rings(run)
     animate(elapsed)
-    hud?.(state, result)
+    sites.update(elapsed, run.options.scoreLanding)
+    hud?.()
     renderer.render(scene, camera)
     frame(changed || phase !== result.phase || next !== result.next || replay !== result.replay)
     changed = false
@@ -157,45 +132,55 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
   }
   if (capture) {
     start(true)
-    for (let i = 0; i < 164; i++) run.advance(0.1)
-    elapsed = state.time
+    for (let i = 0; i < 202; i++) run.advance(0.1)
+    elapsed = result.time
   }
   raf = requestAnimationFrame(render)
   return {
     reset,
-    replayPreview: { label: 'Play flight', title: 'Follow all ten hoops. Steer to take over.' },
+    replayPreview: {
+      label: 'Play flight',
+      title: 'Fly the ten hoops and land under canopy. Steer to take over.',
+    },
     replay() {
       start(true)
     },
     configure(next) {
-      flight.configure(next.wingsuit)
+      apply(next.wingsuit)
       changed = true
     },
     debug(visible) {
-      velocity.visible = visible
+      arrow.visible = visible
       changed = true
     },
     stats() {
-      const p = state.position,
+      const s = run.current(),
+        p = s.position,
+        score = run.score(),
         round = (v: number) => +v.toFixed(2)
       return {
         phase: result.phase,
         replay: result.replay,
         rings: result.hits,
         passed: result.next,
-        time: round(state.time),
-        speed: round(state.speed),
-        clearance: round(state.clearance),
-        distance: round(state.distance),
-        bank: round(state.bank),
-        pitch: round(state.pitch),
-        dive: round(state.dive),
-        heading: round(state.heading),
+        time: round(result.time),
+        speed: round(s.speed),
+        clearance: round(s.clearance),
+        distance: round(s.distance),
+        bank: round(s.bank),
+        pitch: round(s.pitch),
+        dive: round(s.dive),
+        heading: round(s.heading),
         peak: round(result.peak),
-        impactSpeed: round(state.impactSpeed),
+        impactSpeed: round(s.impactVelocity.length()),
         x: round(p.x),
         y: round(p.y),
         z: round(p.z),
+        canopy: round(s.canopy),
+        ragdollBodies: fall.state.bodyCount,
+        floating: fall.state.floating,
+        points: score?.points ?? null,
+        miss: score ? round(score.distance) : null,
         draws: renderer.info.render.calls,
       }
     },
@@ -205,6 +190,7 @@ const mount: Mount = async ({ canvas, overlay, config, capture, frame }) => {
       input.dispose()
       overlay.replaceChildren()
       resize()
+      fall.dispose()
       pilot.dispose()
       disposeScene(scene)
       renderer.dispose()

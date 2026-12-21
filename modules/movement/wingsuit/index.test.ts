@@ -3,7 +3,7 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import { Vector3 } from 'three'
 import { createWingsuit, type FlightInput } from './index'
 import { createRun } from './demo/run'
-import { floorAt } from './demo/fjord'
+import { siteHeight } from './demo/sites'
 
 beforeAll(async () => {
   await RAPIER.init()
@@ -103,21 +103,57 @@ it('validates the launch, caps a long frame and disposes only once', () => {
   f.dispose()
   expect(() => f.advance(0.1)).toThrow(/disposed/)
 })
-it('flies the full course via controls, crosses each hoop once and hands over to the player', () => {
-  const f = setup(floorAt)
-  const route = createRun(f)
-  route.start(true)
-  for (let i = 0; i < 310; i++) route.advance(0.1)
-  expect(route.result).toMatchObject({ phase: 'finish', hits: 10, next: 10, replay: 'done' })
-  expect(f.state.position.z).toBeLessThanOrEqual(-820)
-  route.start(true)
-  route.advance(0.1, { right: -1 })
-  expect(route.result.replay).toBe('idle')
-  expect(f.state.bank).toBeLessThan(0)
+it('runs off the lip, transfers momentum and scores one repeatable guided landing', () => {
+  const f = setup(siteHeight)
+  const route = createRun(f, siteHeight)
+  const land = (hz: number) => {
+    route.start(true)
+    expect(route.current().position.z).toBe(13)
+    for (let i = 0; i < hz; i++) route.advance(1 / hz)
+    expect(route.result.phase).toBe('leap')
+    expect(f.state.velocity.y).toBeGreaterThan(0)
+    expect(f.state.position.z).toBeLessThan(8)
+    for (let i = 0; i < hz * 44; i++) route.advance(1 / hz)
+    expect(route.result).toMatchObject({ phase: 'landed', hits: 10, next: 10, replay: 'done' })
+    expect(f.state.position.z).toBeLessThanOrEqual(-820)
+    expect(route.chute.impactVelocity.length()).toBeLessThan(4)
+    expect(route.score()?.points).toBe(100)
+    return route.chute.position.clone()
+  }
+  expect(land(30)).toEqual(land(144))
+  route.options.scoreLanding = false
+  expect(route.score()).toBe(null)
   route.reset()
   expect(route.result).toMatchObject({ phase: 'ready', hits: 0, next: 0 })
-  route.start()
-  for (let i = 0; i < 90; i++) route.advance(0.1, { dive: 1 })
-  expect(route.result.phase).toBe('contact')
-  expect(f.state.impactSpeed).toBeGreaterThan(50)
+  expect(route.chute.phase).toBe('packed')
+})
+it('takes over, opens manually, and crashes on a dive or a missed deployment', () => {
+  const f = setup(siteHeight)
+  const route = createRun(f, siteHeight)
+  route.options.autoDeploy = false
+  route.start(true)
+  for (let i = 0; i < 31; i++) route.advance(0.1, { right: -0.4 })
+  expect(route.result.replay).toBe('idle')
+  expect(f.state.bank).toBeLessThan(0)
+  route.advance(0.01, { open: true })
+  expect(route.result.phase).toBe('opening')
+  expect(route.chute.position.distanceTo(f.state.position)).toBeLessThan(0.2)
+  expect(route.chute.velocity).toEqual(f.state.velocity)
+  for (const dive of [1, 0]) {
+    route.start()
+    for (let i = 0; i < 400; i++) route.advance(0.1, { dive })
+    expect(route.result.phase).toBe('crash')
+    expect(route.current().impactVelocity.length()).toBeGreaterThan(dive ? 50 : 30)
+    expect(route.score()).toBeNull()
+  }
+})
+it('lets a player land and repeat practice without gates or scoring', () => {
+  const route = createRun(setup(siteHeight), siteHeight)
+  for (const enabled of [true, false]) {
+    route.options.scoreLanding = enabled
+    route.start(false, true)
+    for (let i = 0; i < 150; i++) route.advance(0.1)
+    expect(route.result).toMatchObject({ phase: 'landed', next: 0, hits: 0 })
+    expect(!!route.score()).toBe(enabled)
+  }
 })
