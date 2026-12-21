@@ -2,7 +2,7 @@
 
 ## Phase E · Local experimental preview
 
-The checked-out library contains sixteen experimental modules. All releases, names and publication settings remain under owner control. The project uses a local, non-personal Git identity. No GitHub remote is configured. See [setup](README.md), [playtesting](docs/playtesting.md), [rig integration](docs/characters.md), [revision support](docs/cli.md) and [administrator tasks](docs/github-setup.md).
+The checked-out library contains seventeen experimental modules. All releases, names and publication settings remain under owner control. The project uses a local, non-personal Git identity. No GitHub remote is configured. See [setup](README.md), [playtesting](docs/playtesting.md), [rig integration](docs/characters.md), [revision support](docs/cli.md) and [administrator tasks](docs/github-setup.md).
 
 ## A · Foundation
 
@@ -191,6 +191,16 @@ Empty workspace initialized on main. Local project identity only. No remotes, pu
 - In production Chrome the three live park trials each rode the approach, landed a 180° Kickflip to the adjacent curve, landed a −360° Heelflip back, and exited to flat ground. Over 822 animation frame intervals and 14.791 seconds the combined mean was 55.57 fps. Median was 18.0 ms and p95 was 18.1 ms. Hardware was a Ryzen 7 9700X and RTX 4080 SUPER on Windows 11 Home, headless Chrome 159.0.8154.107, ANGLE D3D11 WebGL 2 at 1280 × 720, DPR 1 with antialiasing. This measures browser frame delivery with the demo HUD and default settings. It does not measure maximum GPU throughput.
 
 - Using the same production browser and hardware after a two-second warmup, the first six seconds of each default replay averaged 55.88 fps for Halfpipe, 55.88 for Rope Climb, 55.84 for Cargo Net and 55.85 for Spiral Gravity. The rope measurement includes the brief idle period on the far deck. All four medians were 18.0 ms and p95 was 18.1 ms. There were no observed console, asset or page errors. The controlled-clock demonstration videos are separate from these measurements.
+
+## E · Wingsuit
+
+- [Wingsuit 0.1.0](docs/wingsuit.md) runs a single unpowered Rapier body at 120 Hz. Lift banks with the suit and weakens at low speed. The controller takes a terrain height sampler, handles contact and supplies pose, clearance and velocity. Its five settings update without reloading the world.
+- The preview adapts the project's red panda head to an articulated pilot with goggles and three shaped wing panels. The original procedural fjord includes cliff shelves, waterfalls, trees, a lighthouse and a coastal settlement. The HUD, camera, gates and pilot stay in the demo. The guided run uses the same steering and pitch inputs as the player. At defaults it passed all ten hoops over 820 m of forward progress in 28.43 simulated seconds.
+- The first simulation had a small positional offset compared with a reset. Rapier applied the body's additional mass after the initial impulse. A warm-up step before setting the launch pose removed the offset. The six-second input sequence produced identical states at 30, 60, 90, 120, 144 and 240 Hz. A separate stress check covered 105 cases and 189,000 ticks. The pilot check exercised 900 poses and verified finite wing geometry and hand attachment. The terrain check compared 39,160 samples with rendered triangle coordinates.
+- Installed through the CLI into a clean host and an existing Three.js project. Both passed strict TypeScript, the copied example and a Vite WebGL 2 browser check with a separate cone model in Chromium 161.0.8219.4 and SwiftShader at 640 × 360. The existing project had a hoisted older Rapier from its Three.js types. Adding a direct compatible Rapier dependency resolved the mismatch without editing generated files. See the [install notes](docs/wingsuit.md#install).
+- Final `npm run verify` passed policy checks on 295 files and 17 manifests, 255 Vitest tests in 31 files, registry and module docs generation, TypeScript, the Vite production build, fresh demo and hero captures and 58 Playwright tests on Chromium 161.0.8219.4. A separate check resolved 193 local documentation links and anchors.
+- WebKit 27.2 at 350 × 322 and 730 × 330 with emulated touch passed manual launch, replay, takeover, action sizing and reset. A simulated standard gamepad in Chrome 159 passed launch, bank, dive, flare and reset. A full production run completed ten gates in headless Chrome 159.0.8154.107 on Windows 11 Home, Ryzen 7 9700X, RTX 4080 SUPER, ANGLE Direct3D 11, WebGL 2 with antialiasing, 1280 × 720, DPR 1. Mean frame delivery was 59.97 fps over 1,706 intervals in 28.447 s, median 16.7 ms and p95 16.8 ms. This was measured separately from the 31-second controlled-clock recording.
+- The controller is a gameplay approximation. A single clearance probe stops on terrain and water. It has no wingtip collision, wind, overhangs, parachute or landing animation. Houses, trees and distant islands are scenery. Next, check banking sensitivity on physical controllers and flight readability on phones.
 
 ## Known limits and next work
 
