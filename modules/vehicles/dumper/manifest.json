@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "id": "dumper",
+  "name": "Dumper",
+  "version": "0.1.0",
+  "category": "vehicles",
+  "capability": "dump-truck",
+  "tags": [
+    "dumper",
+    "dump truck",
+    "haulage",
+    "articulated",
+    "tipping",
+    "quarry",
+    "anlegg",
+    "truck",
+    "gravel",
+    "rapier",
+    "panda"
+  ],
+  "description": "Drive an articulated six-wheel dumper. Collect loose soil from an excavator, follow a quarry road and tip the load onto a marked pad.",
+  "author": "Open Mechanics Contributors",
+  "contributors": [],
+  "license": "MIT",
+  "assets": [],
+  "dependencies": {},
+  "peers": {
+    "three": "^0.187.0",
+    "@dimforge/rapier3d-compat": "^0.21.0"
+  },
+  "runtime": false,
+  "visualProfiles": ["3d-stylized"],
+  "backends": ["webgl2"],
+  "devices": ["desktop", "mobile"],
+  "inputs": ["keyboard", "mouse", "touch", "gamepad"],
+  "api": [
+    "createDumper(world, settings?, spawn?) returns a controller. Spawn position is the ground below the bed center. Heading zero points along −Z. +Y is up.",
+    "Call step({ drive?, steer?, tip?, brake?, openGate? }) once per fixed step, then advance the shared Rapier world. Signed axes in [−1, 1]. Positive drives forward, steers right and raises the bed. The two buttons are booleans.",
+    "inBed(worldPoint) tests a point in the moving bed volume. The host owns all loose material. Optional createPayload(world, position, heading) in payload.ts creates a separate load with bodies, reset() and dispose().",
+    "configure(patch) changes the five motion rates. Route, stop assist and the excavator belong to the demo."
+  ],
+  "parameters": {
+    "task": {
+      "type": "select",
+      "label": "Route",
+      "options": ["Load and haul", "Reverse tip", "Quarry bend"],
+      "default": "Load and haul"
+    },
+    "precisionStops": {
+      "type": "boolean",
+      "label": "Precision stops",
+      "default": true
+    },
+    "driveSpeed": {
+      "type": "number",
+      "label": "Top speed",
+      "min": 3,
+      "max": 11,
+      "unit": "m/s",
+      "step": 0.5,
+      "default": 7
+    },
+    "acceleration": {
+      "type": "number",
+      "label": "Acceleration",
+      "min": 1.2,
+      "max": 4.5,
+      "unit": "m/s²",
+      "step": 0.1,
+      "default": 3
+    },
+    "brakePower": {
+      "type": "number",
+      "label": "Braking",
+      "min": 4,
+      "max": 9,
+      "unit": "m/s²",
+      "step": 0.5,
+      "default": 6
+    },
+    "steeringRate": {
+      "type": "number",
+      "label": "Hinge speed",
+      "min": 22,
+      "max": 72,
+      "unit": "°/s",
+      "step": 1,
+      "default": 48
+    },
+    "tipRate": {
+      "type": "number",
+      "label": "Tip speed",
+      "min": 9,
+      "max": 38,
+      "unit": "°/s",
+      "step": 1,
+      "default": 24
+    }
+  },
+  "lifecycle": "Initialize Rapier and set a fixed timestep (1/120 s recommended). Step once to refresh scene queries before driving. Reset the truck and its load separately. Dispose both before freeing the world.",
+  "events": [],
+  "outputs": [
+    "state.position, pivot, cab, bedCenter, hinge and gateHinge are reused world-space vectors in metres. bedRotation is a Three.js quaternion. heading, articulation, tip and gate are radians.",
+    "state.speed is signed m/s. leftTravel, rightTravel and frontTravel are metres for wheel animation. braking and blocked indicate deceleration and rejected motion."
+  ],
+  "controls": {
+    "Load truck": "The excavator fills the parked dumper. Tap Drive and Tip load to run individual steps. Use L or the south gamepad button for the highlighted action.",
+    "W / S": "Drive forward or reverse. A / D bends the frame. Match the stop line with the center of the rear axles.",
+    "Space": "Brake. A tip command also brakes before lifting.",
+    "E / Q": "Raise or lower the bed. The gate opens automatically. Lower the bed after delivery.",
+    "G": "Hold to open the tailgate independently.",
+    "Camera": "Switch between follow, side, bed and overhead. Drag to orbit.",
+    "Touch": "Use the stick for drive and steering. Hold Raise, Lower, Gate or Brake.",
+    "Play task": "Watch the route. A manual axis takes over. Loading keeps the vehicle parked until the arm clears.",
+    "PS5": "Left stick drives, right stick looks. R2 / L2 raise and lower. R1 opens the gate, ○ brakes and × runs a step.",
+    "Xbox": "Left stick drives, right stick looks. RT / LT raise and lower. RB opens the gate, B brakes and A runs a step."
+  },
+  "limitations": [
+    "Level ground and simplified kinematic steering. No suspension, rollover, soil deformation or vehicle crash response. Unsuitable for operator training.",
+    "Rock placement can vary. A few pieces may catch in the bed or roll outside the pad. Deliver at least 80% and lower the bed to finish.",
+    "The demo keeps the truck parked during loading. Precision stops help only on aligned straight approaches. Road furniture is decorative."
+  ],
+  "compatibility": "Three.js math and Rapier WebAssembly. The host owns physics and input. The optional excavator demonstration uses WebGL 2 and standard gamepad mapping.",
+  "status": "experimental"
+}

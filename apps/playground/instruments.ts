@@ -2,13 +2,7 @@ import type { Action, createInput } from '../../packages/core/input'
 import './instruments.css'
 
 type Control = [label: string, keys: string, decrease: Action, increase: Action]
-/** A single shared hold pair controls the selected hydraulic function. */
-export function instruments(
-  overlay: HTMLElement,
-  input: ReturnType<typeof createInput>,
-  cycle: () => void,
-  settings: [Control, Control, Control, Control],
-) {
+export function instrumentFrame(overlay: HTMLElement, cycle: () => void) {
   const root = document.createElement('div')
   root.className = 'om-instruments'
   const task = document.createElement('div')
@@ -36,6 +30,22 @@ export function instruments(
     view = document.createElement('span')
   caption.textContent = 'Camera'
   cam.append(caption, view)
+  const phone = matchMedia('(any-pointer:coarse)')
+  function update(el: HTMLElement, text: string) {
+    if (el.textContent !== text) el.textContent = text
+  }
+  return { root, button, task, title, hint, view, pad, phone, update }
+}
+
+/** A single shared hold pair controls the selected hydraulic function. */
+export function instruments(
+  overlay: HTMLElement,
+  input: ReturnType<typeof createInput>,
+  cycle: () => void,
+  settings: [Control, Control, Control, Control],
+) {
+  const frame = instrumentFrame(overlay, cycle)
+  const { root, button, pad } = frame
   const minus = button(pad, 'Decrease', 'sign minus')
   minus.textContent = '−'
   const modes = settings.map(([name, keys], i) => {
@@ -63,20 +73,8 @@ export function instruments(
     release = [input.bindButton(minus, less), input.bindButton(plus, more)]
   }
   select(0)
-  const phone = matchMedia('(any-pointer:coarse)')
-  function update(el: HTMLElement, text: string) {
-    if (el.textContent !== text) el.textContent = text
-  }
-
   return {
-    root,
-    button,
-    task,
-    title,
-    hint,
-    view,
-    phone,
-    update,
+    ...frame,
     modes,
     select,
     dispose() {

@@ -41,10 +41,15 @@ function yard(world: RAPIER.World) {
 }
 
 type Phase = 'ready' | 'lower' | 'cut' | 'raise' | 'swing' | 'tip' | 'settle' | 'return'
-export function createSite() {
-  const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 })
-  world.timestep = dt
-  yard(world)
+/** A mobile receiver supplies its own 120 Hz world, truck, boundaries and clock. */
+export function createSite(shared?: RAPIER.World) {
+  const world = shared ?? new RAPIER.World({ x: 0, y: -9.81, z: 0 })
+  if (!shared) {
+    world.timestep = dt
+    yard(world)
+  } else if (Math.abs(shared.timestep - dt) > 1e-7) {
+    throw RangeError('Excavator site expects a 120 Hz world')
+  }
   const soil = createSoil(new Vector3(0, 0, -5.85))
   const machine = createExcavator(world)
   const { state: s } = machine
@@ -126,7 +131,7 @@ export function createSite() {
     machine.reset()
     rested.clear()
     soil.reset()
-    world.step()
+    if (!shared) world.step()
     remainder = hold = stable = stall = 0
     Object.assign(t, {
       task: tasks[selected],
@@ -232,23 +237,42 @@ export function createSite() {
     }
     return input
   }
-  function advance(seconds: number, input: ExcavatorInput = {}) {
-    if (!Number.isFinite(seconds) || seconds < 0) throw RangeError('Invalid elapsed time')
+  function beforeStep(input: ExcavatorInput = {}) {
     if (Object.values(input).some(Boolean)) pause()
+    machine.step(t.active ? guide() : manual(input), soil)
+  }
+  function afterStep() {
+    observe()
+    t.time += dt
+  }
+  function advance(seconds: number, input: ExcavatorInput = {}) {
+    if (shared) throw Error('Step the shared world between beforeStep and afterStep')
+    if (!Number.isFinite(seconds) || seconds < 0) throw RangeError('Invalid elapsed time')
     remainder += Math.min(seconds, 0.25)
     while (remainder + 1e-9 >= dt) {
-      machine.step(t.active ? guide() : manual(input), soil)
+      beforeStep(input)
       world.step()
-      observe()
-      t.time += dt
+      afterStep()
       remainder -= dt
     }
   }
   function dispose() {
     machine.dispose()
-    world.free()
+    if (!shared) world.free()
   }
   reset()
-  return { world, machine, soil, status, configure, reset, assist, advance, dispose }
+  return {
+    world,
+    machine,
+    soil,
+    status,
+    configure,
+    reset,
+    assist,
+    advance,
+    beforeStep,
+    afterStep,
+    dispose,
+  }
 }
 export type Site = ReturnType<typeof createSite>
