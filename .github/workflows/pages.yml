@@ -12,7 +12,7 @@ jobs:
     # An initial push, fork or repository transfer must not publish implicitly.
     if: github.ref == 'refs/heads/main' && vars.PAGES_REPOSITORY == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     outputs:
       digest: ${{ steps.site.outputs.digest }}
     permissions:
