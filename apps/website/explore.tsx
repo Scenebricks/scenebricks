@@ -14,7 +14,7 @@ import {
   ArrowUpRight,
   Box,
 } from 'lucide-react'
-import { Category, label, Verified, type Entry } from './common'
+import { Category, displayAuthor, label, Verified, type Entry } from './common'
 import { visualProfileLabels } from '../../packages/module-schema/types'
 
 // A curated order is optional. New entries are surfaced without updating this list.
@@ -119,7 +119,7 @@ function Card({ m }: { m: Entry }) {
           ))}
         </div>
         <div className="credit">
-          {[m.author, ...m.contributors].join(', ')}
+          {[displayAuthor(m.author), ...m.contributors].join(', ')}
           <ArrowUpRight size={15} />
         </div>
       </div>
@@ -191,6 +191,7 @@ export function Explore({ catalog, category }: { catalog: Entry[]; category?: st
       m.category,
       m.description,
       m.author,
+      displayAuthor(m.author),
       ...m.contributors,
       m.capability,
       ...m.tags,

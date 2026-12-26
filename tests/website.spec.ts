@@ -52,6 +52,11 @@ test('explore filters, keyboard search, no speculative demo loads and valid navi
   await page.goto('./')
   const cards = page.locator('.card')
   await expect(cards).toHaveCount(catalog.length)
+  await expect(page).toHaveTitle('Explore · SceneBricks')
+  await expect(page.locator('header .brand')).toHaveText('SceneBricks')
+  await expect(page.locator('.card[href="#/module/motorcycle"] .credit')).toContainText(
+    'SceneBricks Contributors',
+  )
   await expect(page.locator('iframe')).toHaveCount(0)
   expect(requests.some((r) => r.includes('demo.html') || r.includes('three.module'))).toBeFalsy()
   await links(page)

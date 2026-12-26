@@ -1,4 +1,4 @@
-# Working on Open Mechanics
+# Working on SceneBricks
 
 ## Find an existing solution first
 

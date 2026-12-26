@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "Open Mechanics manifest v1",
+  "title": "SceneBricks manifest v1",
   "type": "object",
   "required": [
     "schemaVersion",
@@ -73,7 +73,7 @@
     },
     "author": {
       "anyOf": [
-        { "const": "Open Mechanics Contributors" },
+        { "enum": ["SceneBricks Contributors", "Open Mechanics Contributors"] },
         { "$ref": "#/definitions/login" }
       ]
     },

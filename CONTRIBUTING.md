@@ -1,4 +1,4 @@
-# Contributing to Open Mechanics
+# Contributing to SceneBricks
 
 A useful contribution solves one recognizable problem in another developer's existing scene. A second implementation is welcome when it offers a meaningful trade-off. Describe that difference and use a distinct ID with a shared capability.
 

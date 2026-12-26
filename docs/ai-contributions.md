@@ -1,6 +1,6 @@
 # Packaging a mechanic with an AI coding agent
 
-An example task for an agent is “Package our orbit interaction as an Open Mechanics contribution. Keep the original project untouched, verify it in a separate scene and prepare a reviewable patch.”
+An example task for an agent is “Package our orbit interaction as a SceneBricks contribution. Keep the original project untouched, verify it in a separate scene and prepare a reviewable patch.”
 
 ## Establish the boundary
 

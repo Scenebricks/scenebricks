@@ -9,7 +9,7 @@ import { sourceRevision } from '../module-schema/config'
 import { moduleHistory, resolveRevision, withSnapshot } from './history'
 import { scaffold } from './scaffold'
 
-const usage = `Open Mechanics · local CLI
+const usage = `SceneBricks · local CLI
   npm run om -- list [--json] [--revision commit-or-tag]
   npm run om -- search <term> [--json] [--revision commit-or-tag]
   npm run om -- history <id> [--json]
@@ -135,6 +135,6 @@ function main() {
 try {
   main()
 } catch (error) {
-  console.error('Open Mechanics:', (error as Error).message)
+  console.error('SceneBricks:', (error as Error).message)
   process.exitCode = 1
 }

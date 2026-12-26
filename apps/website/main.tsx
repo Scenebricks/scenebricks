@@ -21,7 +21,7 @@ function Header({ section }: { section: string }) {
       <div className="wrap top">
         <a className="brand" href="#/" onClick={close}>
           <img width="33" height="35" src="./mark.svg" alt="" />
-          Open Mechanics
+          SceneBricks
         </a>
         <nav className={menu ? 'visible' : ''}>
           {nav.map(([key, name]) => (
@@ -87,7 +87,7 @@ function App() {
     document.title =
       (selected && section === 'module'
         ? selected.name
-        : nav.find((n) => n[0] === section)?.[1] || 'Explore') + ' · Open Mechanics'
+        : nav.find((n) => n[0] === section)?.[1] || 'Explore') + ' · SceneBricks'
   }, [section, selected])
   return (
     <>
@@ -124,7 +124,7 @@ function App() {
         </Suspense>
       </main>
       <footer className="wrap">
-        <span>Open Mechanics · MIT License</span>
+        <span>SceneBricks · MIT License</span>
         <a href="./registry/index.json">Registry JSON</a>
         <a href="./registry/THIRD_PARTY_NOTICES.txt">Licenses</a>
         <a href="#/contribute">Contribute</a>

@@ -1,4 +1,4 @@
-# Open Mechanics
+# SceneBricks
 
 Reusable gameplay, physics and graphics for Three.js. Try a mechanic in the browser, tune it, then copy the TypeScript into your own project. The catalog, CLI and coding agents use the same versioned manifests.
 
@@ -7,6 +7,8 @@ Reusable gameplay, physics and graphics for Three.js. Try a mechanic in the brow
 ![The playable explorer running towards the water in the alpine course](apps/website/public/thumbnails/hero.jpg)
 
 **Experimental preview.** Check each manifest for versions, dependencies and limitations. Reusable modules work without React. The local CLI runs from this repository. No account, API key or published npm package is required. Original project code is [MIT licensed](LICENSE).
+
+**Upgrading from Open Mechanics?** Keep your existing source folder, lockfile and imports. The [compatibility note](docs/cli.md#project-name-and-compatibility) explains why those names and earlier credits remain visible.
 
 | [Balance a motorcycle](docs/motorcycle.md) | [Deliver a suspended load](docs/helicopter.md) | [Combine rails and tricks](docs/skate-park.md) |
 | --- | --- | --- |
@@ -79,7 +81,7 @@ The [Stunt Motorcycle](docs/motorcycle.md), [Helicopter](docs/helicopter.md) and
 
 ## Install from source
 
-Run these commands from the Open Mechanics checkout. Replace `../game` with your npm project directory. Inspect the plan before installing.
+Run these commands from the SceneBricks checkout. Replace `../game` with your npm project directory. Inspect the plan before installing.
 
 ```sh
 npm run om -- search grapple

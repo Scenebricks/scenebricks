@@ -1,5 +1,5 @@
 import { defineConfig } from '@playwright/test'
-const baseURL = 'http://127.0.0.1:42817/open-mechanics/'
+const baseURL = 'http://127.0.0.1:42817/scenebricks/'
 export default defineConfig({
   testDir: 'tests',
   testMatch: '**/*.spec.ts',

@@ -39,7 +39,7 @@ export default function Guide({ page }: { page: string }) {
   return (
     <article className="guide prose">
       <div className="eyebrow">
-        {contribute ? <GitPullRequest size={16} /> : <BookOpen size={16} />}Open Mechanics
+        {contribute ? <GitPullRequest size={16} /> : <BookOpen size={16} />}SceneBricks
       </div>
       {page === 'github' ? (
         <>
@@ -118,7 +118,7 @@ export default function Guide({ page }: { page: string }) {
         <>
           <h1>Documentation</h1>
           <p>
-            Open Mechanics is a library of editable TypeScript modules for Three.js. Run the local CLI
+            SceneBricks is a library of editable TypeScript modules for Three.js. Run the local CLI
             from this checkout with Node 24. No package registration or account is needed.
           </p>
           <h2>Find a module</h2>

@@ -61,9 +61,14 @@ export function Code({ value }: { value: string }) {
     </div>
   )
 }
+// Preserve v1 source credits and lock hashes across the project rename.
+export function displayAuthor(handle: string) {
+  return handle === 'Open Mechanics Contributors' ? 'SceneBricks Contributors' : handle
+}
 export function profile(handle: string) {
-  return handle === 'Open Mechanics Contributors' ? (
-    handle
+  const author = displayAuthor(handle)
+  return author === 'SceneBricks Contributors' ? (
+    author
   ) : (
     <a key={handle} href={'https://github.com/' + encodeURIComponent(handle.replace(/^@/, ''))}>
       @{handle.replace(/^@/, '')}

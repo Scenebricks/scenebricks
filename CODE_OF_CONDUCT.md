@@ -1,6 +1,6 @@
 # Community conduct
 
-Open Mechanics welcomes people building, learning and reviewing interactive 3D software. This applies to issues, discussions, pull requests, reviews, project events and public representation of the project.
+SceneBricks welcomes people building, learning and reviewing interactive 3D software. This applies to issues, discussions, pull requests, reviews, project events and public representation of the project.
 
 - Explain technical criticism with evidence. Show how to reproduce an issue and give people time to learn.
 - Respect names, pronouns, accessibility needs, experience levels and differences in background.

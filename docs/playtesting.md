@@ -1,4 +1,4 @@
-# Playtesting Open Mechanics
+# Playtesting SceneBricks
 
 Run `npm run dev` from the repository root after the initial install and registry generation. Open the printed URL, choose Playground and focus the viewport. Restore defaults and reset the simulation before comparing runs. Start with the default camera looking down the path.
 

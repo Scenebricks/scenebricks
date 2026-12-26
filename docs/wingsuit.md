@@ -1,6 +1,6 @@
 # Wingsuit
 
-![The Open Mechanics red panda banking above the fjord](../apps/website/public/thumbnails/wingsuit.jpg)
+![The SceneBricks red panda banking above the fjord](../apps/website/public/thumbnails/wingsuit.jpg)
 
 Choose **Fly** to run off the cliff or **Play flight** to watch the route. Steer to take over. Use **Practice landing** to skip to the last ten seconds. The orange hoop is next. The green hoop marks the normal parachute opening point. Green segments record passes and coral segments record misses. The instruments show airspeed in km/h and altitude above sea level in metres. Under canopy the height changes to clearance above the local surface (AGL). The module API uses m/s.
 
@@ -28,7 +28,7 @@ Use short steering inputs. Hold Dive to descend faster and Flare to slow down. I
 
 Wingsuit 0.3.0 depends on [Parachute 0.1.0](parachute.md). The CLI resolves both modules. For an aircraft exit or a character already in freefall, install Parachute alone. Existing Wingsuit imports for the canopy, landing score and crash rig re-export their shared implementations.
 
-Run from an Open Mechanics checkout. Substitute the path to your host project.
+Run from a SceneBricks checkout. Substitute the path to your host project.
 
 ```sh
 npm run om -- add wingsuit@0.3.0 --project ../game --dry-run

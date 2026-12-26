@@ -38,7 +38,7 @@ The arrows show reachable bars relative to travel. Use a centered Ollie to stay 
 
 ## Controller support
 
-The face buttons for Ollie, Flip and Grind and the shoulder turns follow [Activision’s Tony Hawk’s Pro Skater 1 + 2 controls](https://support.activision.com/uk/en/tony-hawks-pro-skater-1-2/articles/controls-and-tricks-in-tony-hawks-pro-skater-1-2). Open Mechanics uses ○ / B for Exit, counts shoulder taps and has its own trick directions.
+The face buttons for Ollie, Flip and Grind and the shoulder turns follow [Activision’s Tony Hawk’s Pro Skater 1 + 2 controls](https://support.activision.com/uk/en/tony-hawks-pro-skater-1-2/articles/controls-and-tricks-in-tony-hawks-pro-skater-1-2). SceneBricks uses ○ / B for Exit, counts shoulder taps and has its own trick directions.
 
 The [browser input adapter](../packages/core/input.ts) reads the first gamepad with `mapping === 'standard'`. Buttons 0–5 map to Ollie, Exit, Flip, Grind, Spin left and Spin right in the rail demo. These labels describe browser controls. Physical DualSense and Xbox pads and console browsers remain untested.
 

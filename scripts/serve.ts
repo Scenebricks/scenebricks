@@ -3,7 +3,7 @@ import { createServer } from 'node:http'
 import { extname, join, relative, resolve } from 'node:path'
 import { readFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
-const prefix = '/open-mechanics/'
+const prefix = '/scenebricks/'
 const types: Record<string, string> = {
   '.html': 'text/html',
   '.ts': 'text/plain',

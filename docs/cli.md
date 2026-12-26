@@ -1,6 +1,10 @@
 # Installing source from a checkout
 
-Use a reviewed Open Mechanics Git revision and Node 24.14 or newer. From the repository root run `node scripts/lock.ts` and `npm ci --ignore-scripts`. Use the local CLI until a maintainer announces an official distribution. Treat the chosen Git revision as part of your dependency record.
+Use a reviewed SceneBricks Git revision and Node 24.14 or newer. From the repository root run `node scripts/lock.ts` and `npm ci --ignore-scripts`. Use the local CLI until a maintainer announces an official distribution. Treat the chosen Git revision as part of your dependency record.
+
+## Project name and compatibility
+
+SceneBricks began as Open Mechanics. The local command remains `npm run om --`. Version 1 keeps `src/open-mechanics/` and `open-mechanics.lock.json` so existing installations and revision-pinned imports continue to work. The original MIT notice and first-party module authorship records retain the earlier collective name. The catalog displays this same group as SceneBricks Contributors. New contributions should use the author’s GitHub login.
 
 ## Discover
 
@@ -126,7 +130,7 @@ The installed water implementations use Three.js only at runtime. In the tested 
 ## Pins and updates
 
 - Each snapshot contains one version per ID. `id@version` requires an exact match. A bare ID selects the version in the chosen snapshot. Combine the two pins when a published version and the exact source revision both matter.
-- Commit `open-mechanics.lock.json`, `package-lock.json` and the copied sources. The Open Mechanics lock records module versions, validated settings, exact npm peer versions and SHA-256 file digests. The npm lock covers the rest of the dependency graph. Preserve compatible package declarations and review how your npm lock resolves them. Missing dependencies receive exact versions.
+- Commit `open-mechanics.lock.json`, `package-lock.json` and the copied sources. The SceneBricks lock records module versions, validated settings, exact npm peer versions and SHA-256 file digests. The npm lock covers the rest of the dependency graph. Preserve compatible package declarations and review how your npm lock resolves them. Missing dependencies receive exact versions.
 - `add` merges selections and keeps previous settings. It rejects a preset that would change an existing module's settings. Compare the preset to your existing lock and apply the intended parameter edits explicitly. Run `check` again. To reproduce only the exported set, start in a clean target.
 - Source files are create-only. `add` stops if an installed file changed, a required file is missing or a dependency conflicts. Keep your edits in version control, install the reviewed revision in a fresh directory and merge intentionally. Do not silence the check by changing file hashes. Re-run tests for any local fork.
 - Review npm declaration, lock and installed versions together on a conflict. Missing packages can be installed with `npm install --ignore-scripts`. Symbolic links and hard-linked files under managed paths are rejected. Work in an ordinary unlinked npm checkout. Preflight detects conflicts before changes. A disk error or concurrent editor can still interrupt a multi-file operation. Inspect the diff and restore from version control if necessary.

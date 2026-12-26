@@ -6,7 +6,7 @@
   "version": "0.1.0",
   "tags": ["rotation", "animation"],
   "description": "Animate any Three.js object at a configurable angular velocity.",
-  "author": "Open Mechanics Contributors",
+  "author": "SceneBricks Contributors",
   "contributors": [],
   "license": "MIT",
   "assets": [],

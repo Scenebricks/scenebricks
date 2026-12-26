@@ -1,4 +1,4 @@
-# Open Mechanics · work log
+# SceneBricks · work log
 
 ## Phase E · Local experimental preview
 

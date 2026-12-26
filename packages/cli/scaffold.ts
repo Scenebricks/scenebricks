@@ -9,11 +9,12 @@ export function scaffold(
   project: string,
   id: string,
   category = 'utility',
-  author = 'Open Mechanics Contributors',
+  author = 'SceneBricks Contributors',
 ) {
   validateSlug(id)
   validateSlug(category)
   if (
+    author !== 'SceneBricks Contributors' &&
     author !== 'Open Mechanics Contributors' &&
     !/^@?[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$/.test(author)
   ) {

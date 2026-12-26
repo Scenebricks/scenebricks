@@ -22,7 +22,7 @@ function read(path: string) {
   return readFileSync(path, 'utf8').replace(/\r\n/g, '\n').trim()
 }
 const notices = [
-  'Open Mechanics\n\n' + read(join(root, 'LICENSE')),
+  'SceneBricks\n\n' + read(join(root, 'LICENSE')),
   'Production dependencies\n\nThis inventory includes the full non-development npm dependency set. A particular build or module may only use a subset.',
 ]
 for (const [path, entry] of Object.entries(packages).sort(([a], [b]) => a.localeCompare(b, 'en'))) {

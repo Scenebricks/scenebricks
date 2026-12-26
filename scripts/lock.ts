@@ -115,7 +115,7 @@ export function checkLock(root = process.cwd()) {
       throw Error('Unexpected workspace link at ' + folder)
     const manifest: Entry = folder ? json(join(root, folder, 'package.json')) : pkg
     const record = lock.packages[folder]
-    const expectedName = folder ? '@open-mechanics/' + folder.split('/')[1] : 'open-mechanics-workspace'
+    const expectedName = folder ? '@scenebricks/' + folder.split('/')[1] : 'scenebricks-workspace'
     if (
       !manifest.private ||
       !record ||

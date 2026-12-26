@@ -28,7 +28,7 @@ The controller layout uses standard gamepad mapping. On a phone, drive with the 
 
 ## Use the controller in another project
 
-From the Open Mechanics checkout, preview the changes before installing.
+From the SceneBricks checkout, preview the changes before installing.
 
 ```sh
 npm run om -- info forklift
