@@ -87,6 +87,7 @@ test('replays a moving fall, recovers and returns control to the rider', async (
 test.describe('active ragdoll on a phone', () => {
   test.use({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } })
   test('tapping Fall interrupts the preview and starts a manual fall', async ({ page }) => {
+    await page.clock.install()
     const { demo, stats, initial, errors } = await openFall(page)
     const fall = demo.getByRole('button', { name: 'Fall', exact: true })
     for (const button of [fall, demo.getByRole('button', { name: 'Tuck', exact: true })]) {
@@ -95,15 +96,22 @@ test.describe('active ragdoll on a phone', () => {
       const { width, height } = (await button.boundingBox())!
       expect(Math.min(width, height)).toBeGreaterThanOrEqual(44)
     }
+    // Tap during the approach, before the preview itself triggers a fall. Real
+    // time spent scrolling the button into view varies with GPU throughput.
+    await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 2000)))
+    const sample = async () => {
+      await page.clock.fastForward(100)
+      return stats()
+    }
     await page.getByRole('button', { name: 'Play fall', exact: true }).tap()
-    await expect.poll(stats).toMatchObject({ replay: 'running' })
+    await expect.poll(sample).toMatchObject({ replay: 'running', fallPhase: 'ride' })
     await fall.tap()
-    await expect.poll(stats).toMatchObject({
+    await expect.poll(sample).toMatchObject({
       replay: 'idle',
       fallPhase: expect.stringMatching(/^(brace|fall|down)$/),
     })
     await page.getByLabel('Reset simulation').tap()
-    await expect.poll(stats).toMatchObject({
+    await expect.poll(sample).toMatchObject({
       fallPhase: 'ride',
       bodyCount: 0,
       colliders: initial.colliders,
