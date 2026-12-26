@@ -2,6 +2,8 @@
 
 A useful contribution solves one recognizable problem in another developer's existing scene. A second implementation is welcome when it offers a meaningful trade-off. Describe that difference and use a distinct ID with a shared capability.
 
+New here? Try a [starter task](docs/starter-issues.md). Check open issues for existing work and describe your test plan before starting a large change. A reproducible device test or a documentation correction is a useful first contribution too.
+
 ## From a fork to a playable module
 
 1. Fork the canonical repository, clone your fork and make a focused branch. Review [conduct](CODE_OF_CONDUCT.md) and [security guidance](SECURITY.md). Use GitHub's no-reply email if desired. Review your staged changes and author metadata before sharing.

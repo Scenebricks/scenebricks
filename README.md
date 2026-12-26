@@ -1,10 +1,16 @@
 # Open Mechanics
 
-Editable Three.js modules for developers and coding agents. Try a working scene, change the parameters and install the matching TypeScript source in an existing project. The catalog and installer read the same reviewed manifests.
+Reusable gameplay, physics and graphics for Three.js. Try a mechanic in the browser, tune it, then copy the TypeScript into your own project. The catalog, CLI and coding agents use the same versioned manifests.
+
+[Run locally](#run-it) · [Browse modules](#pick-a-module) · [Install](#install-from-source) · [Contribute](CONTRIBUTING.md) · [Agent guide](AGENTS.md)
 
 ![The playable explorer running towards the water in the alpine course](apps/website/public/thumbnails/hero.jpg)
 
-**Local experimental preview.** Check the manifest of each module for its version. No public repository, deployment, hosted service or npm distribution is required. Original project code is [MIT licensed](LICENSE).
+**Experimental preview.** Check each manifest for versions, dependencies and limitations. Reusable modules work without React. The local CLI runs from this repository. No account, API key or published npm package is required. Original project code is [MIT licensed](LICENSE).
+
+| [Balance a motorcycle](docs/motorcycle.md) | [Deliver a suspended load](docs/helicopter.md) | [Combine rails and tricks](docs/skate-park.md) |
+| --- | --- | --- |
+| ![Motorcycle balancing on its rear tyre](apps/website/public/thumbnails/motorcycle.jpg) | ![Helicopter carrying a crate](apps/website/public/thumbnails/helicopter.jpg) | ![A run through the skate park](apps/website/public/thumbnails/skate-park.jpg) |
 
 ## Run it
 
@@ -97,6 +103,8 @@ Open **History** on a module page or run `npm run om -- history rope-swing`. Eac
 Use the Character menu to swap Explorer and Capsule rig during a swing. The optional [rig adapter](docs/characters.md) accepts a Three.js model, maps motion states to clips, blends transitions and looks up equipment attachment points on bones. Your rig can change independently of the capsule, controls and camera. Address scale, mesh alignment and animation rights when integrating another model.
 
 ## Verify and contribute
+
+Start with a [small contribution](docs/starter-issues.md), bring a mechanic from your own project or share a repeatable test on a device you use. See the [module walkthrough](CONTRIBUTING.md#from-a-fork-to-a-playable-module) for the generator, example and review process.
 
 ```sh
 npx playwright install chromium
