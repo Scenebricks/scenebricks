@@ -1,8 +1,8 @@
 # SceneBricks · work log
 
-## Phase E · Local experimental preview
+## Phase E · Experimental preview
 
-The checked-out library contains twenty-four experimental modules. All releases, names and publication settings remain under owner control. The project uses a local, non-personal Git identity. No GitHub remote is configured. See [setup](README.md), [playtesting](docs/playtesting.md), [rig integration](docs/characters.md), [revision support](docs/cli.md) and [administrator tasks](docs/github-setup.md).
+The library contains twenty-four experimental modules. The project owner controls publication. Follow [GitHub Actions](https://github.com/Scenebricks/scenebricks/actions/workflows/pages.yml) for the latest build and deployment results. See [setup](README.md), [playtesting](docs/playtesting.md), [rig integration](docs/characters.md), [revision support](docs/cli.md) and [administrator tasks](docs/github-setup.md).
 
 ## A · Foundation
 
@@ -286,12 +286,17 @@ Empty workspace initialized on main. Local project identity only. No remotes, pu
 - A clean clone installed with scripts disabled. A new consumer compiled the motorcycle guide example, handled keyboard input in Chrome 159 WebGL 2 at 800 × 450 and disposed the reference model. The current CLI also added a helicopter to a motorcycle installation pinned to the previous name's revision, keeping its original four file digests, pin and model selection. The npm audit reported no known advisories.
 - The local owner guide is separate from the public site. The target GitHub organization was absent at preflight. Continue from the owner-controlled organization creation step. Check the signed-in user's ownership before creating a repository or publishing source. See [GitHub setup](docs/github-setup.md).
 
+## E · GitHub bootstrap · 2026-12-26
+
+- Verified the owner's active administrator membership and created the public repository `Scenebricks/scenebricks` with Actions initially disabled. The visible maintainers team has explicit write access and only the owner as a member. GitHub reports read-only default workflow permissions and approval required for workflows from all external contributors.
+- Follow the [release checklist](docs/github-setup.md#first-release-and-subsequent-updates) for each build. Deployment history and run logs on GitHub record the published revisions separately from this work log.
+
 ## Known limits and next work
 
 1. Repeat the phone checks on physical iOS Safari and Android, including a long hold across labels and a second finger on the joystick. Test hardware gamepads and actual mobile performance. The CI browser suite uses Chromium and simulated inputs. Keep maturity experimental pending independent playtesting and compatibility feedback.
 2. The movement course uses static boxes, ramps, a single-point grapple and simple water volumes. The three new traversal demos are independent of that course. Ropes swing in one vertical plane. The net is rigid. Gravity follows the defined spiral strip and excludes arbitrary world geometry and centrifugal effects. Neither water renderer models physical flow. General retargeting and support for arbitrary ragdoll skeletons remain future work.
 3. The optional Rapier WASM and WebGPU renderer produce large lazy chunks. Profile on lower-end devices before tuning fidelity or splitting the renderer further. The catalog avoids loading those chunks until a demo is opened.
-4. Verify the owner's organization access, grant the visible SceneBricks maintainers team write permission, enforce branch reviews and configure the protected Pages environment. The maintainer team is named locally but has not yet been verified on GitHub. No hosted CI run or public URL has been verified.
+4. Confirm review routing on the first independent contribution. The sole maintainer cannot approve their own PR. Verify hardware and live Pages behavior separately from the hosted Chromium run.
 5. The environment blocked recursive removal of three disposable external smoke-test projects. They remain in OS temporary storage outside Git and the deployment artifact.
 6. Active Ragdoll currently targets the Stylized skater in a dedicated static park. It ignores collisions between limbs and with the loose board. Test the assisted get-up at bank edges and around obstacles before widening support. Next, adapt hand and foot targets for a ledge. Arms have reach limits but lack collision avoidance, anatomical angle limits and grip orientation. Time rewind and boat handling on water remain future work.
 7. Rail Grinding uses assisted alignment on open static bars. Moving rails, general wheel contact and self-intersections remain outside the model. Slow bumps and airborne side strikes can miss. The halfpipe assists return to the same lip and limits sideways movement at the walls. Deck drop-ins, coping grinds and missed wall landings need further work. Check mixed approaches, low-speed reversals and the transition from choosing a trick to balancing on hardware.

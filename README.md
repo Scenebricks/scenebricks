@@ -2,7 +2,7 @@
 
 Reusable gameplay, physics and graphics for Three.js. Try a mechanic in the browser, tune it, then copy the TypeScript into your own project. The catalog, CLI and coding agents use the same versioned manifests.
 
-[Run locally](#run-it) · [Browse modules](#pick-a-module) · [Install](#install-from-source) · [Contribute](CONTRIBUTING.md) · [Agent guide](AGENTS.md)
+[Explore the demos](https://scenebricks.github.io/scenebricks/) · [Playground](https://scenebricks.github.io/scenebricks/#/playground) · [Run locally](#run-it) · [Install](#install-from-source) · [Contribute](CONTRIBUTING.md) · [Agent guide](AGENTS.md)
 
 ![The playable explorer running towards the water in the alpine course](apps/website/public/thumbnails/hero.jpg)
 
@@ -19,6 +19,8 @@ Reusable gameplay, physics and graphics for Three.js. Try a mechanic in the brow
 Use Node 24.14 or newer, npm and a full Git checkout. Review code and the lockfile before running anything from a fork.
 
 ```sh
+git clone https://github.com/Scenebricks/scenebricks.git
+cd scenebricks
 node scripts/lock.ts
 npm ci --ignore-scripts
 npm run dev
