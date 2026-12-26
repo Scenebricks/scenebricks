@@ -2,9 +2,9 @@
 
 This checkout does not configure a GitHub account, ruleset, repository, website, domain or npm package. These steps belong to the project owner. The working name reserves nothing.
 
-### Working-name checks on 2026-12-26
+### SceneBricks destination
 
-Both [open-mechanics](https://github.com/open-mechanics) and [openmechanics](https://github.com/openmechanics) are occupied. The [openmechanics.com RDAP record](https://rdap.verisign.com/com/v1/domain/openmechanics.com) also exists. There is no assumed affiliation. The [npm package lookup](https://registry.npmjs.org/open-mechanics) and [openmechanics.dev RDAP lookup](https://pubapi.registry.google/rdap/domain/openmechanics.dev) returned 404. These results do not establish availability, ownership or permission. Nothing was registered or published.
+The intended public project is `scenebricks/scenebricks`. Confirm ownership in GitHub before the first push. The proposed Pages address follows the project site convention with the path `/scenebricks/`. Treat a URL as live only after a successful deployment and a browser check. A GitHub name does not grant rights to a domain or npm scope.
 
 ## Before creating anything public
 
@@ -33,7 +33,7 @@ git status --short
 After explicit authorization, use the approved organization and repository. Keep Actions and Pages disabled during the initial import. Leave the repository variable `PAGES_REPOSITORY` unset throughout setup. Do not include secrets or unreviewed history. Make `main` the default branch. In **Settings → General** leave automatic merging disabled. Keep organization base permissions minimal. The owner retains administration. Do not invite outside contributors as writers automatically.
 
 1. Create a visible organization team with the slug `maintainers`. Add only approved reviewers and explicitly grant that team **Write** on the repository.
-2. Replace **every** `__ORGANIZATION__` in [CODEOWNERS](../.github/CODEOWNERS) with the confirmed organization login. The placeholder deliberately names no valid owner. If the team slug differs, update it too. Ensure the reviewed file is present on the base branch **before public launch**. Open it on GitHub, check for errors and verify the affected files show the right team. [GitHub code owner requirements](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners) include explicit write access and team visibility.
+2. Verify that [CODEOWNERS](../.github/CODEOWNERS) names the approved team `@scenebricks/maintainers` on every rule. If an authorized fork deploys independently, update all team references for its organization. Ensure the reviewed file is present on the base branch **before public launch**. Open it on GitHub, check for errors and verify the affected files show the right team. [GitHub code owner requirements](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners) include explicit write access and team visibility.
 3. Configure the protected environment and Actions settings below before enabling workflows. Run a reviewed, harmless test PR to register the `validate` check. Leave Pages disabled. Confirm an automatic code owner review request and a read-only validation run. Do not accept public contributions until the rules are enforced.
 
 ## Protect main
