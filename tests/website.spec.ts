@@ -62,7 +62,11 @@ test('explore filters, keyboard search, no speculative demo loads and valid navi
   await expect(cards).toHaveCount(catalog.filter((m) => m.category === 'water').length)
   await page.getByRole('button', { name: 'Filters' }).click()
   await page.getByLabel('Backend').selectOption('webgpu')
-  await expect(cards).toHaveCount(1)
+  const webgpuWater = catalog.filter((m) => m.category === 'water' && m.backends.includes('webgpu'))
+  await expect(cards).toHaveCount(webgpuWater.length)
+  for (const m of webgpuWater) {
+    await expect(page.locator('.card[href="#/module/' + m.id + '"]')).toBeVisible()
+  }
   await page.getByRole('button', { name: 'Clear filters' }).click()
   await page.keyboard.press('/')
   await page.keyboard.type('pendulum')
@@ -83,6 +87,46 @@ test('explore filters, keyboard search, no speculative demo loads and valid navi
   await links(page)
   await page.locator('nav').getByText('Contribute').click()
   await expect(page.locator('h1')).toHaveText('Contribute a module')
+  await links(page)
+})
+test('GitHub and contribution links follow the configured repository or stay local', async ({
+  page,
+}) => {
+  const repo = process.env.VITE_REPOSITORY
+  await page.goto('./#/github')
+  const guide = page.locator('article.guide')
+  const link = (name: string) => guide.getByRole('link', { name, exact: true })
+  await expect(guide.getByRole('heading', { level: 1 })).toHaveText('GitHub repository')
+  await expect(page.locator('header a.github')).toHaveAttribute('href', repo || '#/github')
+  if (repo) {
+    await expect(link('View repository')).toHaveAttribute('href', repo)
+    await expect(guide).not.toContainText('local preview')
+  } else {
+    await expect(link('Browse modules')).toHaveAttribute('href', '#/')
+    await expect(guide.locator('a[href^="https:"]')).toHaveCount(0)
+  }
+  await link('Contribute a module').click()
+  await expect(guide.getByRole('heading', { level: 1 })).toHaveText('Contribute a module')
+  if (repo) {
+    const issues = new URL((await link('Good first issues').getAttribute('href'))!)
+    expect(issues.origin + issues.pathname).toBe(repo + '/issues')
+    expect(issues.searchParams.get('q')).toBe('is:issue is:open label:"good first issue"')
+    for (const [name, path] of [
+      ['Open an issue', '/issues/new/choose'],
+      ['Pull requests', '/pulls'],
+      ['Contribution guide', '/blob/main/CONTRIBUTING.md'],
+      ['AI contribution guide', '/blob/main/docs/ai-contributions.md'],
+      ['Fork the repository', '/fork'],
+    ]) {
+      await expect(link(name)).toHaveAttribute('href', repo + path)
+    }
+  } else {
+    await expect(guide).toContainText('CONTRIBUTING.md')
+    await expect(guide).toContainText('docs/ai-contributions.md')
+    await expect(guide.locator('a[href^="https:"]')).toHaveCount(0)
+  }
+  await page.setViewportSize({ width: 320, height: 568 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
   await links(page)
 })
 test.describe('Explore on a narrow phone', () => {

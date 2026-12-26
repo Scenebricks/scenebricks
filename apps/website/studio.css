@@ -584,6 +584,16 @@ pre {
 .guide .button {
   margin: 12px 20px 12px 0;
 }
+.guide .contribution-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+  gap: 10px;
+  margin: 22px 0 14px;
+}
+.guide .contribution-links .button {
+  margin: 0;
+  height: 46px;
+}
 @media (max-width: 1030px) {
   .workspace {
     gap: 18px;

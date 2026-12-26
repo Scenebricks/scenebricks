@@ -1,6 +1,39 @@
 import './studio.css'
-import { BookOpen, GitPullRequest, ChevronRight } from 'lucide-react'
+import { BookOpen, CircleDot, CirclePlus, GitPullRequest, ChevronRight } from 'lucide-react'
 import { Code, repository } from './common'
+
+function ContributionLinks() {
+  if (!repository)
+    return (
+      <p>
+        Start in your local checkout with <code>CONTRIBUTING.md</code>. If you use a coding agent, give
+        it <code>AGENTS.md</code> and <code>docs/ai-contributions.md</code>.
+      </p>
+    )
+  return (
+    <>
+      <div className="contribution-links">
+        <a
+          className="button primary"
+          href={repository + '/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22'}
+        >
+          <CircleDot size={17} aria-hidden /> Good first issues
+        </a>
+        <a className="button" href={repository + '/issues/new/choose'}>
+          <CirclePlus size={17} aria-hidden /> Open an issue
+        </a>
+        <a className="button" href={repository + '/pulls'}>
+          <GitPullRequest size={17} aria-hidden /> Pull requests
+        </a>
+      </div>
+      <p>
+        <a href={repository + '/blob/main/CONTRIBUTING.md'}>Contribution guide</a> ·{' '}
+        <a href={repository + '/blob/main/docs/ai-contributions.md'}>AI contribution guide</a>
+      </p>
+    </>
+  )
+}
+
 export default function Guide({ page }: { page: string }) {
   const contribute = page === 'contribute'
   return (
@@ -11,44 +44,64 @@ export default function Guide({ page }: { page: string }) {
       {page === 'github' ? (
         <>
           <h1>GitHub repository</h1>
-          <p>
-            This preview uses a local Git checkout. No public repository has been configured. You can
-            read the current sources and integration examples in the module library.
-          </p>
-          <a className="button primary" href="#/">
-            Browse modules <ChevronRight size={16} />
-          </a>
-          <a href="./registry/index.json">Read the registry</a>
+          {repository ? (
+            <>
+              <p>Browse the source, read the tests or fork the project to try a change.</p>
+              <a className="button primary" href={repository}>
+                View repository <ChevronRight size={16} />
+              </a>
+            </>
+          ) : (
+            <>
+              <p>
+                This local preview has no GitHub repository configured. Open a module to read its source
+                and integration example.
+              </p>
+              <a className="button primary" href="#/">
+                Browse modules <ChevronRight size={16} />
+              </a>
+            </>
+          )}
+          <a href="#/contribute">Contribute a module</a>
         </>
       ) : contribute ? (
         <>
           <h1>Contribute a module</h1>
           <p>
-            Share a reusable Three.js implementation, an interactive demo and a test that proves the
-            behavior. Use original MIT code and credit assets individually.
+            Pick a mechanic you can demonstrate in one scene. Search the <a href="#/">library</a> for
+            similar work and explain what your version adds.
           </p>
+          <ContributionLinks />
           <h2>1. Create a branch</h2>
           <p>
             {repository ? (
-              <a href={repository}>Fork the repository</a>
+              <>
+                <a href={repository + '/fork'}>Fork the repository</a>, clone your fork and open its root
+                directory.
+              </>
             ) : (
-              'Start from your local checkout'
+              'Open the project root.'
             )}{' '}
-            and install dependencies with Node 24. Replace the example author with your GitHub login.
+            Use Node 24.14 or newer. Review the lockfile and replace <code>github-login</code> with your
+            GitHub username.
           </p>
           <Code
             value={
-              'npm ci --ignore-scripts\ngit switch -c module/orbit-marker\nnpm run om -- create-module orbit-marker --category utility --author github-login'
+              'git switch -c module/orbit-marker\nnode scripts/lock.ts\nnpm ci --ignore-scripts\nnpm run om -- create-module orbit-marker --category utility --author github-login'
             }
           />
           <h2>2. Implement and demonstrate</h2>
           <p>
             Edit <code>modules/utility/orbit-marker/</code>. Keep reusable behavior in{' '}
             <code>index.ts</code>, include a small consumer in <code>example.ts</code> and mount a real
-            interaction in <code>demo.ts</code>. List compatible peers, inputs, parameters and
-            limitations in <code>manifest.json</code>. Declare every asset and include cleanup.
+            interaction in <code>demo.ts</code>. Describe the controls, settings and limitations in{' '}
+            <code>manifest.json</code>. Use original MIT code and credit each asset.
           </p>
           <h2>3. Verify the behavior</h2>
+          <p>
+            Replace the sample test in <code>index.test.ts</code>. Cover the main action, reset and
+            cleanup.
+          </p>
           <Code value={'npx playwright install chromium\nnpm run verify\nnpm run dev'} />
           <p>
             Review the generated page, try the controls with different settings and test installation
@@ -56,9 +109,8 @@ export default function Guide({ page }: { page: string }) {
           </p>
           <h2>4. Request review</h2>
           <p>
-            Submit one focused pull request. A maintainer reviews code, accessibility, permissions,
-            licenses and dependencies before merge and publication. Review CONTRIBUTING.md and the AI
-            contribution guide in the repository.
+            Submit one focused pull request with steps to try the demo. A maintainer reviews code,
+            accessibility, permissions, licenses and dependencies before merge and publication.
           </p>
           <a href="./registry/schema.json">Manifest schema</a>
         </>
