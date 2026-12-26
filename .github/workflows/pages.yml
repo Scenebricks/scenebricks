@@ -9,9 +9,12 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
+    # An initial push, fork or repository transfer must not publish implicitly.
+    if: github.ref == 'refs/heads/main' && vars.PAGES_REPOSITORY == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
+    outputs:
+      digest: ${{ steps.site.outputs.digest }}
     permissions:
       contents: read
     steps:
@@ -30,14 +33,17 @@ jobs:
       - run: npm run verify
         env:
           VITE_REPOSITORY: ${{ github.server_url }}/${{ github.repository }}
+      - name: Check Pages files, revision and code owners
+        id: site
+        run: npm run pages:check -- --release
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: dist
   deploy:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && vars.PAGES_REPOSITORY == github.repository
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 18
     environment:
       name: github-pages
       url: ${{ steps.publish.outputs.page_url }}
@@ -48,9 +54,26 @@ jobs:
       - name: Publish reviewed artifact
         id: publish
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
-      - name: Check published catalog
+      - name: Check published entry pages, catalog and revision
+        shell: bash
         env:
           SITE_URL: ${{ steps.publish.outputs.page_url }}
+          EXPECTED: ${{ needs.build.outputs.digest }}
         run: |
-          curl --fail --silent --show-error --retry 4 --retry-all-errors --retry-delay 5 "${SITE_URL%/}/registry/index.json" |
-            node -e 'const m=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!Array.isArray(m)||!m.length||m.some(a=>a.verification!=="verified")) throw Error("Registry is missing or incomplete")'
+          set -euo pipefail
+          [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
+          read_site() {
+            for file in index.html demo.html registry/index.json registry/history.json; do
+              curl --proto '=https' --max-time 12 --fail --silent --show-error \
+                "${SITE_URL%/}/$file?revision=$GITHUB_SHA" || return 1
+            done
+          }
+          for attempt in {1..6}; do
+            if actual=$(read_site | sha256sum) && [[ "${actual%% *}" == "$EXPECTED" ]]; then
+              echo "Verified the published site for $GITHUB_SHA"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Published site did not match the verified build for $GITHUB_SHA"
+          exit 1

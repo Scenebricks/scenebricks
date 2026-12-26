@@ -22,6 +22,7 @@
     "e2e": "playwright test",
     "lint": "tsx scripts/policy.ts",
     "verify": "tsx scripts/verify.ts",
+    "pages:check": "node scripts/pages.ts",
     "predev": "npm run registry",
     "profile": "node scripts/profile.ts"
   },
